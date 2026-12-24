@@ -177,7 +177,10 @@ export class RevenueActionsService {
     const subscriptions = await this.prisma.subscription.findMany({
       where: {
         tenantId,
-        status: SubscriptionStatus.PAST_DUE,
+        OR: [
+          { status: SubscriptionStatus.PAST_DUE },
+          { id: { in: [...replacedIds] } },
+        ],
       },
       orderBy: [{ currentPeriodEnd: 'asc' }, { id: 'asc' }],
       select: {
@@ -298,6 +301,9 @@ export class RevenueActionsService {
       where: {
         tenantId,
         status: SubscriptionStatus.SUSPENDED,
+        NOT: {
+          id: { in: await findReplacedSubscriptionIds(this.prisma, tenantId) },
+        },
         // These block the resumption, and have their own action.
         suspensions: {
           none: { regularizations: { some: { resolvedAt: null } } },

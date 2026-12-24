@@ -24,6 +24,7 @@ import { addDays, firstPeriod } from './billing-period';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { SubscriptionsQueryDto } from './dto/subscriptions-query.dto';
+import { findReplacedSubscriptionIds } from './replaced-subscriptions';
 import {
   BILLED_STATUSES,
   SubscriptionBillingService,
@@ -31,6 +32,9 @@ import {
 import { SubscriptionRecoveryService } from './subscription-recovery.service';
 import { SubscriptionReplacementService } from './subscription-replacement.service';
 import { SubscriptionStatusService } from './subscription-status.service';
+
+/** `isReplaced`: a newer subscription exists, so it is neither billed nor renewed. */
+export type SubscriptionView = Subscription & { isReplaced: boolean };
 
 @Injectable()
 export class SubscriptionsService {
@@ -172,7 +176,7 @@ export class SubscriptionsService {
 
   async findAll(
     query: SubscriptionsQueryDto,
-  ): Promise<Paginated<Subscription>> {
+  ): Promise<Paginated<SubscriptionView>> {
     const tenantId = this.tenantContext.getTenantId();
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
@@ -202,7 +206,7 @@ export class SubscriptionsService {
     const totalPages = Math.ceil(total / pageSize);
 
     return {
-      data,
+      data: await this.withReplaced(data),
       total,
       page,
       pageSize,
@@ -210,7 +214,7 @@ export class SubscriptionsService {
     };
   }
 
-  async findOne(id: number): Promise<Subscription> {
+  async findOne(id: number): Promise<SubscriptionView> {
     const tenantId = this.tenantContext.getTenantId();
 
     this.logger.debug(`get subscription id=${id} tenantId=${tenantId}`);
@@ -226,7 +230,24 @@ export class SubscriptionsService {
       throw new NotFoundException(`Subscription with id=${id} not found`);
     }
 
-    return subscription;
+    const [view] = await this.withReplaced([subscription]);
+    return view;
+  }
+
+  private async withReplaced(
+    subscriptions: Subscription[],
+  ): Promise<SubscriptionView[]> {
+    const replacedIds = new Set(
+      await findReplacedSubscriptionIds(
+        this.prisma,
+        this.tenantContext.getTenantId(),
+      ),
+    );
+
+    return subscriptions.map((subscription) => ({
+      ...subscription,
+      isReplaced: replacedIds.has(subscription.id),
+    }));
   }
 
   async cancel(id: number, dto: CancelSubscriptionDto): Promise<Subscription> {

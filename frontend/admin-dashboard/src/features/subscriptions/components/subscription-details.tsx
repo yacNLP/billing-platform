@@ -12,6 +12,7 @@ import { ServiceChangePanel } from "@/features/subscriptions/components/service-
 import { SubscriptionHistory } from "@/features/subscriptions/components/subscription-history";
 import type {
   BillingInterval,
+  Subscription,
   SubscriptionStatus,
 } from "@/features/subscriptions/types";
 import {
@@ -59,6 +60,28 @@ function formatInterval(interval: BillingInterval, count: number): string {
   }
 
   return `Every ${count} ${label}s`;
+}
+
+function getRenewalBehavior({
+  cancelAtPeriodEnd,
+  isReplaced,
+  status,
+}: Subscription): string {
+  if (status === "CANCELED" || status === "EXPIRED") {
+    return "Ended, never renews";
+  }
+
+  if (isReplaced) {
+    return "Replaced, never renews";
+  }
+
+  if (cancelAtPeriodEnd) {
+    return "Do not renew after current period";
+  }
+
+  return status === "SUSPENDED"
+    ? "Paused until a resumption is confirmed"
+    : "Renews automatically";
 }
 
 type SubscriptionDetailsProps = {
@@ -131,8 +154,9 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
   const isServiceMaintained =
     data.status === "ACTIVE" || data.status === "PAST_DUE";
   const isSuspended = data.status === "SUSPENDED";
+  const isEnded = data.status === "CANCELED" || data.status === "EXPIRED";
   const canScheduleCancellation =
-    isServiceMaintained && !data.cancelAtPeriodEnd;
+    isServiceMaintained && !data.cancelAtPeriodEnd && !data.isReplaced;
   const canImmediatelyCancel = isServiceMaintained || isSuspended;
   const showCancelActions =
     canMutateBilling && (canScheduleCancellation || canImmediatelyCancel);
@@ -158,18 +182,19 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
   const currentPeriodLabel = `${currentPeriodStartLabel} → ${currentPeriodEndLabel}`;
   // While the trial runs, the current period is the trial itself.
   const isTrial = isInTrial(data);
-  const willRenew = isServiceMaintained && !data.cancelAtPeriodEnd;
-  const renewalBehavior = data.cancelAtPeriodEnd
-    ? "Do not renew after current period"
-    : isSuspended
-      ? "Paused until a resumption is confirmed"
-      : "Renews automatically";
+  const willRenew =
+    isServiceMaintained && !data.cancelAtPeriodEnd && !data.isReplaced;
+  const renewalBehavior = getRenewalBehavior(data);
   const nextRenewalLabel = willRenew
     ? currentPeriodEndLabel
     : "No renewal scheduled";
   const renewalSummary = getRenewalSummary();
 
   function getRenewalSummary(): string {
+    if (data?.isReplaced) {
+      return "The customer has a newer subscription. This one is no longer billed, and its unpaid invoices stay due.";
+    }
+
     switch (data?.status) {
       case "SUSPENDED":
         return "The service is suspended: no new period is billed.";
@@ -189,6 +214,20 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
     }
   }
 
+  function getActionsDescription(): string {
+    if (isEnded) {
+      return "This subscription has ended.";
+    }
+
+    if (data?.isReplaced) {
+      return "A newer subscription replaced this one: it can only be canceled.";
+    }
+
+    return isSuspended
+      ? "Confirm the resumption once the service is back, or end the subscription for good."
+      : `Cancel at period end keeps access until ${currentPeriodEndLabel}. Cancel immediately ends the subscription now.`;
+  }
+
   return (
     <main className="pb-8 pt-2">
       <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
@@ -206,6 +245,11 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
             {isTrial ? (
               <span className="inline-flex rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">
                 Trial
+              </span>
+            ) : null}
+            {data.isReplaced ? (
+              <span className="inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-sm font-medium text-slate-600">
+                Replaced
               </span>
             ) : null}
             {data.cancelAtPeriodEnd ? (
@@ -284,9 +328,7 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
                     Subscription actions
                   </h3>
                   <p className="text-sm leading-6 text-slate-600">
-                    {isSuspended
-                      ? "Confirm the resumption once the service is back, or end the subscription for good."
-                      : `Cancel at period end keeps access until ${currentPeriodEndLabel}. Cancel immediately ends the subscription now.`}
+                    {getActionsDescription()}
                   </p>
                 </div>
 
@@ -328,16 +370,18 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
                   </div>
                 ) : showCancelActions ? (
                   <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                    <button
-                      className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm font-medium text-violet-800 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
-                      disabled={isCanceling}
-                      onClick={() =>
-                        setServiceChange(isSuspended ? "resume" : "suspend")
-                      }
-                      type="button"
-                    >
-                      {isSuspended ? "Resume" : "Suspend"}
-                    </button>
+                    {data.isReplaced ? null : (
+                      <button
+                        className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm font-medium text-violet-800 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
+                        disabled={isCanceling}
+                        onClick={() =>
+                          setServiceChange(isSuspended ? "resume" : "suspend")
+                        }
+                        type="button"
+                      >
+                        {isSuspended ? "Resume" : "Suspend"}
+                      </button>
+                    )}
 
                     {canScheduleCancellation ? (
                       <button

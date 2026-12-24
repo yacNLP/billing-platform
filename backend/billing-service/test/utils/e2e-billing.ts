@@ -16,6 +16,7 @@ export interface TestSubscription extends Created {
   currentPeriodEnd: string;
   trialEnd: string | null;
   endedAt: string | null;
+  isReplaced: boolean;
 }
 
 export interface TestInvoice extends Created {

@@ -484,6 +484,11 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
                     <span className={statusClassNameMap[subscription.status]}>
                       {subscription.status}
                     </span>
+                    {subscription.isReplaced ? (
+                      <span className="inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+                        Replaced
+                      </span>
+                    ) : null}
                     {subscription.cancelAtPeriodEnd ? (
                       <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700 xl:hidden">
                         Scheduled cancellation
