@@ -381,7 +381,9 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The smoke test expects the backend to be running on `http://localhost:3000` with development seed data available.
+The tests expect the backend to be running on `http://localhost:3000` (`E2E_API_URL`) with development seed data available. They use the seeded users to sign in, and create their own workspace for everything else.
+
+CI runs them in the `browser` job against a new database, the built API, and the built dashboard.
 
 Before considering the frontend stable, also make sure the backend is running and manually check the main pages:
 

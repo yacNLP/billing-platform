@@ -122,15 +122,44 @@ If a migration caused the issue, do not manually edit production data first. Res
 
 The migrations `20261225090000_add_suspended_status` and `20261225090100_add_subscription_suspensions` only add a status, a column, and two tables. They change no existing row, and an older version runs on the migrated database: do not revert them.
 
-An older version cannot read a `SUSPENDED` subscription, though: `GET /subscriptions` fails with a `500`. To redeploy one:
+An older version is not safe on this database by itself, though:
 
-1. Stop the API, or at least the admin actions and the scheduler.
-2. Run `psql "$DATABASE_URL" -f prisma/rollback/suspended-subscriptions-down.sql`. The suspended subscriptions become `PAST_DUE`, which older versions do not bill, and are listed.
-3. Redeploy the older version. Do not reactivate the listed subscriptions by hand.
+- it cannot read a `SUSPENDED` subscription: `GET /subscriptions` fails with a `500`
+- its jobs, run by hand or not, bill a free trial in progress at the full price
+- its renewals move a billing day at the end of a month: 31 Oct, 30 Nov, then 30 Dec instead of 31 Dec
 
-To come back, redeploy the current version, then run `prisma/rollback/suspended-subscriptions-up.sql`. It restores the `SUSPENDED` status from the suspensions, which were kept, and lists what was changed by hand in the meantime.
+The scripts of `prisma/rollback` solve the first point, and make the database refuse the others.
 
-Differences to expect while the older version runs: it does not bill `PAST_DUE` subscriptions, and it computes later periods without `billingAnchor`, so the renewal of a subscription that was resumed on a new cycle can fall on its former day. Do not run the renewal job if there are any (`"billingAnchor" IS NOT NULL`).
+| Script | Effect |
+| --- | --- |
+| `billing-guard-install.sql` | Adds triggers that refuse only the wrong writes: billing a trial or a suspended period, a wrong end of period, renewing or reactivating a suspended subscription |
+| `billing-guard-remove.sql` | Removes them |
+| `suspended-subscriptions-down.sql` | `SUSPENDED` becomes `PAST_DUE`, which older versions do not bill. Refuses to run without the guard |
+| `suspended-subscriptions-up.sql` | Restores the `SUSPENDED` status from the suspensions, which were kept |
+
+To redeploy an older version:
+
+1. Stop the API.
+2. Run `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/rollback/billing-guard-install.sql`.
+3. Run `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/rollback/suspended-subscriptions-down.sql`. It lists the suspended subscriptions.
+4. Redeploy the older version.
+
+If the older version was already redeployed, run both scripts at once: only what it billed before them has to be checked by hand.
+
+While it runs:
+
+- its jobs can be run. They skip what the guard refuses, go on with the other subscriptions, and still count a skipped renewal as `updated`. A refused manual invoice gets a `409`
+- the skipped periods are not lost: the current version bills them afterwards, through a catch-up if there are several
+- it does not bill `PAST_DUE` subscriptions, and does not ask to confirm a replacement
+
+To come back:
+
+1. Redeploy the current version.
+2. Run `suspended-subscriptions-up.sql`. It also lists what was changed by hand in the meantime.
+3. Look at the action center for the replaced subscriptions and the catch-ups.
+4. Run `billing-guard-remove.sql`, or keep the guard.
+
+The guard changes nothing for the current version, whose e2e suite passes with it installed. It can therefore be installed as soon as the migrations are applied, so that a rollback done in a hurry is already protected. Remove it, or update it, before a change of the billing rules (proration, for instance).
 
 ## Logging
 

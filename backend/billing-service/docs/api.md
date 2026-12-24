@@ -185,6 +185,7 @@ Rules:
 - cancellation can be immediate or scheduled at period end
 - suspending, resuming, or replacing a subscription needs the `confirmation` of its preview, and answers `409` if the consequences changed. See [billing-lifecycle.md](billing-lifecycle.md#11-suspension-and-resumption)
 - write operations and previews are ADMIN-only
+- reads include `isReplaced`: `true` for a `PAST_DUE` or `SUSPENDED` subscription whose customer has a newer one. It is never renewed, billed, or resumed, and can only be canceled
 
 ## Invoices
 
@@ -219,6 +220,7 @@ Rules:
 - invoice numbers are tenant-scoped
 - overlapping invoices for the same subscription period are rejected
 - paid and void invoices are not modified by overdue jobs
+- an invoice with a recorded amount paid cannot be voided (`409`)
 - write operations are ADMIN-only
 
 ## Payments
@@ -275,7 +277,7 @@ type JobSummary = {
 };
 ```
 
-The previews are dry runs. The renewal job bills several missed periods of a subscription only with `{ "catchUpConfirmation": "..." }`, the `confirmation` of its preview.
+The previews are dry runs. The renewal job bills several missed periods of a subscription only with `{ "catchUpConfirmation": "..." }`, the `confirmation` of its preview. It answers `409` if anything changed since, and skips a subscription that changes during the run.
 
 The same jobs can run on a schedule. See the backend README.
 
@@ -321,6 +323,7 @@ Returns tenant-scoped metrics:
 - successful payments
 - payment success rate
 - estimated MRR, and MRR of active, past due, and suspended subscriptions
+- `currencies`, the currencies that the amounts add up without any conversion
 - subscriptions by plan
 
 ## Versioning

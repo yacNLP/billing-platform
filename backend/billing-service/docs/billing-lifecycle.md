@@ -241,7 +241,7 @@ GET   /subscriptions/:id/resumption-preview?effectiveAt=<date>
 PATCH /subscriptions/:id/resume     { effectiveAt, confirmation, note? }
 ```
 
-The `confirmation` comes from the preview. If a payment, a job, or another admin changed the consequences since, the answer is `409` and the preview must be read again. Sending the same request twice changes nothing more.
+The `confirmation` comes from the preview. It covers the amounts, the periods, the payment terms of the invoices to issue, and the debts. If a payment, a job, or another admin changed them since, the answer is `409` and the preview must be read again. Sending the same request twice changes nothing more.
 
 Suspension:
 
@@ -296,6 +296,8 @@ Analytics reads tenant-scoped operational data and computes:
 - payment success rate
 - MRR of active, past due, and suspended subscriptions. The estimated MRR is the sum of the first two
 - subscriptions by plan
+
+The MRR is an estimate of what is billed each month, not a revenue. The collected revenue is the sum of the amounts paid, whatever happened to the subscription. A refund made outside RevenueOps (`HANDLED_EXTERNALLY`) is not deducted from it, because its amount is not known. Void invoices count in no total, so what was billed always equals what was collected plus what is due.
 
 Analytics is not stored as a separate ledger. It is derived from current billing data.
 
