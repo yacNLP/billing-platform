@@ -644,14 +644,24 @@ describe('Admin Jobs e2e', () => {
         cancelAtPeriodEnd: false,
       },
     });
-    // Other tests left subscriptions that missed several periods, which only a
-    // confirmed catch-up bills.
-    const preview = await adminClient
-      .get('/admin/jobs/renew-due-subscriptions/preview')
-      .expect(200);
-    const expectedUpdated = (
-      preview.body as { items: { isCatchUp: boolean }[] }
-    ).items.filter(({ isCatchUp }) => !isCatchUp).length;
+    // Computed without the code under test. Subscriptions that missed several
+    // periods, left by other tests, are billed only by a confirmed catch-up.
+    const [{ count: expectedUpdated }] = await prisma.$queryRaw<
+      { count: number }[]
+    >`
+      SELECT count(*)::int AS "count"
+      FROM "Subscription"
+      WHERE "tenantId" = 1
+        AND "status" IN ('ACTIVE', 'PAST_DUE')
+        AND NOT "cancelAtPeriodEnd"
+        AND "currentPeriodEnd" < now() AT TIME ZONE 'UTC'
+        AND "currentPeriodEnd" + "intervalCountSnapshot" * CASE "intervalSnapshot"
+          WHEN 'DAY' THEN interval '1 day'
+          WHEN 'WEEK' THEN interval '1 week'
+          WHEN 'MONTH' THEN interval '1 month'
+          ELSE interval '1 year'
+        END >= now() AT TIME ZONE 'UTC'`;
+    expect(expectedUpdated).toBeGreaterThan(0);
 
     const res = await adminClient
       .post('/admin/jobs/renew-due-subscriptions')

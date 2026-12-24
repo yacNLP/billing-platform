@@ -132,15 +132,13 @@ describe('Billing lifecycle e2e', () => {
       expect(await workspace.invoices(id)).toHaveLength(1);
     });
 
-    it('shows the consequences of a replacement, and refuses outdated ones', async () => {
+    it('shows the consequences of a replacement', async () => {
       const { id, customerId, invoice } = await makePastDue();
-      const planId = await workspace.plan();
       const res = await workspace.admin
         .get(`/subscriptions/replacement-preview?customerId=${customerId}`)
         .expect(200);
-      const preview = res.body as { confirmation: string };
 
-      expect(preview).toMatchObject({
+      expect(res.body).toMatchObject({
         subscriptions: [
           {
             id,
@@ -151,24 +149,50 @@ describe('Billing lifecycle e2e', () => {
           },
         ],
       });
+    });
 
-      await workspace.admin
-        .patch(`/subscriptions/${id}/cancel`, { cancelAtPeriodEnd: true })
-        .expect(200);
-      await workspace.admin.post('/payments', {
-        invoiceId: invoice.id,
-        status: 'SUCCESS',
-        amount: invoice.amountDue,
-        currency: 'EUR',
-        paidAt: new Date().toISOString(),
+    it('refuses a replacement once one of its consequences changed', async () => {
+      const { id, customerId } = await makePastDue({ startDate: daysAgo(40) });
+      const planId = await workspace.plan();
+      const outdated = await workspace.replacementConfirmation(customerId);
+
+      // The late period is billed: more is due than what was shown.
+      expect(await workspace.runJob('renew-due-subscriptions')).toMatchObject({
+        updated: 1,
       });
+      const replace = (replacementConfirmation: string) =>
+        workspace.admin.post('/subscriptions', {
+          customerId,
+          planId,
+          replacementConfirmation,
+        });
+
+      await replace(outdated).expect(409);
+      expect((await workspace.subscription(id)).status).toBe('PAST_DUE');
+      await replace(await workspace.replacementConfirmation(customerId)).expect(
+        201,
+      );
+    });
+
+    it('refuses a replacement once a part of the debt is paid', async () => {
+      const { id, customerId, invoice } = await makePastDue({
+        startDate: daysAgo(40),
+      });
+      await workspace.runJob('renew-due-subscriptions');
+      const invoices = await workspace.invoices(id);
+      const outdated = await workspace.replacementConfirmation(customerId);
+      const later = invoices.find((i) => i.id !== invoice.id)!;
+      await workspace.pay(later).expect(201);
+      expect((await workspace.subscription(id)).status).toBe('PAST_DUE');
+
       await workspace.admin
         .post('/subscriptions', {
           customerId,
-          planId,
-          replacementConfirmation: preview.confirmation,
+          planId: await workspace.plan(),
+          replacementConfirmation: outdated,
         })
         .expect(409);
+      expect((await workspace.subscription(id)).status).toBe('PAST_DUE');
     });
 
     it('leaves alone a subscription replaced before confirmations existed', async () => {
@@ -196,13 +220,62 @@ describe('Billing lifecycle e2e', () => {
       await workspace.runJob('generate-due-invoices');
 
       // Neither reactivated, billed nor closed: an admin decides.
-      expect((await workspace.subscription(id)).status).toBe('PAST_DUE');
+      expect(await workspace.subscription(id)).toMatchObject({
+        status: 'PAST_DUE',
+        isReplaced: true,
+      });
+      expect(await workspace.subscription(replacement.id)).toMatchObject({
+        isReplaced: false,
+      });
       expect(await workspace.invoices(id)).toHaveLength(1);
       expect(await mrr()).toBe(0);
       const actions = await workspace.admin
         .get('/revenue-actions?type=REPLACED_SUBSCRIPTION')
         .expect(200);
       expect(actions.body).toMatchObject({ data: [{ entityId: id }] });
+    });
+
+    it('never resumes a suspended subscription replaced by an older version', async () => {
+      const { id } = await makePastDue();
+      const url = `/subscriptions/${id}`;
+      const res = await workspace.admin
+        .get(
+          `${url}/suspension-preview?effectiveAt=${new Date().toISOString()}`,
+        )
+        .expect(200);
+      const { confirmation, effectiveAt } = res.body as Record<string, string>;
+      await workspace.admin
+        .patch(`${url}/suspend`, { effectiveAt, confirmation })
+        .expect(200);
+      // It creates the new subscription without closing this one.
+      const old = await prisma.subscription.findUniqueOrThrow({
+        where: { id },
+      });
+      await prisma.subscription.create({
+        data: { ...old, id: undefined, status: 'ACTIVE' },
+      });
+
+      expect(await workspace.subscription(id)).toMatchObject({
+        status: 'SUSPENDED',
+        isReplaced: true,
+      });
+      await workspace.admin
+        .get(
+          `${url}/resumption-preview?effectiveAt=${new Date().toISOString()}`,
+        )
+        .expect(409);
+      const actions = await workspace.admin
+        .get('/revenue-actions?type=REPLACED_SUBSCRIPTION')
+        .expect(200);
+      expect(actions.body).toMatchObject({ data: [{ entityId: id }] });
+
+      await workspace.admin
+        .patch(`${url}/cancel`, { cancelAtPeriodEnd: false })
+        .expect(200);
+      expect(await workspace.subscription(id)).toMatchObject({
+        status: 'CANCELED',
+        isReplaced: false,
+      });
     });
 
     it('never reactivates a subscription replaced at the same moment', async () => {
@@ -356,10 +429,26 @@ describe('Billing lifecycle e2e', () => {
         ),
       );
       runs.forEach(({ status }) => expect([201, 409]).toContain(status));
+      expect(runs.some(({ status }) => status === 201)).toBe(true);
 
       const invoices = await workspace.invoices(id);
       expect(invoices).toHaveLength(5);
       expect(new Set(invoices.map((i) => i.invoiceNumber)).size).toBe(5);
+    });
+
+    it('accepts simultaneous runs without a confirmation, and bills once', async () => {
+      const { id } = await workspace.subscribe(await workspace.plan(), {
+        startDate: daysAgo(40),
+      });
+
+      const runs = await Promise.all(
+        [1, 2, 3, 4].map(() => workspace.runJob('renew-due-subscriptions')),
+      );
+
+      expect(runs.reduce((sum, { updated }) => sum + updated, 0)).toBe(1);
+      const invoices = await workspace.invoices(id);
+      expect(invoices).toHaveLength(2);
+      expect(invoices[1].periodStart).toBe(invoices[0].periodEnd);
     });
 
     it('limits the periods billed per run and continues at the next one', async () => {

@@ -28,7 +28,11 @@ interface SubscriptionResponse {
 interface RevenueActionResponse {
   key: string;
   severity: 'LOW' | 'MEDIUM' | 'HIGH';
-  type: 'OVERDUE_INVOICE' | 'PAST_DUE_SUBSCRIPTION' | 'FAILED_PAYMENT';
+  type:
+    | 'OVERDUE_INVOICE'
+    | 'PAST_DUE_SUBSCRIPTION'
+    | 'SUSPENSION_DECISION'
+    | 'FAILED_PAYMENT';
   entityType: string;
   entityId: number;
   amount?: number;
@@ -480,6 +484,50 @@ describe('Revenue actions e2e', () => {
       actions.filter((item) => item.entityId === subscription.id),
     ).toHaveLength(1);
   });
+
+  it.each([
+    [14, 'PAST_DUE_SUBSCRIPTION'],
+    [15, 'SUSPENSION_DECISION'],
+  ])(
+    'after %i days, suggests one action: %s',
+    async (daysOverdue, expectedType) => {
+      const customer = await createCustomer(adminClient);
+      const product = await createProduct(adminClient);
+      const plan = await createPlan(adminClient, product.id);
+      const { id } = await createSubscription(
+        adminClient,
+        customer.id,
+        plan.id,
+      );
+      const dayMs = 24 * 60 * 60 * 1000;
+      await prisma.invoice.updateMany({
+        where: { subscriptionId: id },
+        data: {
+          status: 'OVERDUE',
+          dueAt: new Date(Date.now() - daysOverdue * dayMs - 60_000),
+        },
+      });
+      await prisma.subscription.update({
+        where: { id },
+        data: { status: 'PAST_DUE' },
+      });
+
+      for (const type of [
+        'PAST_DUE_SUBSCRIPTION',
+        'SUSPENSION_DECISION',
+      ] as const) {
+        const actions = await listAllActionsByType(adminClient, type);
+        expect(actions.filter(({ entityId }) => entityId === id)).toHaveLength(
+          type === expectedType ? 1 : 0,
+        );
+      }
+      // It only suggests: the service is still maintained.
+      const subscription = await prisma.subscription.findUniqueOrThrow({
+        where: { id },
+      });
+      expect(subscription.status).toBe('PAST_DUE');
+    },
+  );
 
   it('keeps past due subscription actions tenant-scoped', async () => {
     const tenantACustomer = await createCustomer(adminClient);
