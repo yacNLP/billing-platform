@@ -3,12 +3,25 @@ import {
   BillingInterval,
   InvoiceStatus,
   PaymentStatus,
+  Subscription,
   SubscriptionStatus,
 } from '@prisma/client';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
+import { findReplacedSubscriptionIds } from '../subscriptions/replaced-subscriptions';
+import { BILLED_STATUSES } from '../subscriptions/subscription-billing.service';
 import { isTrialPeriod } from '../subscriptions/subscription-trial';
 import { AnalyticsSummaryDto } from './dto/analytics-summary.dto';
+
+type RecurringSubscription = Pick<
+  Subscription,
+  | 'status'
+  | 'amountSnapshot'
+  | 'intervalSnapshot'
+  | 'intervalCountSnapshot'
+  | 'currentPeriodEnd'
+  | 'trialEnd'
+>;
 
 @Injectable()
 export class AnalyticsService {
@@ -44,7 +57,8 @@ export class AnalyticsService {
       overdueInvoiceAmounts,
       failedPayments,
       successfulPayments,
-      activeSubscriptionSnapshots,
+      suspendedSubscriptions,
+      liveSubscriptions,
     ] = await this.prisma.$transaction([
       this.prisma.customer.count({
         where: { tenantId },
@@ -135,12 +149,17 @@ export class AnalyticsService {
           status: PaymentStatus.SUCCESS,
         },
       }),
+      this.prisma.subscription.count({
+        where: { tenantId, status: SubscriptionStatus.SUSPENDED },
+      }),
       this.prisma.subscription.findMany({
         where: {
           tenantId,
-          status: SubscriptionStatus.ACTIVE,
+          status: { in: [...BILLED_STATUSES, SubscriptionStatus.SUSPENDED] },
         },
         select: {
+          id: true,
+          status: true,
           amountSnapshot: true,
           intervalSnapshot: true,
           intervalCountSnapshot: true,
@@ -175,22 +194,15 @@ export class AnalyticsService {
         ? Math.round((successfulPayments / totalPayments) * 100)
         : 0;
 
-    const estimatedMrr = Math.round(
-      activeSubscriptionSnapshots.reduce((sum, subscription) => {
-        // A free trial is not recurring revenue yet.
-        if (isTrialPeriod(subscription)) {
-          return sum;
-        }
-
-        return (
-          sum +
-          this.toMonthlyRecurringRevenue(
-            subscription.amountSnapshot,
-            subscription.intervalSnapshot,
-            subscription.intervalCountSnapshot,
-          )
-        );
-      }, 0),
+    const replacedIds = new Set(
+      await findReplacedSubscriptionIds(this.prisma, tenantId),
+    );
+    const billable = liveSubscriptions.filter(({ id }) => !replacedIds.has(id));
+    const activeMrr = this.sumMrr(billable, SubscriptionStatus.ACTIVE);
+    const pastDueMrr = this.sumMrr(billable, SubscriptionStatus.PAST_DUE);
+    const suspendedMrr = this.sumMrr(billable, SubscriptionStatus.SUSPENDED);
+    const activeSubscriptionSnapshots = liveSubscriptions.filter(
+      ({ status }) => status === SubscriptionStatus.ACTIVE,
     );
     const subscriptionsByPlanMap = new Map<
       number,
@@ -226,6 +238,7 @@ export class AnalyticsService {
       totalCustomers,
       activeSubscriptions,
       pastDueSubscriptions,
+      suspendedSubscriptions,
       issuedInvoices,
       paidInvoices,
       overdueInvoices,
@@ -236,9 +249,34 @@ export class AnalyticsService {
       failedPayments,
       successfulPayments,
       paymentSuccessRate,
-      estimatedMrr,
+      // The service is maintained, and billed, during a late payment.
+      estimatedMrr: activeMrr + pastDueMrr,
+      activeMrr,
+      pastDueMrr,
+      suspendedMrr,
       subscriptionsByPlan,
     };
+  }
+
+  private sumMrr(
+    subscriptions: RecurringSubscription[],
+    status: SubscriptionStatus,
+  ): number {
+    return Math.round(
+      subscriptions
+        // A free trial is not recurring revenue yet.
+        .filter((item) => item.status === status && !isTrialPeriod(item))
+        .reduce(
+          (sum, item) =>
+            sum +
+            this.toMonthlyRecurringRevenue(
+              item.amountSnapshot,
+              item.intervalSnapshot,
+              item.intervalCountSnapshot,
+            ),
+          0,
+        ),
+    );
   }
 
   private toMonthlyRecurringRevenue(
