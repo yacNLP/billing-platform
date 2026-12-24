@@ -10,7 +10,7 @@ The billing lifecycle connects:
 Customer -> Product -> Plan -> Subscription -> Invoice -> Payment -> Analytics
 ```
 
-Admin Jobs provide manual orchestration for overdue invoices, past due subscriptions, due invoice generation, and renewals.
+Billing jobs handle overdue invoices, past due subscriptions, expirations, renewals, and due invoice generation. An admin can run them, or they can run on a schedule.
 
 ## 1. Catalog Setup
 
@@ -55,7 +55,8 @@ When the subscription is created:
 - status is set to `ACTIVE`
 - current period start/end are calculated
 - plan price/currency/interval are snapshotted
-- an initial invoice is created for the current period
+- without a trial, an initial invoice is created for the current period
+- with a trial (`trialDays` of the plan), the first period is the trial: `trialEnd` is set and nothing is billed until the renewal job opens the first paid period
 
 The snapshot matters because future plan edits should not rewrite the economic terms of an already-created subscription.
 
@@ -76,6 +77,7 @@ Rules:
 - an invoice has a period start/end
 - overlapping invoices for the same subscription are rejected
 - the system must not create duplicate invoices for the same subscription period
+- generated invoices are due after the payment terms of the tenant settings (30 days by default)
 
 ## 4. Payment Recording
 
@@ -90,6 +92,8 @@ Rules:
 
 - payment currency must match the invoice currency
 - a successful payment marks the invoice as `PAID`
+- an invoice accepts a single successful payment, even with concurrent requests
+- settling the last overdue invoice moves a `PAST_DUE` subscription back to `ACTIVE`
 - a failed payment is recorded but does not mark the invoice paid
 - provider fields are metadata only
 
@@ -132,6 +136,7 @@ Behavior:
 
 - scans `ACTIVE` subscriptions
 - if a subscription has at least one unpaid `OVERDUE` invoice, moves it to `PAST_DUE`
+- moves `PAST_DUE` subscriptions whose overdue invoices are settled back to `ACTIVE`
 - does not touch `CANCELED`
 - does not touch `EXPIRED`
 
@@ -165,8 +170,9 @@ Behavior:
 
 - scans `ACTIVE` subscriptions whose current period already ended
 - skips subscriptions with `cancelAtPeriodEnd = true`
-- advances `currentPeriodStart` and `currentPeriodEnd`
-- ensures an invoice exists for the new period
+- advances `currentPeriodStart` and `currentPeriodEnd` until the subscription is up to date, at most 12 periods per run
+- ensures an invoice exists for each new period
+- keeps the original billing day after a short month (31 Jan, 28 Feb, 31 Mar)
 - skips invoice creation if the new period is already billed
 
 This job owns next-period renewal behavior.
@@ -182,7 +188,8 @@ For period-end cancellation:
 
 - the subscription remains `ACTIVE`
 - `cancelAtPeriodEnd` is set
-- lifecycle/renewal logic avoids renewing it
+- the renewal job skips it
+- `POST /admin/jobs/expire-ended-subscriptions` moves it to `EXPIRED` once the period is over
 
 ## 10. Analytics
 
@@ -206,11 +213,8 @@ Analytics is not stored as a separate ledger. It is derived from current billing
 
 The current lifecycle does not include:
 
-- automatic cron scheduling
 - real Stripe integration
 - webhooks
-- emails or dunning reminders
+- dunning reminders
 - refunds
 - tax/VAT handling
-- invoice PDFs
-- full audit log

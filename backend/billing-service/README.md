@@ -2,7 +2,7 @@
 
 RevenueOps Backend is the backend API of the **RevenueOps Platform**.
 
-It exposes a secure multi-tenant REST API for managing the core revenue lifecycle of a subscription business: customers, products, plans, subscriptions, invoices, payments, manual billing jobs, and analytics.
+It exposes a secure multi-tenant REST API for managing the core revenue lifecycle of a subscription business: customers, products, plans, subscriptions, invoices, payments, billing jobs, and analytics.
 
 The service is built as a **modular monolith** with **NestJS**, **Prisma**, and **PostgreSQL**. It is intentionally kept as one deployable backend while preserving clear domain boundaries.
 
@@ -18,7 +18,7 @@ Implemented backend domains:
 - **subscriptions** — subscription creation, periods, cancellation, renewal logic
 - **invoices** — invoice creation, numbering, statuses, paid/void/overdue actions
 - **payments** — success/failed payment recording linked to invoices
-- **admin-jobs** — manual billing orchestration jobs
+- **admin-jobs** — billing jobs, run by an admin or by the scheduler
 - **analytics** — billing metrics, MRR estimation, revenue and overdue KPIs
 - **common** — shared DTOs, transformers, logging, tenant utilities
 
@@ -30,8 +30,8 @@ Implemented backend domains:
 - Creating a subscription creates the initial invoice for the current period.
 - A successful payment marks the linked invoice as `PAID`.
 - Issued invoices past their due date can be marked `OVERDUE`.
-- Subscriptions with unpaid overdue invoices can move to `PAST_DUE`.
-- Due subscriptions can be renewed manually through admin jobs.
+- Subscriptions with unpaid overdue invoices can move to `PAST_DUE`, and return to `ACTIVE` once these invoices are settled.
+- Due subscriptions are renewed, and canceled ones expired, by the billing jobs.
 - Invoice generation is idempotent for a subscription period.
 
 ## API Documentation
@@ -160,7 +160,19 @@ CORS_ORIGIN=https://<frontend-domain>
 FRONTEND_URL=https://<frontend-domain>
 EMAIL_MODE=noop|resend
 ENABLE_SWAGGER=false
+TRUST_PROXY_HOPS=<number-of-proxies>
 ```
+
+`TRUST_PROXY_HOPS` is the number of reverse proxies in front of the API. Login rate limits are per client IP: with `0`, the default, every client behind a proxy shares one limit. Set it to the real number of proxies, because a higher value lets clients forge their IP.
+
+To run the billing jobs automatically, for all tenants:
+
+```env
+BILLING_JOBS_ENABLED=true
+BILLING_JOBS_CRON=0 2 * * *
+```
+
+They are disabled by default. The cron expression is in UTC. The schedule runs inside the API process, so nothing runs while the host is asleep. The first run bills the periods missed so far (up to 12 per subscription and per run): review the due subscriptions before enabling it on existing data.
 
 When `EMAIL_MODE=resend`, also configure:
 
@@ -169,6 +181,8 @@ RESEND_API_KEY=<resend-api-key>
 EMAIL_FROM=RevenueOps <billing@your-domain.com>
 EMAIL_REPLY_TO=support@your-domain.com
 ```
+
+`EMAIL_FROM` is the only sender address. The billing email of the tenant is used as the reply-to address.
 
 `JWT_SECRET` must be a private random value. Do not use `dev-secret` in production.
 
@@ -265,24 +279,26 @@ Role policy:
 Tenant isolation is handled by:
 
 - tenant-aware JWT payloads
+- a database check of the user on every request, so that a role change, a removal or a password change applies immediately
 - request-scoped `TenantContext`
 - tenant-scoped Prisma queries in services
 - e2e tests validating cross-tenant isolation
 
 ## Admin Jobs
 
-Admin jobs are manual operations exposed under:
+The billing jobs are exposed under:
 
 ```text
 POST /admin/jobs/mark-overdue-invoices
 POST /admin/jobs/update-past-due-subscriptions
+POST /admin/jobs/expire-ended-subscriptions
 POST /admin/jobs/renew-due-subscriptions
 POST /admin/jobs/generate-due-invoices
 ```
 
-They are restricted to `ADMIN` users.
+They are restricted to `ADMIN` users and act on their tenant.
 
-These are not cron jobs yet. They are triggered from the admin dashboard or directly through the API.
+The scheduler runs the same jobs, in this order, for every tenant when `BILLING_JOBS_ENABLED=true`. Every job is idempotent, so manual and scheduled runs can overlap. Scheduled runs are audited without an actor, and only when they changed something.
 
 ## Audit Logs
 
@@ -354,15 +370,12 @@ The backend does not currently implement:
 
 - real Stripe integration
 - webhooks
-- automatic cron scheduling
-- email reminders
+- email reminders (dunning)
 - coupons or discounts
 - advanced tax/VAT handling
 - refunds
 - accounting export
-- invoice PDF generation
 - advanced revenue forecasting
-- full audit log
 
 Payment provider fields are stored as metadata only.
 
@@ -374,4 +387,3 @@ More backend documentation is available in:
 docs/
 ```
 
-Some documentation files are still being updated to match the current product scope.

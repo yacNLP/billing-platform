@@ -40,7 +40,7 @@ type Paginated<T> = {
 Common query params:
 
 - `page`
-- `pageSize`
+- `pageSize` up to `100`
 
 Some modules also support search, filters, and sorting.
 
@@ -51,6 +51,7 @@ The API uses standard HTTP semantics:
 - `400` — validation or invalid business request
 - `401` — unauthenticated
 - `403` — forbidden by role or tenant guard
+- `409` — conflict with existing data or with a concurrent operation
 - `404` — resource not found
 - `409` — conflict or unique constraint
 
@@ -244,6 +245,7 @@ Rules:
 ```text
 POST /admin/jobs/mark-overdue-invoices
 POST /admin/jobs/update-past-due-subscriptions
+POST /admin/jobs/expire-ended-subscriptions
 POST /admin/jobs/renew-due-subscriptions
 POST /admin/jobs/generate-due-invoices
 ```
@@ -260,7 +262,7 @@ type JobSummary = {
 };
 ```
 
-These jobs are manually triggered. There is no cron scheduler yet.
+The same jobs can run on a schedule. See the backend README.
 
 ## Audit Logs
 

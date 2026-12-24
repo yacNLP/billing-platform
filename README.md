@@ -2,7 +2,7 @@
 
 RevenueOps Platform is a B2B SaaS application for managing subscription lifecycles, billing workflows, payments, admin operations, and revenue analytics.
 
-It covers customers, products, plans, subscriptions, invoices, payments, manual billing jobs, and business analytics in a secure multi-tenant architecture.
+It covers customers, products, plans, subscriptions, invoices, payments, billing jobs, and business analytics in a secure multi-tenant architecture.
 
 The project is built as a modular monolith: one backend application with clear domain modules, backed by PostgreSQL and exposed through a React admin dashboard.
 
@@ -18,11 +18,15 @@ Implemented modules:
 - Subscriptions
 - Invoices
 - Payments
-- Admin billing jobs
+- Billing jobs, run from the dashboard or on a schedule
+- Invoice PDF and invoice email
+- Audit logs
+- Team management and tenant settings
+- Revenue action center
 - Analytics dashboard
 - Admin frontend dashboard
 
-The `USER` role exists in the backend authorization model, but the current frontend scope is admin-only. A customer/user portal is not implemented yet.
+`ADMIN` users manage the workspace. `USER` accounts have read-only access. A customer portal is not implemented yet.
 
 Main business flows:
 
@@ -31,7 +35,9 @@ Main business flows:
 - Generate and manage invoices
 - Record successful or failed payments
 - Mark invoices overdue and subscriptions past due
-- Renew due subscriptions through admin jobs
+- Start subscriptions with a free trial
+- Reactivate past due subscriptions once they are settled
+- Renew due subscriptions and expire the canceled ones
 - Track revenue, MRR, overdue amounts, payment success rate, and subscriptions by plan
 
 ## Architecture
@@ -59,7 +65,7 @@ Infrastructure:
 
 - Docker Compose for local PostgreSQL and API runtime
 - Separate test database
-- GitHub Actions CI for backend build and e2e tests
+- GitHub Actions CI for backend (lint, build, unit and e2e tests) and frontend (lint, build)
 
 ## Repository Structure
 
@@ -140,6 +146,7 @@ Backend:
 ```bash
 cd backend/billing-service
 npm run lint
+npm test
 npm run test:e2e
 ```
 
@@ -174,7 +181,11 @@ NODE_ENV=production
 DATABASE_URL=postgresql://...
 JWT_SECRET=<long-random-secret>
 CORS_ORIGIN=https://<frontend-domain>
+FRONTEND_URL=https://<frontend-domain>
+TRUST_PROXY_HOPS=<number-of-proxies>
 ```
+
+The other variables, including the billing schedule, are described in the [backend README](backend/billing-service/README.md#production-deployment).
 
 Recommended frontend production variable:
 
@@ -220,7 +231,10 @@ Current protected admin pages:
 - `/subscriptions`
 - `/invoices`
 - `/payments`
+- `/revenue-actions`
 - `/admin-jobs`
+- `/team`
+- `/audit-logs`
 
 ## Explicit Non-Goals For The Current Version
 
@@ -228,17 +242,14 @@ The current version does not include:
 
 - Real Stripe integration
 - Webhooks
-- Automatic cron scheduling
-- Email reminders
+- Email reminders (dunning)
 - Coupons or discounts
 - Advanced tax/VAT handling
 - Refunds
 - Accounting export
-- Invoice PDF generation
 - Advanced revenue forecasting
-- Full audit log
 
-Payments currently store provider metadata manually. Admin jobs are triggered manually from the dashboard.
+Payments currently store provider metadata manually.
 
 ## Documentation
 
@@ -249,4 +260,3 @@ backend/billing-service/README.md
 backend/billing-service/docs/
 ```
 
-Some documentation files are being updated to match the current product scope.

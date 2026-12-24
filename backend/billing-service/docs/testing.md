@@ -16,22 +16,12 @@ This is intentional. Billing bugs often happen at integration boundaries: auth, 
 
 ## Current E2E Coverage
 
-Current test suites cover:
+The suites are in `test/e2e`, one file per module, plus:
 
-- `customers.e2e-spec.ts`
-- `products.e2e-spec.ts`
-- `plans.e2e-spec.ts`
-- `subscriptions.e2e-spec.ts`
-- `invoices.e2e-spec.ts`
-- `payments.e2e-spec.ts`
-- `admin-jobs.e2e-spec.ts`
-- `analytics.e2e-spec.ts`
-- `multi-tenant-isolation.e2e-spec.ts`
-
-Recent smoke run:
-
-- 9 suites passed
-- 95 tests passed
+- `multi-tenant-isolation.e2e-spec.ts` — cross-tenant access
+- `billing-lifecycle.e2e-spec.ts` — recovery, expiration, catch-up renewals, payment terms, trials
+- `billing-scheduler.e2e-spec.ts` — scheduled jobs across tenants
+- `data-integrity.e2e-spec.ts` — concurrent writes, invalid input, session revocation
 
 ## What The Tests Validate
 
@@ -83,23 +73,24 @@ npm run db:test:reset
 
 ## CI
 
-The repository includes a GitHub Actions workflow for the backend.
+The repository includes a GitHub Actions workflow for the backend and the frontend.
 
 The CI pipeline currently runs:
 
 - dependency install
 - Prisma client generation
 - migrations
-- backend build
-- backend e2e tests
+- backend lint and build
+- backend unit and e2e tests
+- frontend lint and build
 
-Frontend lint/build is not yet part of CI.
+The frontend browser tests are not part of CI.
 
 ## Unit Tests
 
-The project currently prioritizes e2e tests over isolated unit tests.
+The project prioritizes e2e tests over isolated unit tests. `npm test` runs the unit tests.
 
-Unit tests may be added later for:
+More unit tests may be added for:
 
 - pure date calculation helpers
 - billing interval calculations

@@ -111,7 +111,7 @@ Rules:
 - deleted plans are excluded from normal list queries
 - pricing lives on the plan, not on the product
 
-`trialDays` exists as plan metadata, but the current subscription lifecycle does not implement a full trial flow.
+`trialDays` is the length of the free trial given to new subscriptions. `0` means no trial.
 
 ### Subscription
 
@@ -141,7 +141,9 @@ Rules:
 - plan price, currency, interval, and interval count are snapshotted at creation
 - creating a subscription creates the initial invoice
 - subscriptions can be canceled immediately or scheduled for period end
-- due subscriptions can be renewed by admin job
+- a subscription with a trial has a `trialEnd`; its first period is the trial, which is neither billed nor counted in the MRR
+- a `PAST_DUE` subscription returns to `ACTIVE` once its overdue invoices are settled, unless the customer has another active subscription
+- due subscriptions are renewed by the renewal job, ended ones expired by the expiration job
 
 ### Invoice
 
