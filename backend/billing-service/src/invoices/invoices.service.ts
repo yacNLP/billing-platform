@@ -97,6 +97,16 @@ export class InvoicesService {
       );
     }
 
+    // Compared by day, because the dashboard sends dates without a time.
+    if (
+      subscription.trialEnd &&
+      periodStart < startOfUtcDay(subscription.trialEnd)
+    ) {
+      throw new BadRequestException(
+        `The free trial of this subscription, until ${subscription.trialEnd.toISOString()}, cannot be billed`,
+      );
+    }
+
     try {
       const created = await this.prisma.$transaction(async (tx) => {
         const invoiceNumber = await nextInvoiceNumber(tx, tenantId);
@@ -478,4 +488,10 @@ export class InvoicesService {
 
     return invoice;
   }
+}
+
+function startOfUtcDay(date: Date): Date {
+  return new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+  );
 }

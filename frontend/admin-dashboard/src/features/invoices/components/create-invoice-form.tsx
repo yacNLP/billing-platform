@@ -6,6 +6,7 @@ import { useGetCustomersQuery } from "@/features/customers/customers-api";
 import { useCreateInvoiceMutation } from "@/features/invoices/invoices-api";
 import { useGetPlansQuery } from "@/features/plans/plans-api";
 import { useGetSubscriptionsQuery } from "@/features/subscriptions/subscriptions-api";
+import { isInTrial } from "@/features/subscriptions/trial";
 import { formatDate, formatMoney } from "@/lib/formatters";
 
 function toMinorUnits(amountInput: string): number | null {
@@ -137,8 +138,19 @@ export function CreateInvoiceForm({
     setCustomerId(String(subscription.customerId));
     setAmountDue((subscription.amountSnapshot / 100).toFixed(2));
     setCurrency(subscription.currencySnapshot);
-    setPeriodStart(toDateInputValue(subscription.currentPeriodStart));
-    setPeriodEnd(toDateInputValue(subscription.currentPeriodEnd));
+    // A free trial cannot be billed: only what follows it can.
+    setPeriodStart(
+      toDateInputValue(
+        isInTrial(subscription)
+          ? subscription.trialEnd
+          : subscription.currentPeriodStart,
+      ),
+    );
+    setPeriodEnd(
+      isInTrial(subscription)
+        ? ""
+        : toDateInputValue(subscription.currentPeriodEnd),
+    );
     setIssuedAt(getTodayInputValue());
     setDueAt(getDefaultDueDateInputValue());
   }
@@ -430,6 +442,14 @@ export function CreateInvoiceForm({
                 />
               </div>
             </div>
+
+            {selectedSubscription && isInTrial(selectedSubscription) ? (
+              <p className="mt-4 rounded-[1.25rem] border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
+                This subscription is in a free trial until{" "}
+                {formatDate(selectedSubscription.trialEnd)}. The trial cannot be
+                billed, and the first paid period is invoiced automatically.
+              </p>
+            ) : null}
 
             {hasManualPeriodAdjustment ? (
               <p className="mt-4 rounded-[1.25rem] border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">

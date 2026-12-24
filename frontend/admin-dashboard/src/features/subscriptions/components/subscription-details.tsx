@@ -16,6 +16,7 @@ import {
   useCancelSubscriptionMutation,
   useGetSubscriptionByIdQuery,
 } from "@/features/subscriptions/subscriptions-api";
+import { isInTrial } from "@/features/subscriptions/trial";
 import { useAppSelector } from "@/store/hooks";
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
@@ -146,10 +147,7 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
   );
   const currentPeriodLabel = `${currentPeriodStartLabel} → ${currentPeriodEndLabel}`;
   // While the trial runs, the current period is the trial itself.
-  const isInTrial =
-    data.status === "ACTIVE" &&
-    data.trialEnd !== null &&
-    data.currentPeriodEnd <= data.trialEnd;
+  const isTrial = isInTrial(data);
   const willRenew = data.status === "ACTIVE" && !data.cancelAtPeriodEnd;
   const renewalBehavior = data.cancelAtPeriodEnd
     ? "Do not renew after current period"
@@ -171,7 +169,7 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
           return `Access remains active until ${currentPeriodEndLabel}.`;
         }
 
-        return isInTrial
+        return isTrial
           ? `Free trial until ${currentPeriodEndLabel}, then the first invoice is issued.`
           : `Next renewal is scheduled for ${currentPeriodEndLabel}.`;
     }
@@ -191,7 +189,7 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
             <span className={statusClassNameMap[data.status]}>
               {data.status}
             </span>
-            {isInTrial ? (
+            {isTrial ? (
               <span className="inline-flex rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">
                 Trial
               </span>

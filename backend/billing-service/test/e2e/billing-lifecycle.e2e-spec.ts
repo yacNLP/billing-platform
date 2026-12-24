@@ -344,6 +344,34 @@ describe('Billing lifecycle e2e', () => {
       expect(await mrr()).toBe(0);
     });
 
+    it('refuses a manual invoice for the trial, but not after it', async () => {
+      const trial = await workspace.subscribe(
+        await workspace.plan({ trialDays: 14 }),
+      );
+      const invoiceFor = (periodStart: string, periodEnd: string) =>
+        workspace.admin.post('/invoices', {
+          customerId: trial.customerId,
+          subscriptionId: trial.id,
+          amountDue: 1000,
+          periodStart,
+          periodEnd,
+          dueAt: periodEnd,
+        });
+      const trialEnd = trial.currentPeriodEnd;
+      const later = new Date(
+        new Date(trialEnd).getTime() + 30 * DAY_MS,
+      ).toISOString();
+
+      await invoiceFor(trial.currentPeriodStart, trialEnd).expect(400);
+      await invoiceFor(trial.currentPeriodStart, later).expect(400);
+      expect(await workspace.invoices(trial.id)).toHaveLength(0);
+
+      // The dashboard sends whole days: the last day of the trial is accepted.
+      await invoiceFor(`${trialEnd.slice(0, 10)}T00:00:00.000Z`, later).expect(
+        201,
+      );
+    });
+
     it('bills the first paid period from the end of the trial', async () => {
       const created = await workspace.subscribe(
         await workspace.plan({ trialDays: 14 }),

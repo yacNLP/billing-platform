@@ -56,7 +56,7 @@ When the subscription is created:
 - current period start/end are calculated
 - plan price/currency/interval are snapshotted
 - without a trial, an initial invoice is created for the current period
-- with a trial (`trialDays` of the plan), the first period is the trial: `trialEnd` is set and nothing is billed until the renewal job opens the first paid period
+- with a trial (`trialDays` of the plan), the first period is the trial: `trialEnd` is set and nothing is billed until the renewal job opens the first paid period. A manual invoice for the trial is refused
 - the `PAST_DUE` subscriptions of the customer are closed (`CANCELED`) for good. Their invoices are still due
 
 The snapshot matters because future plan edits should not rewrite the economic terms of an already-created subscription.
