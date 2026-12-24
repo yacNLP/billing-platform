@@ -1,64 +1,12 @@
-import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-const apiUrl = process.env.E2E_API_URL ?? "http://localhost:3000";
-const password = "password123";
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
+import { createWorkspace, daysAgo, signIn } from "./workspace";
 
 /** The value of a datetime-local input, in the time zone of the browser. */
 const inputValue = (date: Date) =>
   new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
     .toISOString()
     .slice(0, 16);
-
-async function createWorkspace(request: APIRequestContext) {
-  const suffix = `${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
-  const email = `suspension_${suffix}@example.com`;
-  const signup = await request.post(`${apiUrl}/auth/signup`, {
-    data: { companyName: "Suspension workspace", email, password },
-  });
-  const { accessToken } = await signup.json();
-  const headers = { authorization: `Bearer ${accessToken}` };
-
-  async function create(path: string, data: object) {
-    const response = await request.post(`${apiUrl}${path}`, { data, headers });
-    expect(response.status(), await response.text()).toBe(201);
-    return response.json();
-  }
-
-  const product = await create("/products", { name: "Product" });
-  const plan = await create("/plans", {
-    code: `PLAN_${suffix}`,
-    name: "Ten days",
-    productId: product.id,
-    amount: 1000,
-    currency: "EUR",
-    interval: "DAY",
-    intervalCount: 10,
-    trialDays: 0,
-  });
-  const customer = await create("/customers", {
-    name: "Customer",
-    email: `customer_${suffix}@example.com`,
-  });
-  const subscribe = (startDate: Date) =>
-    create("/subscriptions", {
-      customerId: customer.id,
-      planId: plan.id,
-      startDate: startDate.toISOString(),
-    });
-
-  return { customer, email, plan, product, subscribe };
-}
-
-async function signIn(page: Page, email: string, next: string) {
-  await page.goto(`/login?next=${next}`);
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL(`**${next}`);
-}
 
 test("an admin suspends and resumes a subscription", async ({
   page,

@@ -1,0 +1,68 @@
+import { type APIRequestContext, expect, type Page } from "@playwright/test";
+
+const apiUrl = process.env.E2E_API_URL ?? "http://localhost:3000";
+const password = "password123";
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
+
+/** A brand new tenant, so that tests do not depend on shared data. */
+export async function createWorkspace(request: APIRequestContext) {
+  const suffix = `${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+  const email = `suspension_${suffix}@example.com`;
+  const signup = await request.post(`${apiUrl}/auth/signup`, {
+    data: { companyName: "Suspension workspace", email, password },
+  });
+  const { accessToken } = await signup.json();
+  const headers = { authorization: `Bearer ${accessToken}` };
+
+  async function create(path: string, data: object) {
+    const response = await request.post(`${apiUrl}${path}`, { data, headers });
+    expect(response.status(), await response.text()).toBe(201);
+    return response.json();
+  }
+
+  async function get(path: string) {
+    const response = await request.get(`${apiUrl}${path}`, { headers });
+    expect(response.status(), await response.text()).toBe(200);
+    return response.json();
+  }
+
+  async function patch(path: string, data: object = {}) {
+    const response = await request.patch(`${apiUrl}${path}`, { data, headers });
+    expect(response.status(), await response.text()).toBe(200);
+    return response.json();
+  }
+
+  const product = await create("/products", { name: "Product" });
+  const plan = await create("/plans", {
+    code: `PLAN_${suffix}`,
+    name: "Ten days",
+    productId: product.id,
+    amount: 1000,
+    currency: "EUR",
+    interval: "DAY",
+    intervalCount: 10,
+    trialDays: 0,
+  });
+  const customer = await create("/customers", {
+    name: "Customer",
+    email: `customer_${suffix}@example.com`,
+  });
+  const subscribe = (startDate: Date) =>
+    create("/subscriptions", {
+      customerId: customer.id,
+      planId: plan.id,
+      startDate: startDate.toISOString(),
+    });
+
+  return { create, customer, email, get, patch, plan, product, subscribe };
+}
+
+export async function signIn(page: Page, email: string, next: string) {
+  await page.goto(`/login?next=${next}`);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(`**${next}`);
+}
