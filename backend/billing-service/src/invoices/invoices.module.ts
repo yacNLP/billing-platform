@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { EmailModule } from 'src/email/email.module';
+import { InvoiceRegularizationService } from './invoice-regularization.service';
 import { InvoicesController } from './invoices.controller';
 import { InvoicesService } from './invoices.service';
 import { TenantModule } from 'src/common/tenant/tenant.module';
@@ -16,7 +17,12 @@ import { InvoicePdfService } from './invoice-pdf.service';
     SubscriptionsModule,
   ],
   controllers: [InvoicesController],
-  providers: [InvoicesService, InvoicePdfService, InvoiceEmailService],
+  providers: [
+    InvoicesService,
+    InvoicePdfService,
+    InvoiceEmailService,
+    InvoiceRegularizationService,
+  ],
   exports: [InvoicesService],
 })
 export class InvoicesModule {}

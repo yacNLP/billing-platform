@@ -5,9 +5,15 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Invoice, InvoiceStatus, Prisma } from '@prisma/client';
+import {
+  Invoice,
+  InvoiceStatus,
+  Prisma,
+  RegularizationResolution,
+} from '@prisma/client';
 import { Paginated } from '../common/dto/paginated.type';
 import { errorMessage } from '../common/error.util';
+import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
 import type { JobSummary } from '../admin-jobs/job-summary.type';
@@ -15,6 +21,7 @@ import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { SubscriptionRecoveryService } from '../subscriptions/subscription-recovery.service';
+import { InvoiceRegularizationService } from './invoice-regularization.service';
 import { nextInvoiceNumber } from './invoice-number';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
 import { InvoicesQueryDto } from './dto/invoices-query.dto';
@@ -31,6 +38,7 @@ export class InvoicesService {
     private readonly tenantContext: TenantContext,
     private readonly auditLogs: AuditLogsService,
     private readonly subscriptionRecovery: SubscriptionRecoveryService,
+    private readonly regularization: InvoiceRegularizationService,
   ) {}
 
   async create(dto: CreateInvoiceDto): Promise<Invoice> {
@@ -113,6 +121,8 @@ export class InvoicesService {
 
         // Checked under the lock taken by nextInvoiceNumber, so that two
         // concurrent requests cannot both bill overlapping periods.
+        await this.assertNotSuspended(tx, subscription.id, periodStart);
+
         const overlappingInvoice = await tx.invoice.findFirst({
           where: {
             tenantId,
@@ -304,23 +314,34 @@ export class InvoicesService {
     const now = new Date();
 
     try {
-      const result = await this.prisma.invoice.updateMany({
-        where: {
-          id: invoice.id,
-          tenantId,
-          status: InvoiceStatus.ISSUED,
-        },
-        data: {
-          status: InvoiceStatus.VOID,
-          amountPaid: 0,
-          paidAt: null,
-          voidedAt: now,
-        },
-      });
+      await this.prisma.$transaction(async (tx) => {
+        await lockTenant(tx, tenantId);
+        const result = await tx.invoice.updateMany({
+          where: {
+            id: invoice.id,
+            tenantId,
+            status: InvoiceStatus.ISSUED,
+          },
+          data: {
+            status: InvoiceStatus.VOID,
+            amountPaid: 0,
+            paidAt: null,
+            voidedAt: now,
+          },
+        });
 
-      if (result.count === 0) {
-        throw new ConflictException(INVOICE_CHANGED_MESSAGE);
-      }
+        if (result.count === 0) {
+          throw new ConflictException(INVOICE_CHANGED_MESSAGE);
+        }
+
+        // Voiding is one of the decisions that a regularization waits for.
+        await this.regularization.resolvePending(
+          tx,
+          invoice,
+          RegularizationResolution.VOIDED,
+          null,
+        );
+      });
 
       const updated = await this.findInvoiceOrThrow(invoice.id, tenantId);
 
@@ -469,6 +490,29 @@ export class InvoicesService {
       skipped: scanned - result.count,
       failed: 0,
     };
+  }
+
+  /** A period that starts while the service is suspended is not billed. */
+  private async assertNotSuspended(
+    tx: Prisma.TransactionClient,
+    subscriptionId: number,
+    periodStart: Date,
+  ): Promise<void> {
+    const suspension = await tx.subscriptionSuspension.findFirst({
+      where: {
+        tenantId: this.tenantContext.getTenantId(),
+        subscriptionId,
+        suspendedAt: { lte: periodStart },
+        OR: [{ endedAt: null }, { endedAt: { gt: periodStart } }],
+      },
+      select: { id: true },
+    });
+
+    if (suspension) {
+      throw new ConflictException(
+        'The service was suspended when this period starts, so it cannot be billed',
+      );
+    }
   }
 
   private async findInvoiceOrThrow(
