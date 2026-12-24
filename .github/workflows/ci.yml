@@ -92,7 +92,8 @@ jobs:
 
   # The dashboard, the API, and a database created for this job only.
   browser:
-    runs-on: ubuntu-latest
+    # Fixed: each version of Playwright only supports known systems.
+    runs-on: ubuntu-24.04
 
     services:
       postgres:
