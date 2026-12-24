@@ -10,7 +10,7 @@ type Created = { id: number };
 export interface TestSubscription extends Created {
   tenantId: number;
   customerId: number;
-  status: 'ACTIVE' | 'CANCELED' | 'EXPIRED' | 'PAST_DUE';
+  status: 'ACTIVE' | 'CANCELED' | 'EXPIRED' | 'PAST_DUE' | 'SUSPENDED';
   amountSnapshot: number;
   currentPeriodStart: string;
   currentPeriodEnd: string;
@@ -125,6 +125,29 @@ export class TestWorkspace {
   async runJob(job: string): Promise<{ updated: number }> {
     const res = await this.admin.post(`/admin/jobs/${job}`).expect(201);
     return res.body as { updated: number };
+  }
+
+  /** Bills several missed periods, after a dry run as an admin has to do. */
+  async catchUp(): Promise<{ updated: number }> {
+    const preview = await this.admin
+      .get('/admin/jobs/renew-due-subscriptions/preview')
+      .expect(200);
+    const res = await this.admin
+      .post('/admin/jobs/renew-due-subscriptions', {
+        catchUpConfirmation: (preview.body as { confirmation: string })
+          .confirmation,
+      })
+      .expect(201);
+
+    return res.body as { updated: number };
+  }
+
+  async replacementConfirmation(customerId: number): Promise<string> {
+    const res = await this.admin
+      .get(`/subscriptions/replacement-preview?customerId=${customerId}`)
+      .expect(200);
+
+    return (res.body as { confirmation: string }).confirmation;
   }
 
   async addMember(

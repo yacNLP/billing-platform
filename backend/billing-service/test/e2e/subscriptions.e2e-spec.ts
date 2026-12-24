@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { ContextIdFactory, ModuleRef } from '@nestjs/core';
 import { Server } from 'http';
 import type { BillingInterval, SubscriptionStatus } from '@prisma/client';
-import { SubscriptionsService } from '../../src/subscriptions/subscriptions.service';
+import { SubscriptionBillingService } from '../../src/subscriptions/subscription-billing.service';
 import { PrismaService } from '../../src/prisma.service';
 import { createE2eApp, TestApp } from '../utils/e2e-app';
 import { E2EClient } from '../utils/e2e-client';
@@ -192,7 +192,7 @@ describe('Subscriptions e2e', () => {
   let adminClient: E2EClient;
   let userClient: E2EClient;
   let tenantBAdminClient: E2EClient;
-  let subscriptionsService: SubscriptionsService;
+  let subscriptionBilling: SubscriptionBillingService;
   let prisma: PrismaService;
 
   beforeAll(async () => {
@@ -211,8 +211,8 @@ describe('Subscriptions e2e', () => {
     const moduleRef = app.get(ModuleRef);
     const contextId = ContextIdFactory.create();
     moduleRef.registerRequestByContextId({ tenantId: 1 }, contextId);
-    subscriptionsService = await moduleRef.resolve(
-      SubscriptionsService,
+    subscriptionBilling = await moduleRef.resolve(
+      SubscriptionBillingService,
       contextId,
       {
         strict: false,
@@ -764,7 +764,9 @@ describe('Subscriptions e2e', () => {
         },
       );
 
-      await subscriptionsService.runExpireEndedSubscriptionsJob();
+      await adminClient
+        .post('/admin/jobs/expire-ended-subscriptions')
+        .expect(201);
 
       const res = await adminClient
         .get(`/subscriptions/${created.id}`)
@@ -797,7 +799,7 @@ describe('Subscriptions e2e', () => {
         created.id,
       );
 
-      await subscriptionsService.renewDueSubscriptions();
+      await subscriptionBilling.runRenewDueSubscriptionsJob();
 
       const res = await adminClient
         .get(`/subscriptions/${created.id}`)
@@ -833,7 +835,7 @@ describe('Subscriptions e2e', () => {
 
   describe('subscription renewal', () => {
     it('does not renew subscriptions with cancelAtPeriodEnd = true', async () => {
-      await subscriptionsService.renewDueSubscriptions();
+      await subscriptionBilling.runRenewDueSubscriptionsJob();
 
       const customer = await createTestCustomer(adminClient);
       const product = await createTestProduct(adminClient);
@@ -858,7 +860,7 @@ describe('Subscriptions e2e', () => {
         created.id,
       );
 
-      await subscriptionsService.renewDueSubscriptions();
+      await subscriptionBilling.runRenewDueSubscriptionsJob();
 
       const res = await adminClient
         .get(`/subscriptions/${created.id}`)
@@ -875,7 +877,7 @@ describe('Subscriptions e2e', () => {
     });
 
     it('does not renew subscriptions whose currentPeriodEnd is still in the future', async () => {
-      await subscriptionsService.renewDueSubscriptions();
+      await subscriptionBilling.runRenewDueSubscriptionsJob();
 
       const customer = await createTestCustomer(adminClient);
       const product = await createTestProduct(adminClient);
@@ -898,7 +900,7 @@ describe('Subscriptions e2e', () => {
         created.id,
       );
 
-      await subscriptionsService.renewDueSubscriptions();
+      await subscriptionBilling.runRenewDueSubscriptionsJob();
 
       const res = await adminClient
         .get(`/subscriptions/${created.id}`)
@@ -915,7 +917,7 @@ describe('Subscriptions e2e', () => {
     });
 
     it('renewDueSubscriptions renews only eligible subscriptions and returns the correct count', async () => {
-      await subscriptionsService.renewDueSubscriptions();
+      await subscriptionBilling.runRenewDueSubscriptionsJob();
 
       const renewableCustomer = await createTestCustomer(
         adminClient,
@@ -1035,7 +1037,8 @@ describe('Subscriptions e2e', () => {
         nonRenewFuture.id,
       );
 
-      const renewedCount = await subscriptionsService.renewDueSubscriptions();
+      const { updated: renewedCount } =
+        await subscriptionBilling.runRenewDueSubscriptionsJob();
 
       const renewedOneRes = await adminClient
         .get(`/subscriptions/${renewableOne.id}`)

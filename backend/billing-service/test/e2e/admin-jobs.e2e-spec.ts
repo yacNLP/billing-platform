@@ -640,20 +640,18 @@ describe('Admin Jobs e2e', () => {
     const expectedScanned = await prisma.subscription.count({
       where: {
         tenantId: 1,
-        status: 'ACTIVE',
+        status: { in: ['ACTIVE', 'PAST_DUE'] },
         cancelAtPeriodEnd: false,
       },
     });
-    const expectedUpdated = await prisma.subscription.count({
-      where: {
-        tenantId: 1,
-        status: 'ACTIVE',
-        cancelAtPeriodEnd: false,
-        currentPeriodEnd: {
-          lt: new Date(),
-        },
-      },
-    });
+    // Other tests left subscriptions that missed several periods, which only a
+    // confirmed catch-up bills.
+    const preview = await adminClient
+      .get('/admin/jobs/renew-due-subscriptions/preview')
+      .expect(200);
+    const expectedUpdated = (
+      preview.body as { items: { isCatchUp: boolean }[] }
+    ).items.filter(({ isCatchUp }) => !isCatchUp).length;
 
     const res = await adminClient
       .post('/admin/jobs/renew-due-subscriptions')
@@ -786,10 +784,10 @@ describe('Admin Jobs e2e', () => {
         where: { id: alreadyBilledCurrent.subscription.id },
       });
 
-    const activeSubscriptions = await prisma.subscription.findMany({
+    const billedSubscriptions = await prisma.subscription.findMany({
       where: {
         tenantId: 1,
-        status: 'ACTIVE',
+        status: { in: ['ACTIVE', 'PAST_DUE'] },
       },
       orderBy: {
         id: 'asc',
@@ -804,7 +802,7 @@ describe('Admin Jobs e2e', () => {
       },
     });
 
-    const expectedScanned = activeSubscriptions.length;
+    const expectedScanned = billedSubscriptions.length;
 
     const currentMissingInvoicesBefore = invoicesBefore.filter(
       (invoice) => invoice.subscriptionId === currentMissingSubscription.id,

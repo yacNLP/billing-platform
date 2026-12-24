@@ -1,15 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { InvoiceStatus, Prisma, SubscriptionStatus } from '@prisma/client';
+import { InvoiceStatus, SubscriptionStatus } from '@prisma/client';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
-import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
-import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { errorMessage } from '../common/error.util';
 import { BatchResult, processEach } from '../common/process-each';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
+import { findReplacedSubscriptionIds } from './replaced-subscriptions';
+import { SubscriptionStatusService } from './subscription-status.service';
 
-/** Decides what a PAST_DUE subscription becomes once its debt is settled. */
+/**
+ * Moves a PAST_DUE subscription back to ACTIVE once its debt is settled. A
+ * SUSPENDED one is never concerned: only an admin confirms a resumption.
+ */
 @Injectable()
 export class SubscriptionRecoveryService {
   private readonly logger = new Logger(SubscriptionRecoveryService.name);
@@ -17,7 +20,7 @@ export class SubscriptionRecoveryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContext,
-    private readonly auditLogs: AuditLogsService,
+    private readonly subscriptionStatus: SubscriptionStatusService,
   ) {}
 
   /**
@@ -49,7 +52,7 @@ export class SubscriptionRecoveryService {
     );
   }
 
-  private settledPastDue(): Prisma.SubscriptionWhereInput {
+  private settledPastDue() {
     return {
       tenantId: this.tenantContext.getTenantId(),
       status: SubscriptionStatus.PAST_DUE,
@@ -65,77 +68,30 @@ export class SubscriptionRecoveryService {
     };
   }
 
-  private async recover(id: number): Promise<boolean> {
-    const status = await this.prisma.$transaction(async (tx) => {
+  private recover(id: number): Promise<boolean> {
+    const tenantId = this.tenantContext.getTenantId();
+
+    return this.prisma.$transaction(async (tx) => {
       // Subscription creation takes the same lock, so a replacement cannot
       // appear between the check and the update.
-      await lockTenant(tx, this.tenantContext.getTenantId());
-
-      const subscription = await tx.subscription.findFirst({
-        where: { ...this.settledPastDue(), id },
-        select: {
-          customer: {
-            select: {
-              subscriptions: {
-                where: { id: { gt: id } },
-                orderBy: { id: 'asc' },
-                take: 1,
-                select: { createdAt: true },
-              },
-            },
-          },
-        },
-      });
-
-      if (!subscription) {
-        return null;
-      }
+      await lockTenant(tx, tenantId);
 
       // A replaced subscription never comes back, even when the replacement
       // has ended since.
-      const [replacement] = subscription.customer.subscriptions;
-      const data = replacement
-        ? closedAsReplaced(replacement.createdAt)
-        : { status: SubscriptionStatus.ACTIVE };
-      const result = await tx.subscription.updateMany({
-        where: { ...this.settledPastDue(), id },
-        data,
+      const replacedIds = await findReplacedSubscriptionIds(tx, tenantId);
+
+      if (replacedIds.includes(id)) {
+        return false;
+      }
+
+      const changed = await this.subscriptionStatus.change(tx, [id], {
+        where: this.settledPastDue(),
+        data: { status: SubscriptionStatus.ACTIVE },
+        action: AuditLogAction.SubscriptionReactivated,
+        effectiveAt: new Date(),
       });
 
-      return result.count === 0 ? null : data.status;
+      return changed > 0;
     });
-
-    if (!status) {
-      return false;
-    }
-
-    this.logger.log(`settled past due subscription id=${id} status=${status}`);
-    await this.auditLogs.record({
-      action:
-        status === SubscriptionStatus.ACTIVE
-          ? AuditLogAction.SubscriptionReactivated
-          : AuditLogAction.SubscriptionCanceled,
-      entityType: AuditLogEntityType.Subscription,
-      entityId: id,
-      metadata: {
-        statusBefore: SubscriptionStatus.PAST_DUE,
-        statusAfter: status,
-        ...(status === SubscriptionStatus.CANCELED
-          ? { reason: 'replaced' }
-          : {}),
-      },
-    });
-
-    return true;
   }
-}
-
-/** The invoices are not touched: what the customer owes is still due. */
-export function closedAsReplaced(replacedAt: Date) {
-  return {
-    status: SubscriptionStatus.CANCELED,
-    cancelAtPeriodEnd: false,
-    canceledAt: replacedAt,
-    endedAt: replacedAt,
-  };
 }

@@ -5,6 +5,7 @@ import {
   IsInt,
   IsOptional,
   IsPositive,
+  IsString,
 } from 'class-validator';
 
 export class CreateSubscriptionDto {
@@ -21,6 +22,11 @@ export class CreateSubscriptionDto {
   @IsOptional()
   @IsDateString()
   startDate?: string;
+
+  /** Of the replacement preview, when the customer has a late or suspended one. */
+  @IsOptional()
+  @IsString()
+  replacementConfirmation?: string;
 
   @IsOptional()
   @IsBoolean()

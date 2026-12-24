@@ -101,10 +101,20 @@ describe('Billing lifecycle e2e', () => {
       expect((await workspace.subscription(id)).status).toBe('ACTIVE');
     });
 
-    it('closes a replaced subscription, which can never come back', async () => {
+    it('closes a replaced subscription for good, once confirmed', async () => {
       const { id, customerId, invoice } = await makePastDue();
       const planId = await workspace.plan();
-      const replacement = await workspace.subscribe(planId, { customerId });
+
+      await workspace.admin
+        .post('/subscriptions', { customerId, planId })
+        .expect(409);
+      expect((await workspace.subscription(id)).status).toBe('PAST_DUE');
+
+      const replacement = await workspace.subscribe(planId, {
+        customerId,
+        replacementConfirmation:
+          await workspace.replacementConfirmation(customerId),
+      });
       expect((await workspace.subscription(id)).status).toBe('CANCELED');
 
       // Its debt is still due, and paying it changes nothing else.
@@ -122,10 +132,53 @@ describe('Billing lifecycle e2e', () => {
       expect(await workspace.invoices(id)).toHaveLength(1);
     });
 
-    it('closes, when it is settled, a subscription replaced before this rule', async () => {
+    it('shows the consequences of a replacement, and refuses outdated ones', async () => {
       const { id, customerId, invoice } = await makePastDue();
+      const planId = await workspace.plan();
+      const res = await workspace.admin
+        .get(`/subscriptions/replacement-preview?customerId=${customerId}`)
+        .expect(200);
+      const preview = res.body as { confirmation: string };
+
+      expect(preview).toMatchObject({
+        subscriptions: [
+          {
+            id,
+            status: 'PAST_DUE',
+            outstanding: [
+              { currency: 'EUR', amount: invoice.amountDue, invoices: 1 },
+            ],
+          },
+        ],
+      });
+
+      await workspace.admin
+        .patch(`/subscriptions/${id}/cancel`, { cancelAtPeriodEnd: true })
+        .expect(200);
+      await workspace.admin.post('/payments', {
+        invoiceId: invoice.id,
+        status: 'SUCCESS',
+        amount: invoice.amountDue,
+        currency: 'EUR',
+        paidAt: new Date().toISOString(),
+      });
+      await workspace.admin
+        .post('/subscriptions', {
+          customerId,
+          planId,
+          replacementConfirmation: preview.confirmation,
+        })
+        .expect(409);
+    });
+
+    it('leaves alone a subscription replaced before confirmations existed', async () => {
+      const { id, customerId, invoice } = await makePastDue({
+        startDate: daysAgo(40),
+      });
       const replacement = await workspace.subscribe(await workspace.plan(), {
         customerId,
+        replacementConfirmation:
+          await workspace.replacementConfirmation(customerId),
       });
       await workspace.admin
         .patch(`/subscriptions/${replacement.id}/cancel`, {
@@ -138,8 +191,18 @@ describe('Billing lifecycle e2e', () => {
       });
 
       await workspace.pay(invoice).expect(201);
+      await workspace.runJob('update-past-due-subscriptions');
+      await workspace.runJob('renew-due-subscriptions');
+      await workspace.runJob('generate-due-invoices');
 
-      expect((await workspace.subscription(id)).status).toBe('CANCELED');
+      // Neither reactivated, billed nor closed: an admin decides.
+      expect((await workspace.subscription(id)).status).toBe('PAST_DUE');
+      expect(await workspace.invoices(id)).toHaveLength(1);
+      expect(await mrr()).toBe(0);
+      const actions = await workspace.admin
+        .get('/revenue-actions?type=REPLACED_SUBSCRIPTION')
+        .expect(200);
+      expect(actions.body).toMatchObject({ data: [{ entityId: id }] });
     });
 
     it('never reactivates a subscription replaced at the same moment', async () => {
@@ -147,10 +210,16 @@ describe('Billing lifecycle e2e', () => {
 
       for (let round = 0; round < 6; round += 1) {
         const { id, customerId, invoice } = await makePastDue();
+        const replacementConfirmation =
+          await workspace.replacementConfirmation(customerId);
 
         const [, replacement] = await Promise.all([
           workspace.pay(invoice).expect(201),
-          workspace.admin.post('/subscriptions', { customerId, planId }),
+          workspace.admin.post('/subscriptions', {
+            customerId,
+            planId,
+            replacementConfirmation,
+          }),
         ]);
 
         expect([201, 409]).toContain(replacement.status);
@@ -208,13 +277,50 @@ describe('Billing lifecycle e2e', () => {
   });
 
   describe('renewal', () => {
+    it('keeps billing a past due subscription, whose service is maintained', async () => {
+      const { id } = await makePastDue({ startDate: daysAgo(40) });
+      expect(await mrr()).toBe(1000);
+
+      await workspace.runJob('renew-due-subscriptions');
+
+      expect((await workspace.subscription(id)).status).toBe('PAST_DUE');
+      expect(await workspace.invoices(id)).toHaveLength(2);
+    });
+
+    it('does not catch up on several periods without a reviewed dry run', async () => {
+      const { id } = await workspace.subscribe(await workspace.plan(), {
+        startDate: daysAgo(75),
+      });
+
+      expect(await workspace.runJob('renew-due-subscriptions')).toMatchObject({
+        updated: 0,
+        skipped: 1,
+      });
+      const preview = await workspace.admin
+        .get('/admin/jobs/renew-due-subscriptions/preview')
+        .expect(200);
+      expect(preview.body).toMatchObject({
+        items: [{ subscriptionId: id, isCatchUp: true, hasMore: false }],
+        totals: [{ currency: 'EUR', amount: 2000, invoices: 2 }],
+      });
+      await workspace.admin
+        .post('/admin/jobs/renew-due-subscriptions', {
+          catchUpConfirmation: 'outdated',
+        })
+        .expect(409);
+      expect(await workspace.invoices(id)).toHaveLength(1);
+
+      expect(await workspace.catchUp()).toMatchObject({ updated: 1 });
+      expect(await workspace.invoices(id)).toHaveLength(3);
+    });
+
     it('bills every missed period in a single run', async () => {
       const { id } = await workspace.subscribe(
         await workspace.plan({ interval: 'DAY', intervalCount: 10 }),
         { startDate: daysAgo(45) },
       );
 
-      expect(await workspace.runJob('renew-due-subscriptions')).toMatchObject({
+      expect(await workspace.catchUp()).toMatchObject({
         updated: 1,
       });
 
@@ -237,9 +343,19 @@ describe('Billing lifecycle e2e', () => {
         startDate: daysAgo(45),
       });
 
-      await Promise.all(
-        [1, 2, 3, 4].map(() => workspace.runJob('renew-due-subscriptions')),
+      // A run can be refused when another one changed what was previewed.
+      const preview = await workspace.admin
+        .get('/admin/jobs/renew-due-subscriptions/preview')
+        .expect(200);
+      const { confirmation } = preview.body as { confirmation: string };
+      const runs = await Promise.all(
+        [1, 2, 3, 4].map(() =>
+          workspace.admin.post('/admin/jobs/renew-due-subscriptions', {
+            catchUpConfirmation: confirmation,
+          }),
+        ),
       );
+      runs.forEach(({ status }) => expect([201, 409]).toContain(status));
 
       const invoices = await workspace.invoices(id);
       expect(invoices).toHaveLength(5);
@@ -252,10 +368,10 @@ describe('Billing lifecycle e2e', () => {
         { startDate: daysAgo(20) },
       );
 
-      await workspace.runJob('renew-due-subscriptions');
+      await workspace.catchUp();
       expect(await workspace.invoices(id)).toHaveLength(13);
 
-      await workspace.runJob('renew-due-subscriptions');
+      await workspace.catchUp();
       expect(await workspace.invoices(id)).toHaveLength(21);
     });
 
@@ -264,7 +380,7 @@ describe('Billing lifecycle e2e', () => {
         startDate: '2026-01-31T00:00:00.000Z',
       });
 
-      await workspace.runJob('renew-due-subscriptions');
+      await workspace.catchUp();
 
       const ends = (await workspace.invoices(id)).map((i) =>
         i.periodEnd.slice(0, 10),

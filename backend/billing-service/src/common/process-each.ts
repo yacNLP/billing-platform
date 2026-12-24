@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import type { JobSummary } from '../admin-jobs/job-summary.type';
 import { errorMessage } from './error.util';
 
 export type BatchResult = {
@@ -30,4 +31,22 @@ export async function processEach<T extends { id: number }>(
   }
 
   return result;
+}
+
+export function summarize(
+  job: string,
+  scanned: number,
+  { updated, failed }: BatchResult,
+  logger: Logger,
+): JobSummary {
+  const summary = {
+    scanned,
+    updated,
+    skipped: scanned - updated - failed,
+    failed,
+  };
+
+  logger.log(`${job} ${JSON.stringify(summary)}`);
+
+  return summary;
 }
