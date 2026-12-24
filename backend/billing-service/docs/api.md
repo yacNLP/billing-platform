@@ -150,8 +150,14 @@ Supported intervals:
 
 ```text
 GET   /subscriptions
+GET   /subscriptions/replacement-preview?customerId=
 GET   /subscriptions/:id
+GET   /subscriptions/:id/history
+GET   /subscriptions/:id/suspension-preview?effectiveAt=
+GET   /subscriptions/:id/resumption-preview?effectiveAt=
 POST  /subscriptions
+PATCH /subscriptions/:id/suspend
+PATCH /subscriptions/:id/resume
 PATCH /subscriptions/:id/cancel
 ```
 
@@ -169,6 +175,7 @@ Statuses:
 - `CANCELED`
 - `EXPIRED`
 - `PAST_DUE`
+- `SUSPENDED`
 
 Rules:
 
@@ -176,7 +183,8 @@ Rules:
 - creating a subscription creates an initial invoice
 - subscription snapshots plan price and billing cadence
 - cancellation can be immediate or scheduled at period end
-- write operations are ADMIN-only
+- suspending, resuming, or replacing a subscription needs the `confirmation` of its preview, and answers `409` if the consequences changed. See [billing-lifecycle.md](billing-lifecycle.md#11-suspension-and-resumption)
+- write operations and previews are ADMIN-only
 
 ## Invoices
 
@@ -187,6 +195,8 @@ POST  /invoices
 PATCH /invoices/:id/paid
 PATCH /invoices/:id/void
 PATCH /invoices/:id/overdue
+GET   /invoices/:id/regularizations
+PATCH /invoices/:id/regularization
 ```
 
 List filters:
@@ -246,7 +256,9 @@ Rules:
 POST /admin/jobs/mark-overdue-invoices
 POST /admin/jobs/update-past-due-subscriptions
 POST /admin/jobs/expire-ended-subscriptions
+GET  /admin/jobs/renew-due-subscriptions/preview
 POST /admin/jobs/renew-due-subscriptions
+GET  /admin/jobs/generate-due-invoices/preview
 POST /admin/jobs/generate-due-invoices
 ```
 
@@ -262,6 +274,8 @@ type JobSummary = {
   failed: number;
 };
 ```
+
+The previews are dry runs. The renewal job bills several missed periods of a subscription only with `{ "catchUpConfirmation": "..." }`, the `confirmation` of its preview.
 
 The same jobs can run on a schedule. See the backend README.
 
@@ -295,7 +309,7 @@ Returns tenant-scoped metrics:
 
 - total customers
 - active subscriptions
-- past due subscriptions
+- past due and suspended subscriptions
 - issued invoices
 - paid invoices
 - overdue invoices
@@ -306,7 +320,7 @@ Returns tenant-scoped metrics:
 - failed payments
 - successful payments
 - payment success rate
-- estimated MRR
+- estimated MRR, and MRR of active, past due, and suspended subscriptions
 - subscriptions by plan
 
 ## Versioning

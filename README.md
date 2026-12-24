@@ -37,6 +37,7 @@ Main business flows:
 - Mark invoices overdue and subscriptions past due
 - Start subscriptions with a free trial
 - Reactivate past due subscriptions once they are settled
+- Confirm suspensions and resumptions, after a preview of their consequences
 - Renew due subscriptions and expire the canceled ones
 - Track revenue, MRR, overdue amounts, payment success rate, and subscriptions by plan
 

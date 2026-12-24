@@ -49,6 +49,7 @@ Rules:
 - the customer and plan must belong to the same tenant
 - the plan must be active
 - the customer cannot already have an `ACTIVE` subscription
+- a customer with a `PAST_DUE` or `SUSPENDED` subscription needs a confirmed replacement (see [Replacement](#12-replacement))
 
 When the subscription is created:
 
@@ -57,7 +58,6 @@ When the subscription is created:
 - plan price/currency/interval are snapshotted
 - without a trial, an initial invoice is created for the current period
 - with a trial (`trialDays` of the plan), the first period is the trial: `trialEnd` is set and nothing is billed until the renewal job opens the first paid period. A manual invoice for the trial is refused
-- the `PAST_DUE` subscriptions of the customer are closed (`CANCELED`) for good. Their invoices are still due
 
 The snapshot matters because future plan edits should not rewrite the economic terms of an already-created subscription.
 
@@ -78,6 +78,7 @@ Rules:
 - an invoice has a period start/end
 - overlapping invoices for the same subscription are rejected
 - the system must not create duplicate invoices for the same subscription period
+- a period that starts while the service is suspended is not billed, even by hand
 - generated invoices are due after the payment terms of the tenant settings (30 days by default)
 
 ## 4. Payment Recording
@@ -94,7 +95,7 @@ Rules:
 - payment currency must match the invoice currency
 - a successful payment marks the invoice as `PAID`
 - an invoice accepts a single successful payment, even with concurrent requests
-- settling the last overdue invoice moves a `PAST_DUE` subscription back to `ACTIVE`
+- settling the last overdue invoice moves a `PAST_DUE` subscription back to `ACTIVE`, but never resumes a `SUSPENDED` one
 - a failed payment is recorded but does not mark the invoice paid
 - provider fields are metadata only
 
@@ -139,7 +140,8 @@ Behavior:
 - scans `ACTIVE` subscriptions
 - if a subscription has at least one unpaid `OVERDUE` invoice, moves it to `PAST_DUE`
 - moves `PAST_DUE` subscriptions whose overdue invoices are settled back to `ACTIVE`
-- closes, instead of reactivating, a settled subscription that was replaced by a newer one
+- leaves alone a subscription that was replaced by a newer one: the action center asks an admin to decide
+- does not touch `SUSPENDED`
 - does not touch `CANCELED`
 - does not touch `EXPIRED`
 
@@ -153,7 +155,7 @@ POST /admin/jobs/generate-due-invoices
 
 Behavior:
 
-- scans `ACTIVE` subscriptions
+- scans `ACTIVE` and `PAST_DUE` subscriptions: a late payment does not stop billing
 - ensures the current subscription period has an invoice
 - does not create next-period invoices
 - skips already billed periods
@@ -171,12 +173,22 @@ POST /admin/jobs/renew-due-subscriptions
 
 Behavior:
 
-- scans `ACTIVE` subscriptions whose current period already ended
+- scans `ACTIVE` and `PAST_DUE` subscriptions whose current period already ended
 - skips subscriptions with `cancelAtPeriodEnd = true`
-- advances `currentPeriodStart` and `currentPeriodEnd` until the subscription is up to date, at most 12 periods per run
+- opens the next period of the subscriptions with exactly one period due
+- skips those that missed several periods, unless the run is a confirmed catch-up
 - ensures an invoice exists for each new period
 - keeps the original billing day after a short month (31 Jan, 28 Feb, 31 Mar)
 - skips invoice creation if the new period is already billed
+
+### Catch-up
+
+Billing several missed periods at once needs a dry run first:
+
+1. `GET /admin/jobs/renew-due-subscriptions/preview` lists each period and amount to bill, and returns a `confirmation`. Nothing is written.
+2. `POST /admin/jobs/renew-due-subscriptions` with `{ "catchUpConfirmation": "<confirmation>" }` bills them, at most 12 periods per subscription and per run.
+
+If anything changed since the dry run, the answer is `409` and nothing is billed. The scheduler never catches up: these subscriptions appear in the action center.
 
 This job owns next-period renewal behavior.
 
@@ -189,12 +201,87 @@ Subscriptions can be canceled:
 
 For period-end cancellation:
 
-- the subscription remains `ACTIVE`
+- the subscription keeps its status, `ACTIVE` or `PAST_DUE`. A `SUSPENDED` one can only be canceled immediately
 - `cancelAtPeriodEnd` is set
 - the renewal job skips it
-- `POST /admin/jobs/expire-ended-subscriptions` moves it to `EXPIRED` once the period is over, even if it is `PAST_DUE`: its unpaid invoices are still due
+- `POST /admin/jobs/expire-ended-subscriptions` moves it to `EXPIRED` once the period is over, even if it is `PAST_DUE` or `SUSPENDED`: its unpaid invoices are still due
 
-## 10. Analytics
+## 10. Statuses And Transitions
+
+| Status | Service | Billed | In the estimated MRR |
+| --- | --- | --- | --- |
+| `ACTIVE` | maintained | yes | yes, except a trial |
+| `PAST_DUE` | maintained | yes | yes, shown separately |
+| `SUSPENDED` | stopped | no new period | no, shown separately |
+| `CANCELED`, `EXPIRED` | ended | no | no |
+
+| From | To | Triggered by |
+| --- | --- | --- |
+| `ACTIVE` | `PAST_DUE` | an unpaid overdue invoice (job) |
+| `PAST_DUE` | `ACTIVE` | the last overdue invoice is settled (payment or job) |
+| `ACTIVE`, `PAST_DUE` | `SUSPENDED` | an admin confirms a suspension |
+| `SUSPENDED` | `ACTIVE` | an admin confirms a resumption, no overdue debt |
+| `SUSPENDED` | `PAST_DUE` | an admin confirms a resumption, with an overdue debt |
+| `ACTIVE`, `PAST_DUE`, `SUSPENDED` | `CANCELED` | an admin cancels immediately |
+| `PAST_DUE`, `SUSPENDED` | `CANCELED` | an admin confirms a replacement |
+| `ACTIVE`, `PAST_DUE`, `SUSPENDED` | `EXPIRED` | set not to renew, and the period is over (job) |
+
+`CANCELED` and `EXPIRED` are final. Every change of status is saved with its history, in the same transaction, and `GET /subscriptions/:id/history` returns it.
+
+## 11. Suspension And Resumption
+
+RevenueOps does not control the service. It never suspends or resumes on its own: an admin confirms what really happened, and when. The date can be in the past, never in the future.
+
+Each change has a preview, which writes nothing, and a confirmation:
+
+```text
+GET   /subscriptions/:id/suspension-preview?effectiveAt=<date>
+PATCH /subscriptions/:id/suspend    { effectiveAt, confirmation, note? }
+GET   /subscriptions/:id/resumption-preview?effectiveAt=<date>
+PATCH /subscriptions/:id/resume     { effectiveAt, confirmation, note? }
+```
+
+The `confirmation` comes from the preview. If a payment, a job, or another admin changed the consequences since, the answer is `409` and the preview must be read again. Sending the same request twice changes nothing more.
+
+Suspension:
+
+- a period that started before the suspension is due in full, without proration. If it was not billed yet, it is billed on confirmation
+- no period that starts after it is billed
+- earlier debts stay due and payable
+- an invoice already issued for a period that starts after it is never changed automatically. It gets a regularization
+
+Regularization of an invoice, `PATCH /invoices/:id/regularization { resolution, note }`:
+
+- `KEPT_DUE`: the invoice stays as it is
+- `VOIDED`: for an unpaid invoice only
+- `HANDLED_EXTERNALLY`: for a paid invoice that was refunded or credited outside RevenueOps, which has no credit notes yet
+
+Resumption:
+
+- needs a decision on each regularization first
+- inside a period that is already covered (billed, or trial), the cycle is kept and the next invoice comes at its end
+- otherwise a new cycle starts at the resumption, and its first period is billed on confirmation. Later periods follow its day, kept in `billingAnchor`
+- is possible with a debt: the preview shows it, and the subscription returns to `PAST_DUE` if a part is overdue
+- a subscription set not to renew keeps its end date
+
+## 12. Replacement
+
+A new subscription ends the `PAST_DUE` or `SUSPENDED` ones of the customer for good. `GET /subscriptions/replacement-preview?customerId=<id>` shows them with their debts and the periods that would never be billed. Creation then needs its `confirmation` as `replacementConfirmation`. Their invoices stay due.
+
+Older data can hold a `PAST_DUE` subscription next to a newer one. Nothing closes it automatically: it is neither billed nor reactivated, and the action center asks an admin to cancel it.
+
+## 13. Action Center
+
+`GET /revenue-actions` lists what needs an admin:
+
+- `OVERDUE_INVOICE`, `FAILED_PAYMENT`, `PAST_DUE_SUBSCRIPTION`
+- `SUSPENSION_DECISION`: the oldest unpaid invoice is 15 days late or more
+- `INVOICE_REGULARIZATION`: an invoice of a suspended period waits for a decision
+- `READY_TO_RESUME`: a suspended subscription without overdue debt
+- `BILLING_CATCH_UP`: several periods were missed
+- `REPLACED_SUBSCRIPTION`: an older subscription is still open next to its replacement
+
+## 14. Analytics
 
 Analytics reads tenant-scoped operational data and computes:
 
@@ -207,7 +294,7 @@ Analytics reads tenant-scoped operational data and computes:
 - overdue amount
 - payment counts
 - payment success rate
-- estimated MRR
+- MRR of active, past due, and suspended subscriptions. The estimated MRR is the sum of the first two
 - subscriptions by plan
 
 Analytics is not stored as a separate ledger. It is derived from current billing data.
@@ -219,5 +306,6 @@ The current lifecycle does not include:
 - real Stripe integration
 - webhooks
 - dunning reminders
+- proration and credit notes
 - refunds
 - tax/VAT handling

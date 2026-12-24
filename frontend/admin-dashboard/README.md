@@ -16,10 +16,10 @@ The dashboard currently contains:
 - **Customers** — paginated customer list, search, create/edit/delete flows
 - **Products** — paginated product list, readable labels, create/edit/delete flows
 - **Plans** — paginated plan list, product labels, create/edit/delete flows
-- **Subscriptions** — filters, pagination, readable customer and plan labels
+- **Subscriptions** — filters, pagination, readable customer and plan labels, suspension, resumption, history
 - **Invoices** — filters, pagination, readable customer/subscription context, status actions
 - **Payments** — filters, pagination, readable invoice/customer context
-- **Action Center** — overdue invoices, past due subscriptions, failed payments
+- **Action Center** — overdue invoices, failed payments, and the subscriptions and invoices that need a decision
 - **Admin Jobs** — billing jobs triggered by an admin
 - **Team**, **Audit Logs**, **Settings** — workspace administration
 - **Auth** — login, JWT storage, protected private routes
@@ -322,7 +322,7 @@ renew-due-subscriptions
 generate-due-invoices
 ```
 
-The backend can also run them on a schedule. See the backend README.
+The renewal job starts with a dry run, which an admin confirms. The backend can also run these jobs on a schedule. See the backend README.
 
 After a job runs, the frontend displays the returned summary:
 

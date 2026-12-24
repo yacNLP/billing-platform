@@ -118,6 +118,20 @@ If a deploy breaks the API but the database is still compatible:
 
 If a migration caused the issue, do not manually edit production data first. Restore from Neon backup/branch, then redeploy a known-good commit.
 
+## Rollback Of The Suspensions
+
+The migrations `20261225090000_add_suspended_status` and `20261225090100_add_subscription_suspensions` only add a status, a column, and two tables. They change no existing row, and an older version runs on the migrated database: do not revert them.
+
+An older version cannot read a `SUSPENDED` subscription, though: `GET /subscriptions` fails with a `500`. To redeploy one:
+
+1. Stop the API, or at least the admin actions and the scheduler.
+2. Run `psql "$DATABASE_URL" -f prisma/rollback/suspended-subscriptions-down.sql`. The suspended subscriptions become `PAST_DUE`, which older versions do not bill, and are listed.
+3. Redeploy the older version. Do not reactivate the listed subscriptions by hand.
+
+To come back, redeploy the current version, then run `prisma/rollback/suspended-subscriptions-up.sql`. It restores the `SUSPENDED` status from the suspensions, which were kept, and lists what was changed by hand in the meantime.
+
+Differences to expect while the older version runs: it does not bill `PAST_DUE` subscriptions, and it computes later periods without `billingAnchor`, so the renewal of a subscription that was resumed on a new cycle can fall on its former day. Do not run the renewal job if there are any (`"billingAnchor" IS NOT NULL`).
+
 ## Logging
 
 The backend logs each HTTP request with:

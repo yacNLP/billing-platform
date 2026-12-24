@@ -20,6 +20,7 @@ The suites are in `test/e2e`, one file per module, plus:
 
 - `multi-tenant-isolation.e2e-spec.ts` — cross-tenant access
 - `billing-lifecycle.e2e-spec.ts` — recovery, expiration, catch-up renewals, payment terms, trials
+- `subscription-suspension.e2e-spec.ts` — suspension, resumption, regularization, concurrency
 - `billing-scheduler.e2e-spec.ts` — scheduled jobs across tenants
 - `data-integrity.e2e-spec.ts` — concurrent writes, invalid input, session revocation
 

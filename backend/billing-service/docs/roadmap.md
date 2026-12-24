@@ -25,6 +25,7 @@ Business domains:
 - payments
 - billing jobs, manual or scheduled
 - free trials
+- suspensions and resumptions, confirmed by an admin
 - invoice PDF and email
 - team, tenant settings, onboarding
 - audit logs
@@ -79,7 +80,7 @@ Potential product improvements:
 - email reminders for overdue invoices
 - real payment provider integration
 - webhook handling
-- refunds
+- refunds, credit notes, and proration
 - coupons or discounts
 - tax/VAT handling
 - richer revenue analytics

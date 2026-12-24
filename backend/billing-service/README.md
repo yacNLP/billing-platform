@@ -30,7 +30,8 @@ Implemented backend domains:
 - Creating a subscription creates the initial invoice for the current period.
 - A successful payment marks the linked invoice as `PAID`.
 - Issued invoices past their due date can be marked `OVERDUE`.
-- Subscriptions with unpaid overdue invoices can move to `PAST_DUE`, and return to `ACTIVE` once these invoices are settled.
+- Subscriptions with unpaid overdue invoices can move to `PAST_DUE`, and return to `ACTIVE` once these invoices are settled. They are still billed.
+- An admin confirms the suspension and the resumption of a subscription. A `SUSPENDED` one is not billed.
 - Due subscriptions are renewed, and canceled ones expired, by the billing jobs.
 - Invoice generation is idempotent for a subscription period.
 
@@ -172,7 +173,7 @@ BILLING_JOBS_ENABLED=true
 BILLING_JOBS_CRON=0 2 * * *
 ```
 
-They are disabled by default. The cron expression is in UTC. The schedule runs inside the API process, so nothing runs while the host is asleep. The first run bills the periods missed so far (up to 12 per subscription and per run): review the due subscriptions before enabling it on existing data.
+They are disabled by default. The cron expression is in UTC. The schedule runs inside the API process, so nothing runs while the host is asleep. A scheduled run never bills several missed periods of a subscription at once: an admin reviews a dry run and confirms the catch-up.
 
 When `EMAIL_MODE=resend`, also configure:
 
@@ -292,7 +293,9 @@ The billing jobs are exposed under:
 POST /admin/jobs/mark-overdue-invoices
 POST /admin/jobs/update-past-due-subscriptions
 POST /admin/jobs/expire-ended-subscriptions
+GET  /admin/jobs/renew-due-subscriptions/preview
 POST /admin/jobs/renew-due-subscriptions
+GET  /admin/jobs/generate-due-invoices/preview
 POST /admin/jobs/generate-due-invoices
 ```
 
@@ -334,7 +337,7 @@ Tracked metrics include:
 
 - total customers
 - active subscriptions
-- past due subscriptions
+- past due and suspended subscriptions
 - issued / paid / overdue invoices
 - total paid revenue
 - revenue this month
@@ -342,7 +345,7 @@ Tracked metrics include:
 - overdue amount
 - successful / failed payments
 - payment success rate
-- estimated MRR
+- estimated MRR, and MRR of active, past due, and suspended subscriptions
 - subscriptions by plan
 
 ## Frontend Integration

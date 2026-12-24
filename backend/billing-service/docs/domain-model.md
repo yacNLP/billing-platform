@@ -125,6 +125,7 @@ Important fields:
 - `currentPeriodStart`
 - `currentPeriodEnd`
 - `cancelAtPeriodEnd`
+- `billingAnchor`: the day later periods are aligned on, after a resumption that started a new cycle
 - `endedAt`
 - pricing snapshots
 
@@ -133,7 +134,8 @@ Statuses:
 - `ACTIVE`
 - `CANCELED`
 - `EXPIRED`
-- `PAST_DUE`
+- `PAST_DUE`: a payment is late, the service is maintained and billed
+- `SUSPENDED`: the service is stopped, no new period is billed
 
 Rules:
 
@@ -143,7 +145,18 @@ Rules:
 - subscriptions can be canceled immediately or scheduled for period end
 - a subscription with a trial has a `trialEnd`; its first period is the trial, which is neither billed nor counted in the MRR
 - a `PAST_DUE` subscription returns to `ACTIVE` once its overdue invoices are settled, unless it was replaced by a newer subscription or was set not to renew and its period is over
+- only an admin suspends or resumes a subscription, after a preview
 - due subscriptions are renewed by the renewal job, ended ones expired by the expiration job
+
+The transitions are described in [billing-lifecycle.md](billing-lifecycle.md#10-statuses-and-transitions).
+
+### SubscriptionSuspension
+
+One effective interruption of the service: `suspendedAt`, `endedAt`, how it ended (`RESUMED`, `CANCELED`, `EXPIRED`, `REPLACED`), and the notes and admins of both confirmations. A subscription has at most one open suspension.
+
+### InvoiceRegularization
+
+An invoice issued for a period that turned out to be suspended, and the decision of an admin: `KEPT_DUE`, `VOIDED`, or `HANDLED_EXTERNALLY`. The resolution is empty until then.
 
 ### Invoice
 
@@ -240,14 +253,14 @@ Current metrics include:
 
 - total customers
 - active subscriptions
-- past due subscriptions
+- past due and suspended subscriptions
 - issued / paid / overdue invoices
 - paid revenue
 - revenue this month
 - total amount due
 - overdue amount
 - payment counts and success rate
-- estimated MRR
+- estimated MRR, and MRR of active, past due, and suspended subscriptions
 - subscriptions by plan
 
 ## Deletion Strategy
