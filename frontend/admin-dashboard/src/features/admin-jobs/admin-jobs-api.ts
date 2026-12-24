@@ -1,6 +1,6 @@
 import { baseApi, BILLING_TAGS } from "@/store/api/base-api";
 
-import type { JobSummary } from "@/features/admin-jobs/types";
+import type { BillingPreview, JobSummary } from "@/features/admin-jobs/types";
 
 export const adminJobsApi = baseApi
   .enhanceEndpoints({
@@ -29,10 +29,19 @@ export const adminJobsApi = baseApi
         }),
         invalidatesTags: BILLING_TAGS,
       }),
-      runRenewDueSubscriptionsJob: build.mutation<JobSummary, void>({
+      getRenewalPreview: build.query<BillingPreview, void>({
         query: () => ({
+          url: "/admin/jobs/renew-due-subscriptions/preview",
+        }),
+      }),
+      runRenewDueSubscriptionsJob: build.mutation<
+        JobSummary,
+        { catchUpConfirmation?: string }
+      >({
+        query: (body) => ({
           url: "/admin/jobs/renew-due-subscriptions",
           method: "POST",
+          body,
         }),
         invalidatesTags: BILLING_TAGS,
       }),
@@ -47,6 +56,7 @@ export const adminJobsApi = baseApi
   });
 
 export const {
+  useGetRenewalPreviewQuery,
   useRunExpireEndedSubscriptionsJobMutation,
   useRunGenerateDueInvoicesJobMutation,
   useRunMarkOverdueInvoicesJobMutation,

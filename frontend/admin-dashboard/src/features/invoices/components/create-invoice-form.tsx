@@ -83,19 +83,20 @@ export function CreateInvoiceForm({
     error: plansError,
   } = useGetPlansQuery({ page: 1, pageSize: 100 });
 
-  const activeSubscriptions = useMemo(
+  const billedSubscriptions = useMemo(
     () =>
       (subscriptions?.data || []).filter(
-        (subscription) => subscription.status === "ACTIVE",
+        // A past due subscription keeps its service, so it is still billed.
+        ({ status }) => status === "ACTIVE" || status === "PAST_DUE",
       ),
     [subscriptions],
   );
   const selectedSubscription = useMemo(
     () =>
-      activeSubscriptions.find(
+      billedSubscriptions.find(
         (subscription) => subscription.id === Number(subscriptionId),
       ),
-    [activeSubscriptions, subscriptionId],
+    [billedSubscriptions, subscriptionId],
   );
   const selectedCustomer = useMemo(
     () => customers?.data.find((customer) => customer.id === Number(customerId)),
@@ -120,7 +121,7 @@ export function CreateInvoiceForm({
   function handleSubscriptionChange(nextSubscriptionId: string) {
     setSubscriptionId(nextSubscriptionId);
 
-    const subscription = activeSubscriptions.find(
+    const subscription = billedSubscriptions.find(
       (item) => item.id === Number(nextSubscriptionId),
     );
 
@@ -263,7 +264,7 @@ export function CreateInvoiceForm({
                     ? "Loading subscriptions..."
                     : "Select a subscription"}
                 </option>
-                {activeSubscriptions.map((subscription) => {
+                {billedSubscriptions.map((subscription) => {
                   const customer = customers?.data.find(
                     (item) => item.id === subscription.customerId,
                   );

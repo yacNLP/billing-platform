@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { StatePanel } from "@/components/admin/state-panel";
+import { auditLogActionLabels } from "@/features/audit-logs/labels";
 import { useGetAuditLogsQuery } from "@/features/audit-logs/audit-logs-api";
 import type {
   AuditLog,
@@ -13,35 +14,6 @@ import type {
 } from "@/features/audit-logs/types";
 import { pageSizeOptions } from "@/lib/pagination";
 import { parsePositiveInteger } from "@/lib/query-params";
-
-const auditLogActions = [
-  ["customer.created", "Customer created"],
-  ["customer.updated", "Customer updated"],
-  ["customer.deleted", "Customer deleted"],
-  ["product.created", "Product created"],
-  ["product.updated", "Product updated"],
-  ["product.deleted", "Product deleted"],
-  ["plan.created", "Plan created"],
-  ["plan.updated", "Plan updated"],
-  ["plan.deleted", "Plan deleted"],
-  ["subscription.created", "Subscription created"],
-  ["subscription.canceled", "Subscription canceled"],
-  ["subscription.reactivated", "Subscription reactivated"],
-  ["invoice.created", "Invoice created"],
-  ["invoice.marked_paid", "Invoice marked paid"],
-  ["invoice.voided", "Invoice voided"],
-  ["invoice.marked_overdue", "Invoice marked overdue"],
-  ["invoice.email_sent", "Invoice email sent"],
-  ["payment.created", "Payment created"],
-  ["admin_job.run", "Admin job run"],
-  ["tenant_settings.updated", "Tenant settings updated"],
-  ["team.member_created", "Team member created"],
-  ["team.member_role_updated", "Team member role updated"],
-  ["team.member_deleted", "Team member deleted"],
-  ["demo.sample_data_loaded", "Sample data loaded"],
-  ["auth.password_reset_requested", "Password reset requested"],
-  ["auth.password_reset_completed", "Password reset completed"],
-] as const;
 
 const auditLogEntityTypes = [
   ["customer", "Customer"],
@@ -57,7 +29,7 @@ const auditLogEntityTypes = [
   ["auth", "Auth"],
 ] as const;
 
-const actionLabelMap = Object.fromEntries(auditLogActions);
+const actionLabelMap: Record<string, string> = auditLogActionLabels;
 const entityTypeLabelMap = Object.fromEntries(auditLogEntityTypes);
 
 function getQueryParams(searchParams: URLSearchParams): AuditLogsQueryParams {
@@ -306,7 +278,7 @@ export function AuditLogsList() {
               name="action"
             >
               <option value="">All actions</option>
-              {auditLogActions.map(([value, label]) => (
+              {Object.entries(auditLogActionLabels).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>

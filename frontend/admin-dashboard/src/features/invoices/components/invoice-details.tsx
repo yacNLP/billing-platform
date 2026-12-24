@@ -9,6 +9,7 @@ import {
   selectCanMutateBilling,
 } from "@/features/auth/selectors";
 import { useGetCustomersQuery } from "@/features/customers/customers-api";
+import { InvoiceRegularizationPanel } from "@/features/invoices/components/invoice-regularization-panel";
 import type { InvoiceStatus } from "@/features/invoices/types";
 import {
   useGetInvoiceByIdQuery,
@@ -359,6 +360,11 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
           </div>
 
           <aside className="space-y-6">
+            <InvoiceRegularizationPanel
+              canMutateBilling={canMutateBilling}
+              invoice={data}
+            />
+
             <DetailSection
               description="Current invoice state and lifecycle timestamps."
               title="Status & lifecycle"

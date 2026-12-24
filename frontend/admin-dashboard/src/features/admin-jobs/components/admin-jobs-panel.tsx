@@ -12,7 +12,9 @@ import {
   useRunRenewDueSubscriptionsJobMutation,
   useRunUpdatePastDueSubscriptionsJobMutation,
 } from "@/features/admin-jobs/admin-jobs-api";
+import { RenewalPreview } from "@/features/admin-jobs/components/renewal-preview";
 import type { JobSummary } from "@/features/admin-jobs/types";
+import { getErrorMessage } from "@/lib/api-error";
 
 export function AdminJobsPanel() {
   const [
@@ -102,12 +104,13 @@ export function AdminJobsPanel() {
             title="Expire ended subscriptions"
           />
           <JobCard
-            actionLabel="Run job"
-            confirmationMessage="This will renew the subscriptions whose period has ended and create one invoice per missed period."
-            description="Renew active subscriptions whose current period has ended and should continue normally."
+            actionLabel="Start with a dry run"
+            description="Renew active and past due subscriptions whose current period has ended. Review what will be billed first, above all for those that missed several periods. Suspended ones are never billed."
             error={renewalError}
             isLoading={isRunningRenewal}
-            onRun={() => runRenewDueSubscriptionsJob().unwrap()}
+            onRun={(catchUpConfirmation) =>
+              runRenewDueSubscriptionsJob({ catchUpConfirmation }).unwrap()
+            }
             result={renewalResult}
             successMessage="Subscription renewal job completed."
             title="Renew due subscriptions"
@@ -132,12 +135,13 @@ export function AdminJobsPanel() {
 type JobCardProps = {
   title: string;
   description: string;
-  confirmationMessage: string;
+  /** When missing, a dry run is shown before the confirmation. */
+  confirmationMessage?: string;
   actionLabel: string;
   isLoading: boolean;
   result?: JobSummary;
   error?: unknown;
-  onRun: () => Promise<JobSummary>;
+  onRun: (dryRunConfirmation?: string) => Promise<JobSummary>;
   successMessage: string;
 };
 
@@ -155,9 +159,9 @@ function JobCard({
   const [isConfirming, setIsConfirming] = useState(false);
   const { showToast } = useToast();
 
-  async function handleConfirmRun() {
+  async function handleConfirmRun(dryRunConfirmation?: string) {
     try {
-      const { failed } = await onRun();
+      const { failed } = await onRun(dryRunConfirmation);
 
       if (failed > 0) {
         showToast(`Job completed with ${failed} failed item(s).`, "error");
@@ -181,14 +185,20 @@ function JobCard({
         <p className="text-sm leading-6 text-slate-600">{description}</p>
       </div>
 
-      {isConfirming ? (
+      {isConfirming && !confirmationMessage ? (
+        <RenewalPreview
+          isRunning={isLoading}
+          onClose={() => setIsConfirming(false)}
+          onConfirm={handleConfirmRun}
+        />
+      ) : isConfirming && confirmationMessage ? (
         <div className="mt-6">
           <ConfirmActionPanel
             confirmLabel="Confirm run"
             isLoading={isLoading}
             message={confirmationMessage}
             onCancel={() => setIsConfirming(false)}
-            onConfirm={handleConfirmRun}
+            onConfirm={() => handleConfirmRun()}
             title={`Run ${title.toLowerCase()}?`}
             variant="warning"
           />
@@ -222,7 +232,7 @@ function JobCard({
 
       {error ? (
         <p className="mt-6 rounded-[1.25rem] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {formatMutationError(error)}
+          {getErrorMessage(error, "Unable to run this job.")}
         </p>
       ) : null}
     </section>
@@ -243,32 +253,4 @@ function SummaryItem({ label, value }: SummaryItemProps) {
       </dd>
     </div>
   );
-}
-
-function formatMutationError(error: unknown): string {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "data" in error &&
-    typeof error.data === "object" &&
-    error.data !== null &&
-    "message" in error.data
-  ) {
-    const message = error.data.message;
-
-    if (typeof message === "string") {
-      return message;
-    }
-  }
-
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "error" in error &&
-    typeof error.error === "string"
-  ) {
-    return error.error;
-  }
-
-  return "Unable to run this job.";
 }

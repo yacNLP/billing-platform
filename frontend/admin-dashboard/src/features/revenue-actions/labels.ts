@@ -1,0 +1,12 @@
+import type { RevenueActionType } from "@/features/revenue-actions/types";
+
+export const revenueActionTypeLabels: Record<RevenueActionType, string> = {
+  OVERDUE_INVOICE: "Overdue invoice",
+  INVOICE_REGULARIZATION: "Invoice to regularize",
+  SUSPENSION_DECISION: "Suspension decision",
+  PAST_DUE_SUBSCRIPTION: "Past due subscription",
+  REPLACED_SUBSCRIPTION: "Replaced subscription",
+  READY_TO_RESUME: "Ready to resume",
+  BILLING_CATCH_UP: "Billing catch-up",
+  FAILED_PAYMENT: "Failed payment",
+};

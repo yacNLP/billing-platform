@@ -8,11 +8,11 @@ import type {
   AnalyticsSummary,
   SubscriptionsByPlan,
 } from "@/features/analytics/types";
+import { revenueActionTypeLabels } from "@/features/revenue-actions/labels";
 import { useGetRevenueActionsQuery } from "@/features/revenue-actions/revenue-actions-api";
 import type {
   RevenueAction,
   RevenueActionSeverity,
-  RevenueActionType,
 } from "@/features/revenue-actions/types";
 import { formatMoney } from "@/lib/formatters";
 
@@ -71,6 +71,7 @@ const secondaryGroups: Array<{
         tone: "success",
       },
       { key: "pastDueSubscriptions", label: "Past due", tone: "warning" },
+      { key: "suspendedSubscriptions", label: "Suspended", tone: "warning" },
     ],
   },
   {
@@ -154,12 +155,6 @@ const actionSeverityClassNameMap: Record<RevenueActionSeverity, string> = {
     "inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-amber-700",
   LOW:
     "inline-flex rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-slate-600",
-};
-
-const actionTypeLabelMap: Record<RevenueActionType, string> = {
-  FAILED_PAYMENT: "Failed payment",
-  OVERDUE_INVOICE: "Overdue invoice",
-  PAST_DUE_SUBSCRIPTION: "Past due subscription",
 };
 
 export function AnalyticsSummaryPanel() {
@@ -291,8 +286,27 @@ function FinancialPositionPanel({ data }: { data: AnalyticsSummary }) {
             {formatMoney(data.estimatedMrr, "EUR")}
           </p>
           <p className="mt-3 max-w-sm text-sm leading-6 text-slate-600">
-            Estimated monthly recurring revenue from active subscriptions.
+            Estimated monthly recurring revenue of the subscriptions whose
+            service is maintained: active and past due.
           </p>
+          <dl className="mt-5 grid gap-3 sm:grid-cols-3">
+            <MrrItem
+              className="border-emerald-200 text-emerald-700"
+              label="Active MRR"
+              value={data.activeMrr}
+            />
+            <MrrItem
+              className="border-red-200 text-red-700"
+              label="Past due MRR"
+              value={data.pastDueMrr}
+            />
+            <MrrItem
+              className="border-violet-200 text-violet-700"
+              label="Suspended MRR"
+              note="Not included above"
+              value={data.suspendedMrr}
+            />
+          </dl>
         </div>
 
         <dl className="grid gap-3">
@@ -318,6 +332,29 @@ function FinancialPositionPanel({ data }: { data: AnalyticsSummary }) {
         </dl>
       </div>
     </section>
+  );
+}
+
+type MrrItemProps = {
+  className: string;
+  label: string;
+  note?: string;
+  value: number;
+};
+
+function MrrItem({ className, label, note, value }: MrrItemProps) {
+  return (
+    <div className={`rounded-xl border bg-white px-3 py-2 ${className}`}>
+      <dt className="text-xs font-semibold">{label}</dt>
+      <dd className="mt-1 text-lg font-semibold text-slate-950">
+        {formatMoney(value, "EUR")}
+        {note ? (
+          <span className="block text-xs font-normal text-slate-500">
+            {note}
+          </span>
+        ) : null}
+      </dd>
+    </div>
   );
 }
 
@@ -421,7 +458,7 @@ function RecommendedActionItem({ action }: { action: RevenueAction }) {
             {action.severity}
           </span>
           <span className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-            {actionTypeLabelMap[action.type]}
+            {revenueActionTypeLabels[action.type]}
           </span>
         </div>
         <p className="mt-2 text-sm font-semibold text-slate-950">

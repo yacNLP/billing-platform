@@ -3,7 +3,12 @@ export type RevenueActionSeverity = "HIGH" | "MEDIUM" | "LOW";
 export type RevenueActionType =
   | "OVERDUE_INVOICE"
   | "PAST_DUE_SUBSCRIPTION"
-  | "FAILED_PAYMENT";
+  | "FAILED_PAYMENT"
+  | "SUSPENSION_DECISION"
+  | "READY_TO_RESUME"
+  | "INVOICE_REGULARIZATION"
+  | "REPLACED_SUBSCRIPTION"
+  | "BILLING_CATCH_UP";
 
 export type RevenueActionEntityType = "invoice" | "subscription";
 

@@ -39,6 +39,8 @@ const statusClassNameMap: Record<SubscriptionStatus, string> = {
     "inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700",
   PAST_DUE:
     "inline-flex rounded-full border border-red-200 bg-red-50 px-3 py-1 text-sm font-medium text-red-700",
+  SUSPENDED:
+    "inline-flex rounded-full border border-violet-200 bg-violet-50 px-3 py-1 text-sm font-medium text-violet-700",
 };
 
 type SubscriptionsListProps = {
@@ -59,7 +61,8 @@ function getQueryParams(searchParams: URLSearchParams): SubscriptionsQueryParams
       status === "ACTIVE" ||
       status === "CANCELED" ||
       status === "EXPIRED" ||
-      status === "PAST_DUE"
+      status === "PAST_DUE" ||
+      status === "SUSPENDED"
         ? status
         : undefined,
   };
@@ -308,6 +311,7 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
                   <option value="CANCELED">CANCELED</option>
                   <option value="EXPIRED">EXPIRED</option>
                   <option value="PAST_DUE">PAST_DUE</option>
+                  <option value="SUSPENDED">SUSPENDED</option>
                 </select>
               </div>
 

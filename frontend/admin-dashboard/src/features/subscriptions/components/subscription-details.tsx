@@ -8,6 +8,8 @@ import { useToast } from "@/components/admin/toast-provider";
 import { selectCanMutateBilling } from "@/features/auth/selectors";
 import { useGetCustomersQuery } from "@/features/customers/customers-api";
 import { useGetPlansQuery } from "@/features/plans/plans-api";
+import { ServiceChangePanel } from "@/features/subscriptions/components/service-change-panel";
+import { SubscriptionHistory } from "@/features/subscriptions/components/subscription-history";
 import type {
   BillingInterval,
   SubscriptionStatus,
@@ -41,6 +43,8 @@ const statusClassNameMap: Record<SubscriptionStatus, string> = {
     "inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700",
   PAST_DUE:
     "inline-flex rounded-full border border-red-200 bg-red-50 px-3 py-1 text-sm font-medium text-red-700",
+  SUSPENDED:
+    "inline-flex rounded-full border border-violet-200 bg-violet-50 px-3 py-1 text-sm font-medium text-violet-700",
 };
 
 function formatMoney(cents: number, currency: string): string {
@@ -69,6 +73,9 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
   const { data: plans } = useGetPlansQuery({ page: 1, pageSize: 100 });
   const [cancelMode, setCancelMode] = useState<
     "period_end" | "immediate" | null
+  >(null);
+  const [serviceChange, setServiceChange] = useState<
+    "suspend" | "resume" | null
   >(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [cancelSubscription, { isLoading: isCanceling }] =
@@ -120,10 +127,13 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
     );
   }
 
-  const canScheduleCancellation =
-    data.status === "ACTIVE" && !data.cancelAtPeriodEnd;
-  const canImmediatelyCancel =
+  // A late payment does not stop the service, only a suspension does.
+  const isServiceMaintained =
     data.status === "ACTIVE" || data.status === "PAST_DUE";
+  const isSuspended = data.status === "SUSPENDED";
+  const canScheduleCancellation =
+    isServiceMaintained && !data.cancelAtPeriodEnd;
+  const canImmediatelyCancel = isServiceMaintained || isSuspended;
   const showCancelActions =
     canMutateBilling && (canScheduleCancellation || canImmediatelyCancel);
   const customer = customers?.data.find((item) => item.id === data.customerId);
@@ -148,10 +158,12 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
   const currentPeriodLabel = `${currentPeriodStartLabel} → ${currentPeriodEndLabel}`;
   // While the trial runs, the current period is the trial itself.
   const isTrial = isInTrial(data);
-  const willRenew = data.status === "ACTIVE" && !data.cancelAtPeriodEnd;
+  const willRenew = isServiceMaintained && !data.cancelAtPeriodEnd;
   const renewalBehavior = data.cancelAtPeriodEnd
     ? "Do not renew after current period"
-    : "Renews automatically";
+    : isSuspended
+      ? "Paused until a resumption is confirmed"
+      : "Renews automatically";
   const nextRenewalLabel = willRenew
     ? currentPeriodEndLabel
     : "No renewal scheduled";
@@ -159,8 +171,10 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
 
   function getRenewalSummary(): string {
     switch (data?.status) {
+      case "SUSPENDED":
+        return "The service is suspended: no new period is billed.";
       case "PAST_DUE":
-        return "Renewal is paused until the overdue invoice is paid.";
+        return "A payment is late. The service is maintained and billing continues.";
       case "CANCELED":
       case "EXPIRED":
         return "This subscription has ended.";
@@ -235,6 +249,8 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
               <DetailItem label="Renewal behavior" value={renewalBehavior} />
               <DetailItem label="Start date" value={startDateLabel} />
             </DetailSection>
+
+            <SubscriptionHistory id={data.id} />
           </div>
 
           <aside className="space-y-6">
@@ -268,9 +284,9 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
                     Subscription actions
                   </h3>
                   <p className="text-sm leading-6 text-slate-600">
-                    Cancel at period end keeps access until{" "}
-                    {currentPeriodEndLabel}. Cancel immediately ends the
-                    subscription now.
+                    {isSuspended
+                      ? "Confirm the resumption once the service is back, or end the subscription for good."
+                      : `Cancel at period end keeps access until ${currentPeriodEndLabel}. Cancel immediately ends the subscription now.`}
                   </p>
                 </div>
 
@@ -280,7 +296,15 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
                   </p>
                 ) : null}
 
-                {canMutateBilling && cancelMode ? (
+                {serviceChange ? (
+                  <div className="mt-5">
+                    <ServiceChangePanel
+                      change={serviceChange}
+                      onClose={() => setServiceChange(null)}
+                      subscriptionId={data.id}
+                    />
+                  </div>
+                ) : cancelMode ? (
                   <div className="mt-5">
                     <ConfirmActionPanel
                       confirmLabel="Confirm"
@@ -303,7 +327,18 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
                     />
                   </div>
                 ) : showCancelActions ? (
-                  <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                  <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                    <button
+                      className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm font-medium text-violet-800 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
+                      disabled={isCanceling}
+                      onClick={() =>
+                        setServiceChange(isSuspended ? "resume" : "suspend")
+                      }
+                      type="button"
+                    >
+                      {isSuspended ? "Resume" : "Suspend"}
+                    </button>
+
                     {canScheduleCancellation ? (
                       <button
                         className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"

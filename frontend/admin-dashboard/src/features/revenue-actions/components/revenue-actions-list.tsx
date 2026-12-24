@@ -11,6 +11,7 @@ import {
 import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { StatePanel } from "@/components/admin/state-panel";
+import { revenueActionTypeLabels } from "@/features/revenue-actions/labels";
 import { useGetRevenueActionsQuery } from "@/features/revenue-actions/revenue-actions-api";
 import type {
   RevenueAction,
@@ -31,11 +32,9 @@ const severityClassNameMap: Record<RevenueActionSeverity, string> = {
     "inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-slate-600",
 };
 
-const typeLabelMap: Record<RevenueActionType, string> = {
-  FAILED_PAYMENT: "Failed payment",
-  OVERDUE_INVOICE: "Overdue invoice",
-  PAST_DUE_SUBSCRIPTION: "Past due subscription",
-};
+const revenueActionTypes = Object.keys(
+  revenueActionTypeLabels,
+) as RevenueActionType[];
 
 function parseSeverity(
   value: string | null,
@@ -48,15 +47,7 @@ function parseSeverity(
 }
 
 function parseType(value: string | null): RevenueActionType | undefined {
-  if (
-    value === "OVERDUE_INVOICE" ||
-    value === "PAST_DUE_SUBSCRIPTION" ||
-    value === "FAILED_PAYMENT"
-  ) {
-    return value;
-  }
-
-  return undefined;
+  return revenueActionTypes.find((type) => type === value);
 }
 
 function getQueryParams(searchParams: URLSearchParams): RevenueActionsQueryParams {
@@ -215,11 +206,11 @@ export function RevenueActionsList() {
                 name="type"
               >
                 <option value="">All types</option>
-                <option value="OVERDUE_INVOICE">Overdue invoice</option>
-                <option value="PAST_DUE_SUBSCRIPTION">
-                  Past due subscription
-                </option>
-                <option value="FAILED_PAYMENT">Failed payment</option>
+                {revenueActionTypes.map((type) => (
+                  <option key={type} value={type}>
+                    {revenueActionTypeLabels[type]}
+                  </option>
+                ))}
               </select>
             </label>
 
@@ -277,7 +268,7 @@ export function RevenueActionsList() {
                         {action.severity}
                       </span>
                       <p className="text-sm font-semibold text-slate-950">
-                        {typeLabelMap[action.type]}
+                        {revenueActionTypeLabels[action.type]}
                       </p>
                     </div>
 
