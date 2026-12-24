@@ -38,6 +38,8 @@ export type Subscription = {
   currentPeriodEnd: string;
   trialEnd: string | null;
   endedAt: string | null;
+  /** A newer subscription exists: neither billed nor renewed any more. */
+  isReplaced: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -92,6 +94,8 @@ type ServiceChangePreview = {
 
 export type SuspensionPreview = ServiceChangePreview & {
   periodsToBill: BillingPeriod[];
+  /** Of the invoices issued on confirmation. Null when there is none. */
+  paymentTermsDays: number | null;
   invoicesKept: InvoiceSummary[];
   invoicesToReview: InvoiceSummary[];
 };
@@ -100,6 +104,8 @@ export type ResumptionPreview = ServiceChangePreview & {
   resultingStatus: SubscriptionStatus;
   currentPeriod: BillingPeriod;
   periodToBill: BillingPeriod | null;
+  /** Of the invoice issued on confirmation. Null when there is none. */
+  paymentTermsDays: number | null;
   laterPeriods: number;
   pendingRegularizations: InvoiceSummary[];
 };

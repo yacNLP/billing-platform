@@ -50,7 +50,8 @@ export function RenewalPreview({
       </p>
       {data.totals.map(({ amount, currency, invoices }) => (
         <p key={currency}>
-          {invoices} invoice(s) for a total of {formatMoney(amount, currency)}
+          {invoices} invoice(s) for a total of {formatMoney(amount, currency)},
+          due {data.paymentTermsDays} day(s) after their issue
         </p>
       ))}
       <ul className="max-h-80 space-y-3 overflow-y-auto">

@@ -237,7 +237,8 @@ function SuspensionConsequences({ preview }: { preview: SuspensionPreview }) {
       </Consequence>
       {periodsToBill.length > 0 ? (
         <Consequence title="Issued on confirmation">
-          These periods started before the suspension and are not billed yet:
+          These periods started before the suspension and are not billed yet.
+          Each invoice is due {preview.paymentTermsDays} day(s) after its issue:
           <PeriodList amount={amount} currency={currency} periods={periodsToBill} />
         </Consequence>
       ) : null}
@@ -274,7 +275,7 @@ function ResumptionConsequences({ preview }: { preview: ResumptionPreview }) {
         <Consequence title="New billing cycle">
           An invoice of {formatMoney(preview.amount, preview.currency)} is issued
           on confirmation, from {formatDate(currentPeriod.periodStart)} to{" "}
-          {periodEnd}.
+          {periodEnd}. It is due {preview.paymentTermsDays} day(s) later.
         </Consequence>
       ) : (
         <Consequence title="Current billing cycle kept">

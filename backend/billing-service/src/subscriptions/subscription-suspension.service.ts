@@ -25,6 +25,7 @@ import {
   periodsStartedBefore,
 } from './billing-period';
 import { ConfirmServiceChangeDto } from './dto/service-change.dto';
+import { getPaymentTermsDays } from '../tenant-settings/payment-terms';
 import { getOutstandingDebts, OutstandingDebt } from './outstanding-debt';
 import { findReplacedSubscriptionIds } from './replaced-subscriptions';
 import {
@@ -62,6 +63,8 @@ type PreviewBase = {
 export type SuspensionPreview = PreviewBase & {
   /** Started before the suspension and not billed yet: issued on confirmation. */
   periodsToBill: BillingPeriod[];
+  /** Days until the due date of these invoices. Null when none is issued. */
+  paymentTermsDays: number | null;
   /** Started before the suspension: due in full, without proration. */
   invoicesKept: InvoiceSummary[];
   /** Issued for periods that start in the suspension: an admin decides. */
@@ -77,6 +80,8 @@ export type ResumptionPreview = PreviewBase & {
   currentPeriod: BillingPeriod;
   /** Issued on confirmation, for a new cycle only. */
   periodToBill: BillingPeriod | null;
+  /** Days until the due date of this invoice. Null when none is issued. */
+  paymentTermsDays: number | null;
   /** Later periods already started, left to the renewal job. 12 at most. */
   laterPeriods: number;
   /** Must be handled before the resumption can be confirmed. */
@@ -337,12 +342,7 @@ export class SubscriptionSuspensionService {
       );
     }
 
-    if ((await findReplacedSubscriptionIds(client, tenantId)).includes(id)) {
-      throw new ConflictException(
-        'This subscription was replaced by a newer one. Cancel it instead.',
-      );
-    }
-
+    await this.assertNotReplaced(client, id);
     assertNotEnded(subscription, suspendedAt);
     const last = await this.findLastSuspension(client, id);
 
@@ -362,13 +362,18 @@ export class SubscriptionSuspensionService {
       select: INVOICE_SUMMARY,
       orderBy: [{ periodStart: 'asc' }, { id: 'asc' }],
     });
+    const periodsToBill = await this.subscriptionBilling.withoutBilled(
+      client,
+      subscription,
+      getPeriodsUntil(subscription, suspendedAt),
+    );
     const consequences = {
       ...(await this.getPreviewBase(client, subscription, suspendedAt)),
-      periodsToBill: await this.subscriptionBilling.withoutBilled(
-        client,
-        subscription,
-        getPeriodsUntil(subscription, suspendedAt),
-      ),
+      periodsToBill,
+      paymentTermsDays:
+        periodsToBill.length > 0
+          ? await getPaymentTermsDays(client, tenantId)
+          : null,
       invoicesKept: invoices.filter((i) => i.periodStart < suspendedAt),
       invoicesToReview: invoices.filter((i) => i.periodStart >= suspendedAt),
     };
@@ -394,6 +399,7 @@ export class SubscriptionSuspensionService {
       );
     }
 
+    await this.assertNotReplaced(client, id);
     assertNotInFuture(resumedAt);
 
     if (resumedAt < suspension.suspendedAt) {
@@ -423,6 +429,8 @@ export class SubscriptionSuspensionService {
       cycle,
       currentPeriod,
       periodToBill: cycle === 'NEW' ? currentPeriod : null,
+      paymentTermsDays:
+        cycle === 'NEW' ? await getPaymentTermsDays(client, tenantId) : null,
       laterPeriods: subscription.cancelAtPeriodEnd
         ? 0
         : periodsStartedBefore(
@@ -558,6 +566,22 @@ export class SubscriptionSuspensionService {
     if (changed === 0) {
       throw new ConflictException(
         'Subscription was updated by another operation. Reload it and try again.',
+      );
+    }
+  }
+
+  private async assertNotReplaced(
+    client: Prisma.TransactionClient,
+    id: number,
+  ): Promise<void> {
+    const replacedIds = await findReplacedSubscriptionIds(
+      client,
+      this.tenantContext.getTenantId(),
+    );
+
+    if (replacedIds.includes(id)) {
+      throw new ConflictException(
+        'This subscription was replaced by a newer one. Cancel it instead.',
       );
     }
   }

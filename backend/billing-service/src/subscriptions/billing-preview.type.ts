@@ -25,6 +25,8 @@ export type BillingPreviewItem = {
 /** What a job would do, computed without writing anything. */
 export type BillingPreview = {
   items: BillingPreviewItem[];
+  /** Days until the due date of the invoices. */
+  paymentTermsDays: number;
   totals: { currency: string; amount: number; invoices: number }[];
   confirmation: string;
 };
