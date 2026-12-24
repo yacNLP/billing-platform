@@ -51,7 +51,7 @@ export class AnalyticsService {
       issuedInvoices,
       paidInvoices,
       overdueInvoices,
-      paidInvoiceAmounts,
+      collectedAmounts,
       paidInvoiceAmountsThisMonth,
       dueInvoiceAmounts,
       overdueInvoiceAmounts,
@@ -96,7 +96,7 @@ export class AnalyticsService {
       this.prisma.invoice.aggregate({
         where: {
           tenantId,
-          status: InvoiceStatus.PAID,
+          status: { not: InvoiceStatus.VOID },
         },
         _sum: {
           amountPaid: true,
@@ -163,6 +163,7 @@ export class AnalyticsService {
           amountSnapshot: true,
           intervalSnapshot: true,
           intervalCountSnapshot: true,
+          currencySnapshot: true,
           currentPeriodEnd: true,
           trialEnd: true,
           planId: true,
@@ -176,7 +177,7 @@ export class AnalyticsService {
       }),
     ]);
 
-    const totalRevenuePaid = paidInvoiceAmounts._sum.amountPaid ?? 0;
+    const totalRevenuePaid = collectedAmounts._sum.amountPaid ?? 0;
     const revenueThisMonth = paidInvoiceAmountsThisMonth._sum.amountPaid ?? 0;
     const totalAmountDue = Math.max(
       0,
@@ -235,6 +236,10 @@ export class AnalyticsService {
     );
 
     return {
+      currencies: await this.getCurrencies(
+        tenantId,
+        liveSubscriptions.map(({ currencySnapshot }) => currencySnapshot),
+      ),
       totalCustomers,
       activeSubscriptions,
       pastDueSubscriptions,
@@ -256,6 +261,35 @@ export class AnalyticsService {
       suspendedMrr,
       subscriptionsByPlan,
     };
+  }
+
+  /**
+   * The amounts are not converted, so they are only meaningful when there is a
+   * single currency.
+   */
+  private async getCurrencies(
+    tenantId: number,
+    subscribed: string[],
+  ): Promise<string[]> {
+    const invoiced = await this.prisma.invoice.findMany({
+      where: { tenantId, status: { not: InvoiceStatus.VOID } },
+      distinct: ['currency'],
+      select: { currency: true },
+    });
+    const currencies = new Set([
+      ...subscribed,
+      ...invoiced.map(({ currency }) => currency),
+    ]);
+
+    if (currencies.size === 0) {
+      const settings = await this.prisma.tenantSettings.findUnique({
+        where: { tenantId },
+        select: { defaultCurrency: true },
+      });
+      currencies.add(settings?.defaultCurrency ?? 'EUR');
+    }
+
+    return [...currencies].sort();
   }
 
   private sumMrr(

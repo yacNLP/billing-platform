@@ -6,6 +6,8 @@ export type SubscriptionsByPlan = {
 };
 
 export type AnalyticsSummary = {
+  /** The amounts add up all of these, without any conversion. */
+  currencies: string[];
   totalCustomers: number;
   activeSubscriptions: number;
   pastDueSubscriptions: number;

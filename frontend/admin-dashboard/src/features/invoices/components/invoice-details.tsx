@@ -18,6 +18,7 @@ import {
   useMarkInvoiceVoidMutation,
   useSendInvoiceEmailMutation,
 } from "@/features/invoices/invoices-api";
+import { getRemainingAmount } from "@/features/invoices/remaining-amount";
 import { useGetPaymentsQuery } from "@/features/payments/payments-api";
 import { env } from "@/lib/env";
 import { useAppSelector } from "@/store/hooks";
@@ -235,7 +236,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
         subscription.currencySnapshot,
       )} / ${intervalLabelMap[subscription.intervalSnapshot]}`
     : `Subscription ID ${data.subscriptionId}`;
-  const remainingAmount = Math.max(data.amountDue - data.amountPaid, 0);
+  const remainingAmount = getRemainingAmount(data);
   const amountDueLabel = formatMoney(data.amountDue, data.currency);
   const amountPaidLabel = formatMoney(data.amountPaid, data.currency);
   const remainingAmountLabel = formatMoney(remainingAmount, data.currency);

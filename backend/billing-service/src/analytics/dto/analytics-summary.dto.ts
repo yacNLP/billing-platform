@@ -6,6 +6,8 @@ export class SubscriptionsByPlanDto {
 }
 
 export class AnalyticsSummaryDto {
+  /** The amounts add up all of these, without any conversion. */
+  currencies!: string[];
   totalCustomers!: number;
   activeSubscriptions!: number;
   pastDueSubscriptions!: number;
@@ -13,6 +15,10 @@ export class AnalyticsSummaryDto {
   issuedInvoices!: number;
   paidInvoices!: number;
   overdueInvoices!: number;
+  /**
+   * Really collected, unlike the MRR. A refund made outside RevenueOps is not
+   * deducted.
+   */
   totalRevenuePaid!: number;
   revenueThisMonth!: number;
   totalAmountDue!: number;

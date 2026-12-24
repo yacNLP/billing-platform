@@ -13,6 +13,7 @@ import {
   useGetCustomerByIdQuery,
 } from "@/features/customers/customers-api";
 import { useGetInvoicesQuery } from "@/features/invoices/invoices-api";
+import { getRemainingAmount } from "@/features/invoices/remaining-amount";
 import { useGetPlansQuery } from "@/features/plans/plans-api";
 import { useGetSubscriptionsQuery } from "@/features/subscriptions/subscriptions-api";
 import type { BillingInterval } from "@/features/subscriptions/types";
@@ -122,8 +123,7 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
     ? "inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700"
     : "inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-sm font-medium text-slate-600";
   const amountDue = invoices?.data.reduce(
-    (total, invoice) =>
-      total + Math.max(invoice.amountDue - invoice.amountPaid, 0),
+    (total, invoice) => total + getRemainingAmount(invoice),
     0,
   );
   const totalPaid = invoices?.data.reduce(

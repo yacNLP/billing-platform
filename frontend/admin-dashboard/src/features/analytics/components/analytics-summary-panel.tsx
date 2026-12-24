@@ -24,7 +24,7 @@ type MetricTone = "default" | "success" | "warning" | "danger" | "accent";
 type MetricDefinition = {
   description?: string;
   format?: MetricFormat;
-  key: keyof Omit<AnalyticsSummary, "subscriptionsByPlan">;
+  key: keyof Omit<AnalyticsSummary, "currencies" | "subscriptionsByPlan">;
   label: string;
   tone?: MetricTone;
 };
@@ -216,6 +216,16 @@ export function AnalyticsSummaryPanel() {
 
         <OnboardingChecklist />
 
+        {data.currencies.length > 1 ? (
+          <p
+            className="rounded-[1.25rem] border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-950"
+            role="status"
+          >
+            This workspace bills in {data.currencies.join(" and ")}. The amounts
+            below are added up without any conversion: use them with care.
+          </p>
+        ) : null}
+
         <section className="grid gap-6 xl:grid-cols-[1.6fr_0.8fr]">
           <FinancialPositionPanel data={data} />
           <OperatingSnapshot data={data} />
@@ -283,25 +293,28 @@ function FinancialPositionPanel({ data }: { data: AnalyticsSummary }) {
             Estimated MRR
           </p>
           <p className="mt-3 text-5xl font-semibold tracking-[-0.04em] text-slate-950">
-            {formatMoney(data.estimatedMrr, "EUR")}
+            {formatAmount(data.estimatedMrr, data.currencies)}
           </p>
           <p className="mt-3 max-w-sm text-sm leading-6 text-slate-600">
-            Estimated monthly recurring revenue of the subscriptions whose
-            service is maintained: active and past due.
+            An estimate of what the active and past due subscriptions bill each
+            month. It is not the revenue really collected.
           </p>
           <dl className="mt-5 grid gap-3 sm:grid-cols-3">
             <MrrItem
               className="border-emerald-200 text-emerald-700"
+              currencies={data.currencies}
               label="Active MRR"
               value={data.activeMrr}
             />
             <MrrItem
               className="border-red-200 text-red-700"
+              currencies={data.currencies}
               label="Past due MRR"
               value={data.pastDueMrr}
             />
             <MrrItem
               className="border-violet-200 text-violet-700"
+              currencies={data.currencies}
               label="Suspended MRR"
               note="Not included above"
               value={data.suspendedMrr}
@@ -311,23 +324,29 @@ function FinancialPositionPanel({ data }: { data: AnalyticsSummary }) {
 
         <dl className="grid gap-3">
           <MetricRow
-            label="Revenue this month"
-            value={formatMoney(data.revenueThisMonth, "EUR")}
+            label="Collected this month"
+            note="Before refunds made outside RevenueOps"
+            value={formatAmount(data.revenueThisMonth, data.currencies)}
           />
           <MetricRow
-            label="Total revenue paid"
+            label="Total collected"
+            note="Before refunds made outside RevenueOps"
             tone="success"
-            value={formatMoney(data.totalRevenuePaid, "EUR")}
+            value={formatAmount(data.totalRevenuePaid, data.currencies)}
           />
           <MetricRow
             label="Amount due"
             tone="warning"
-            value={formatMoney(data.totalAmountDue, "EUR")}
+            value={formatAmount(data.totalAmountDue, data.currencies)}
           />
           <MetricRow
             label="Payment success rate"
             tone="success"
-            value={formatMetricValue(data.paymentSuccessRate, "percent")}
+            value={formatMetricValue(
+              data.paymentSuccessRate,
+              data.currencies,
+              "percent",
+            )}
           />
         </dl>
       </div>
@@ -337,17 +356,24 @@ function FinancialPositionPanel({ data }: { data: AnalyticsSummary }) {
 
 type MrrItemProps = {
   className: string;
+  currencies: string[];
   label: string;
   note?: string;
   value: number;
 };
 
-function MrrItem({ className, label, note, value }: MrrItemProps) {
+function MrrItem({
+  className,
+  currencies,
+  label,
+  note,
+  value,
+}: MrrItemProps) {
   return (
     <div className={`rounded-xl border bg-white px-3 py-2 ${className}`}>
       <dt className="text-xs font-semibold">{label}</dt>
       <dd className="mt-1 text-lg font-semibold text-slate-950">
-        {formatMoney(value, "EUR")}
+        {formatAmount(value, currencies)}
         {note ? (
           <span className="block text-xs font-normal text-slate-500">
             {note}
@@ -514,7 +540,7 @@ function CollectionRiskPanel({ data }: { data: AnalyticsSummary }) {
         <div className="rounded-[1.25rem] border border-red-200 bg-red-50 px-4 py-3 text-red-950">
           <p className="text-sm font-medium text-red-700">Overdue amount</p>
           <p className="mt-1 text-2xl font-semibold tracking-tight">
-            {formatMoney(data.overdueAmount, "EUR")}
+            {formatAmount(data.overdueAmount, data.currencies)}
           </p>
         </div>
       </div>
@@ -525,7 +551,11 @@ function CollectionRiskPanel({ data }: { data: AnalyticsSummary }) {
             key={metric.key}
             label={metric.label}
             tone={metric.tone}
-            value={formatMetricValue(data[metric.key], metric.format)}
+            value={formatMetricValue(
+              data[metric.key],
+              data.currencies,
+              metric.format,
+            )}
           />
         ))}
       </dl>
@@ -615,7 +645,11 @@ function MetricGroup({
             key={metric.key}
             label={metric.label}
             tone={metric.tone}
-            value={formatMetricValue(data[metric.key], metric.format)}
+            value={formatMetricValue(
+              data[metric.key],
+              data.currencies,
+              metric.format,
+            )}
           />
         ))}
       </dl>
@@ -650,16 +684,29 @@ function RiskMetricLine({ label, tone = "default", value }: CompactMetricProps) 
 
 type MetricRowProps = {
   label: string;
+  note?: string;
   tone?: MetricTone;
   value: string;
 };
 
-function MetricRow({ label, tone = "default", value }: MetricRowProps) {
+function MetricRow({
+  label,
+  note,
+  tone = "default",
+  value,
+}: MetricRowProps) {
   const toneClassNames = getToneClassNames(tone);
 
   return (
     <div className="flex items-center justify-between gap-4 rounded-[1.25rem] border border-[var(--color-border)] bg-white/70 px-4 py-3">
-      <dt className="text-sm font-medium text-slate-600">{label}</dt>
+      <dt className="text-sm font-medium text-slate-600">
+        {label}
+        {note ? (
+          <span className="block text-xs font-normal text-slate-500">
+            {note}
+          </span>
+        ) : null}
+      </dt>
       <dd className={`text-lg font-semibold tracking-tight ${toneClassNames.text}`}>
         {value}
       </dd>
@@ -671,9 +718,18 @@ function getToneClassNames(tone: MetricTone) {
   return toneClassNames[tone];
 }
 
-function formatMetricValue(value: number, format?: MetricFormat) {
+/** Amounts in several currencies are added up without any conversion. */
+function formatAmount(cents: number, currencies: string[]) {
+  return formatMoney(cents, currencies.join(" + "));
+}
+
+function formatMetricValue(
+  value: number,
+  currencies: string[],
+  format?: MetricFormat,
+) {
   if (format === "money") {
-    return formatMoney(value, "EUR");
+    return formatAmount(value, currencies);
   }
 
   if (format === "percent") {

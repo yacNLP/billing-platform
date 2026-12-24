@@ -311,6 +311,12 @@ export class InvoicesService {
       throw new BadRequestException('Only issued invoices can be voided');
     }
 
+    if (invoice.amountPaid > 0) {
+      throw new ConflictException(
+        'An invoice with a recorded payment cannot be voided',
+      );
+    }
+
     const now = new Date();
 
     try {
@@ -321,11 +327,10 @@ export class InvoicesService {
             id: invoice.id,
             tenantId,
             status: InvoiceStatus.ISSUED,
+            amountPaid: 0,
           },
           data: {
             status: InvoiceStatus.VOID,
-            amountPaid: 0,
-            paidAt: null,
             voidedAt: now,
           },
         });
