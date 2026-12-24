@@ -10,7 +10,7 @@ import {
 } from "@/features/auth/selectors";
 import { DEFAULT_REDIRECT_PATH } from "@/features/auth/redirect-path";
 import { isSessionValid } from "@/features/auth/session";
-import { logout } from "@/features/auth/auth-actions";
+import { endSession } from "@/features/auth/auth-actions";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
 type PublicOnlyRouteProps = PropsWithChildren<{
@@ -32,7 +32,7 @@ export function PublicOnlyRoute({
     }
 
     if (session && !isSessionValid(session)) {
-      logout(dispatch);
+      endSession(dispatch, session);
       return;
     }
 

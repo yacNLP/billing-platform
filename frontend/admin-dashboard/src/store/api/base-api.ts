@@ -6,10 +6,7 @@ import {
   type FetchBaseQueryError,
 } from "@reduxjs/toolkit/query/react";
 
-import {
-  clearStoredAccessToken,
-  getStoredAccessToken,
-} from "@/features/auth/auth-storage";
+import { forgetAccessToken } from "@/features/auth/auth-storage";
 import { clearSession } from "@/features/auth/auth-slice";
 import { env } from "@/lib/env";
 import type { RootState } from "@/store";
@@ -28,7 +25,9 @@ export const BILLING_TAGS = [
 ] as const;
 
 function getAccessToken(state: RootState): string | null {
-  return state.auth.session?.accessToken ?? getStoredAccessToken();
+  // Not read from the storage, where another tab may have put the token of
+  // another workspace.
+  return state.auth.session?.accessToken ?? null;
 }
 
 const rawBaseQuery = fetchBaseQuery({
@@ -59,7 +58,7 @@ const baseQueryWithSession: BaseQueryFn<
     accessToken === getAccessToken(api.getState() as RootState);
 
   if (result.error?.status === 401 && isCurrentSession) {
-    clearStoredAccessToken();
+    forgetAccessToken(accessToken);
     api.dispatch(clearSession());
     api.dispatch(baseApi.util.resetApiState());
   }

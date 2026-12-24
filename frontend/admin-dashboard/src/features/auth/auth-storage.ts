@@ -18,6 +18,16 @@ export function persistAccessToken(token: string): void {
   window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
 }
 
+/**
+ * Removes the token of an ended session. The storage is shared by all tabs, so
+ * a newer token, stored by another tab, is kept.
+ */
+export function forgetAccessToken(token: string): void {
+  if (getStoredAccessToken() === token) {
+    clearStoredAccessToken();
+  }
+}
+
 export function clearStoredAccessToken(): void {
   if (!isBrowser()) {
     return;

@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 
 import { useToast } from "@/components/admin/toast-provider";
-import { getStoredAccessToken } from "@/features/auth/auth-storage";
 import {
   selectAuthSession,
   selectCanMutateBilling,
@@ -122,7 +121,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
   const isSubmittingAction = isMarkingPaid || isVoiding || isMarkingOverdue;
 
   async function handleDownloadPdf() {
-    const accessToken = session?.accessToken ?? getStoredAccessToken();
+    const accessToken = session?.accessToken;
 
     if (!accessToken) {
       showToast("Unable to download invoice PDF.", "error");
