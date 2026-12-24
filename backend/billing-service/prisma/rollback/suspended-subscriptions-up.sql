@@ -19,6 +19,14 @@ WHERE x."subscriptionId" = s."id"
   AND x."endedAt" IS NULL
   AND s."status" = 'PAST_DUE';
 
+-- An older version voids an invoice without closing its regularization.
+UPDATE "InvoiceRegularization" r
+SET "resolution" = 'VOIDED',
+    "note" = 'Voided while an older version was running',
+    "resolvedAt" = COALESCE(i."voidedAt", CURRENT_TIMESTAMP)
+FROM "Invoice" i
+WHERE i."id" = r."invoiceId" AND r."resolvedAt" IS NULL AND i."status" = 'VOID';
+
 -- Expected to be empty. Any row was changed by hand: decide on it in the app.
 SELECT s."tenantId", s."id" AS "subscriptionId", s."status"
 FROM "Subscription" s
