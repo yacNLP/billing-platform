@@ -10,6 +10,20 @@ enum SubscriptionStatus {
   CANCELED
   EXPIRED
   PAST_DUE
+  SUSPENDED
+}
+
+enum SuspensionEndReason {
+  RESUMED
+  CANCELED
+  EXPIRED
+  REPLACED
+}
+
+enum RegularizationResolution {
+  KEPT_DUE
+  VOIDED
+  HANDLED_EXTERNALLY
 }
 
 enum InvoiceStatus {
@@ -139,12 +153,16 @@ model Subscription {
   // Set when the subscription starts with a free trial. The trial is the
   // current period as long as currentPeriodEnd <= trialEnd.
   trialEnd              DateTime?
+  // Day that later periods are aligned on, set by a resumption that starts a
+  // new cycle. Otherwise the end of the trial, or the start date.
+  billingAnchor         DateTime?
   endedAt               DateTime?
 
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
 
   invoices              Invoice[]
+  suspensions           SubscriptionSuspension[]
 
   @@index([tenantId])
   @@index([customerId])
@@ -181,6 +199,7 @@ model Invoice {
   updatedAt      DateTime      @updatedAt
 
   payments       Payment[]
+  regularizations InvoiceRegularization[]
 
   @@unique([tenantId, invoiceNumber])
   @@unique([tenantId, subscriptionId, periodStart, periodEnd])
@@ -189,6 +208,66 @@ model Invoice {
   @@index([customerId])
   @@index([status])
   @@index([dueAt])
+}
+
+/// One effective interruption of the service. Dates are those of the service,
+/// confirmed by an admin, not those of the confirmation.
+model SubscriptionSuspension {
+  id Int @id @default(autoincrement())
+
+  tenantId Int
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  subscriptionId Int
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+
+  suspendedAt     DateTime
+  suspendNote     String?  @db.Text
+  startedByUserId Int?
+  startedBy       User?    @relation("SuspensionStartedBy", fields: [startedByUserId], references: [id], onDelete: SetNull)
+
+  // Null while the service is suspended.
+  endedAt       DateTime?
+  endReason     SuspensionEndReason?
+  endNote       String?              @db.Text
+  endedByUserId Int?
+  endedBy       User?                @relation("SuspensionEndedBy", fields: [endedByUserId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  regularizations InvoiceRegularization[]
+
+  @@index([tenantId])
+  @@index([subscriptionId])
+}
+
+/// An invoice already issued for a period that turned out to be suspended. An
+/// admin decides what it becomes: it is never changed automatically.
+model InvoiceRegularization {
+  id Int @id @default(autoincrement())
+
+  tenantId Int
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  suspensionId Int
+  suspension   SubscriptionSuspension @relation(fields: [suspensionId], references: [id])
+
+  invoiceId Int
+  invoice   Invoice @relation(fields: [invoiceId], references: [id])
+
+  // Null until an admin decides.
+  resolution       RegularizationResolution?
+  note             String?                   @db.Text
+  resolvedAt       DateTime?
+  resolvedByUserId Int?
+  resolvedBy       User?                     @relation(fields: [resolvedByUserId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@unique([suspensionId, invoiceId])
+  @@index([tenantId, resolvedAt])
+  @@index([invoiceId])
 }
 
 model Payment {
@@ -231,6 +310,8 @@ model Tenant {
   invoices      Invoice[]
   payments      Payment[]
   auditLogs     AuditLog[]
+  suspensions   SubscriptionSuspension[]
+  regularizations InvoiceRegularization[]
 }
 
 model TenantSettings {
@@ -274,6 +355,9 @@ model User {
 
   auditLogs AuditLog[]
   passwordResetTokens PasswordResetToken[]
+  suspensionsStarted  SubscriptionSuspension[] @relation("SuspensionStartedBy")
+  suspensionsEnded    SubscriptionSuspension[] @relation("SuspensionEndedBy")
+  regularizations     InvoiceRegularization[]
 
   createdAt DateTime @default(now())
 }
