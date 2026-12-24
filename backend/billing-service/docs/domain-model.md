@@ -142,7 +142,7 @@ Rules:
 - creating a subscription creates the initial invoice
 - subscriptions can be canceled immediately or scheduled for period end
 - a subscription with a trial has a `trialEnd`; its first period is the trial, which is neither billed nor counted in the MRR
-- a `PAST_DUE` subscription returns to `ACTIVE` once its overdue invoices are settled, unless the customer has another active subscription
+- a `PAST_DUE` subscription returns to `ACTIVE` once its overdue invoices are settled, unless it was replaced by a newer subscription or was set not to renew and its period is over
 - due subscriptions are renewed by the renewal job, ended ones expired by the expiration job
 
 ### Invoice

@@ -57,6 +57,7 @@ When the subscription is created:
 - plan price/currency/interval are snapshotted
 - without a trial, an initial invoice is created for the current period
 - with a trial (`trialDays` of the plan), the first period is the trial: `trialEnd` is set and nothing is billed until the renewal job opens the first paid period
+- the `PAST_DUE` subscriptions of the customer are closed (`CANCELED`) for good. Their invoices are still due
 
 The snapshot matters because future plan edits should not rewrite the economic terms of an already-created subscription.
 
@@ -138,6 +139,7 @@ Behavior:
 - scans `ACTIVE` subscriptions
 - if a subscription has at least one unpaid `OVERDUE` invoice, moves it to `PAST_DUE`
 - moves `PAST_DUE` subscriptions whose overdue invoices are settled back to `ACTIVE`
+- closes, instead of reactivating, a settled subscription that was replaced by a newer one
 - does not touch `CANCELED`
 - does not touch `EXPIRED`
 
@@ -190,7 +192,7 @@ For period-end cancellation:
 - the subscription remains `ACTIVE`
 - `cancelAtPeriodEnd` is set
 - the renewal job skips it
-- `POST /admin/jobs/expire-ended-subscriptions` moves it to `EXPIRED` once the period is over
+- `POST /admin/jobs/expire-ended-subscriptions` moves it to `EXPIRED` once the period is over, even if it is `PAST_DUE`: its unpaid invoices are still due
 
 ## 10. Analytics
 

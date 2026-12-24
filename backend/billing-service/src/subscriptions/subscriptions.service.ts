@@ -18,6 +18,7 @@ import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { Paginated } from '../common/dto/paginated.type';
 import { BatchResult, processEach } from '../common/process-each';
+import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { nextInvoiceNumber } from '../invoices/invoice-number';
 import { PrismaService } from '../prisma.service';
@@ -25,7 +26,10 @@ import { DEFAULT_PAYMENT_TERMS_DAYS } from '../tenant-settings/payment-terms';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { SubscriptionsQueryDto } from './dto/subscriptions-query.dto';
-import { SubscriptionRecoveryService } from './subscription-recovery.service';
+import {
+  closedAsReplaced,
+  SubscriptionRecoveryService,
+} from './subscription-recovery.service';
 import { isTrialPeriod } from './subscription-trial';
 
 // Keeps a wrong start date, years in the past, from billing hundreds of periods
@@ -114,29 +118,48 @@ export class SubscriptionsService {
     }
 
     try {
-      const created = await this.prisma.$transaction(async (tx) => {
-        const subscription = await tx.subscription.create({
-          data: {
-            tenantId,
-            customerId: customer.id,
-            planId: plan.id,
-            status: SubscriptionStatus.ACTIVE,
-            cancelAtPeriodEnd: dto.cancelAtPeriodEnd ?? false,
-            amountSnapshot: plan.amount,
-            currencySnapshot: plan.currency,
-            intervalSnapshot: plan.interval,
-            intervalCountSnapshot: plan.intervalCount,
-            startDate,
-            currentPeriodStart,
-            currentPeriodEnd,
-            trialEnd,
-          },
-        });
+      const { created, replaced } = await this.prisma.$transaction(
+        async (tx) => {
+          await lockTenant(tx, tenantId);
 
-        await this.ensureIssuedInvoiceForCurrentPeriod(tx, subscription);
+          // A new subscription replaces the past due ones for good. Otherwise
+          // paying the old debt later would bring them back and bill them.
+          const replaced = await tx.subscription.findMany({
+            where: {
+              tenantId,
+              customerId: customer.id,
+              status: SubscriptionStatus.PAST_DUE,
+            },
+            select: { id: true },
+          });
+          await tx.subscription.updateMany({
+            where: { tenantId, id: { in: replaced.map(({ id }) => id) } },
+            data: closedAsReplaced(new Date()),
+          });
 
-        return subscription;
-      });
+          const created = await tx.subscription.create({
+            data: {
+              tenantId,
+              customerId: customer.id,
+              planId: plan.id,
+              status: SubscriptionStatus.ACTIVE,
+              cancelAtPeriodEnd: dto.cancelAtPeriodEnd ?? false,
+              amountSnapshot: plan.amount,
+              currencySnapshot: plan.currency,
+              intervalSnapshot: plan.interval,
+              intervalCountSnapshot: plan.intervalCount,
+              startDate,
+              currentPeriodStart,
+              currentPeriodEnd,
+              trialEnd,
+            },
+          });
+
+          await this.ensureIssuedInvoiceForCurrentPeriod(tx, created);
+
+          return { created, replaced };
+        },
+      );
 
       this.logger.log(
         `created subscription id=${created.id} customerId=${created.customerId} planId=${created.planId} tenantId=${tenantId}`,
@@ -156,6 +179,20 @@ export class SubscriptionsService {
           trialEnd: created.trialEnd?.toISOString() ?? null,
         },
       });
+
+      for (const { id } of replaced) {
+        await this.auditLogs.record({
+          action: AuditLogAction.SubscriptionCanceled,
+          entityType: AuditLogEntityType.Subscription,
+          entityId: id,
+          metadata: {
+            statusBefore: SubscriptionStatus.PAST_DUE,
+            statusAfter: SubscriptionStatus.CANCELED,
+            reason: 'replaced',
+            replacedBy: created.id,
+          },
+        });
+      }
 
       return created;
     } catch (e: unknown) {
@@ -314,13 +351,13 @@ export class SubscriptionsService {
 
   /**
    * Ends the subscriptions that were set not to renew and whose last period is
-   * over. A PAST_DUE subscription is left alone until its debt is settled.
+   * over. Unpaid invoices do not keep one alive, and are still due afterwards.
    */
   async runExpireEndedSubscriptionsJob(): Promise<JobSummary> {
     const tenantId = this.tenantContext.getTenantId();
     const renewalStopped = {
       tenantId,
-      status: SubscriptionStatus.ACTIVE,
+      status: { in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE] },
       cancelAtPeriodEnd: true,
     };
 

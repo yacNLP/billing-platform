@@ -101,14 +101,76 @@ describe('Billing lifecycle e2e', () => {
       expect((await workspace.subscription(id)).status).toBe('ACTIVE');
     });
 
-    it('records the payment but stays past due when the customer subscribed again', async () => {
+    it('closes a replaced subscription, which can never come back', async () => {
       const { id, customerId, invoice } = await makePastDue();
-      await workspace.subscribe(await workspace.plan(), { customerId });
+      const planId = await workspace.plan();
+      const replacement = await workspace.subscribe(planId, { customerId });
+      expect((await workspace.subscription(id)).status).toBe('CANCELED');
+
+      // Its debt is still due, and paying it changes nothing else.
+      expect((await workspace.invoices(id))[0].status).toBe('OVERDUE');
+      await workspace.pay(invoice).expect(201);
+      await workspace.admin
+        .patch(`/subscriptions/${replacement.id}/cancel`, {
+          cancelAtPeriodEnd: false,
+        })
+        .expect(200);
+      await workspace.runJob('update-past-due-subscriptions');
+      await workspace.runJob('renew-due-subscriptions');
+
+      expect((await workspace.subscription(id)).status).toBe('CANCELED');
+      expect(await workspace.invoices(id)).toHaveLength(1);
+    });
+
+    it('closes, when it is settled, a subscription replaced before this rule', async () => {
+      const { id, customerId, invoice } = await makePastDue();
+      const replacement = await workspace.subscribe(await workspace.plan(), {
+        customerId,
+      });
+      await workspace.admin
+        .patch(`/subscriptions/${replacement.id}/cancel`, {
+          cancelAtPeriodEnd: false,
+        })
+        .expect(200);
+      await prisma.subscription.update({
+        where: { id },
+        data: { status: 'PAST_DUE', canceledAt: null, endedAt: null },
+      });
 
       await workspace.pay(invoice).expect(201);
 
-      expect((await workspace.subscription(id)).status).toBe('PAST_DUE');
-      expect((await workspace.invoices(id))[0].status).toBe('PAID');
+      expect((await workspace.subscription(id)).status).toBe('CANCELED');
+    });
+
+    it('never reactivates a subscription replaced at the same moment', async () => {
+      const planId = await workspace.plan();
+
+      for (let round = 0; round < 6; round += 1) {
+        const { id, customerId, invoice } = await makePastDue();
+
+        const [, replacement] = await Promise.all([
+          workspace.pay(invoice).expect(201),
+          workspace.admin.post('/subscriptions', { customerId, planId }),
+        ]);
+
+        expect([201, 409]).toContain(replacement.status);
+        expect((await workspace.subscription(id)).status).toBe(
+          replacement.status === 201 ? 'CANCELED' : 'ACTIVE',
+        );
+      }
+    });
+
+    it('ends, instead of reactivating, a past due subscription set not to renew', async () => {
+      const { id, invoice } = await makePastDue({
+        startDate: daysAgo(40),
+        cancelAtPeriodEnd: true,
+      });
+
+      await workspace.pay(invoice).expect(201);
+      expect((await workspace.subscription(id)).status).not.toBe('ACTIVE');
+
+      await workspace.runJob('expire-ended-subscriptions');
+      expect((await workspace.subscription(id)).status).toBe('EXPIRED');
     });
 
     it('repairs with the past due job a subscription that was already settled', async () => {
