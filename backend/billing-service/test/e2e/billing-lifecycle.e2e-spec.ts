@@ -1,0 +1,292 @@
+import type { INestApplication } from '@nestjs/common';
+import type { Server } from 'http';
+import { PrismaService } from '../../src/prisma.service';
+import { createE2eApp } from '../utils/e2e-app';
+import { DAY_MS, TestInvoice, TestWorkspace } from '../utils/e2e-billing';
+
+jest.setTimeout(30_000);
+
+const daysAgo = (days: number) =>
+  new Date(Date.now() - days * DAY_MS).toISOString();
+
+describe('Billing lifecycle e2e', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let workspace: TestWorkspace;
+
+  beforeAll(async () => {
+    const testApp = await createE2eApp();
+    app = testApp.app;
+    // Concurrent requests need one shared listening server.
+    await app.listen(0);
+    prisma = app.get(PrismaService);
+  });
+
+  beforeEach(async () => {
+    workspace = await TestWorkspace.create(app.getHttpServer() as Server);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  async function makePastDue(
+    overrides: Record<string, unknown> = {},
+  ): Promise<{ id: number; customerId: number; invoice: TestInvoice }> {
+    const { id, customerId } = await workspace.subscribe(
+      await workspace.plan(),
+      overrides,
+    );
+    await prisma.invoice.updateMany({
+      where: { subscriptionId: id },
+      data: { dueAt: new Date(Date.now() - DAY_MS) },
+    });
+    await workspace.runJob('mark-overdue-invoices');
+    await workspace.runJob('update-past-due-subscriptions');
+    expect((await workspace.subscription(id)).status).toBe('PAST_DUE');
+
+    const [invoice] = await workspace.invoices(id);
+    return { id, customerId, invoice };
+  }
+
+  async function mrr(): Promise<number> {
+    const res = await workspace.admin.get('/analytics/summary').expect(200);
+    return (res.body as { estimatedMrr: number }).estimatedMrr;
+  }
+
+  describe('past due recovery', () => {
+    it('reactivates the subscription when its overdue invoice is paid', async () => {
+      const { id, invoice } = await makePastDue();
+
+      await workspace.pay(invoice).expect(201);
+
+      expect((await workspace.subscription(id)).status).toBe('ACTIVE');
+      expect(
+        await prisma.auditLog.count({
+          where: { action: 'subscription.reactivated', entityId: id },
+        }),
+      ).toBe(1);
+    });
+
+    it('reactivates the subscription when its overdue invoice is marked as paid', async () => {
+      const { id, invoice } = await makePastDue();
+
+      await workspace.admin.patch(`/invoices/${invoice.id}/paid`).expect(200);
+
+      expect((await workspace.subscription(id)).status).toBe('ACTIVE');
+    });
+
+    it('stays past due while another overdue invoice is unpaid', async () => {
+      const { id, invoice } = await makePastDue();
+      const second = await workspace.admin
+        .post('/invoices', {
+          customerId: (await workspace.subscription(id)).customerId,
+          subscriptionId: id,
+          amountDue: 500,
+          periodStart: '2030-01-01T00:00:00.000Z',
+          periodEnd: '2030-02-01T00:00:00.000Z',
+          dueAt: '2030-02-01T00:00:00.000Z',
+        })
+        .expect(201);
+      const secondId = (second.body as TestInvoice).id;
+      await prisma.invoice.update({
+        where: { id: secondId },
+        data: { status: 'OVERDUE' },
+      });
+
+      await workspace.pay(invoice).expect(201);
+      expect((await workspace.subscription(id)).status).toBe('PAST_DUE');
+
+      await workspace.admin.patch(`/invoices/${secondId}/paid`).expect(200);
+      expect((await workspace.subscription(id)).status).toBe('ACTIVE');
+    });
+
+    it('records the payment but stays past due when the customer subscribed again', async () => {
+      const { id, customerId, invoice } = await makePastDue();
+      await workspace.subscribe(await workspace.plan(), { customerId });
+
+      await workspace.pay(invoice).expect(201);
+
+      expect((await workspace.subscription(id)).status).toBe('PAST_DUE');
+      expect((await workspace.invoices(id))[0].status).toBe('PAID');
+    });
+
+    it('repairs with the past due job a subscription that was already settled', async () => {
+      const { id, invoice } = await makePastDue();
+      await prisma.invoice.update({
+        where: { id: invoice.id },
+        data: { status: 'PAID', amountPaid: invoice.amountDue },
+      });
+
+      expect(await workspace.runJob('update-past-due-subscriptions')).toEqual({
+        scanned: 1,
+        updated: 1,
+        skipped: 0,
+      });
+      expect((await workspace.subscription(id)).status).toBe('ACTIVE');
+    });
+  });
+
+  it('expires a subscription set not to renew and removes it from the MRR', async () => {
+    const created = await workspace.subscribe(await workspace.plan(), {
+      startDate: daysAgo(40),
+      cancelAtPeriodEnd: true,
+    });
+    expect(await mrr()).toBe(1000);
+
+    expect(await workspace.runJob('expire-ended-subscriptions')).toMatchObject({
+      updated: 1,
+    });
+
+    const expired = await workspace.subscription(created.id);
+    expect(expired.status).toBe('EXPIRED');
+    expect(expired.endedAt).toBe(created.currentPeriodEnd);
+    expect(await mrr()).toBe(0);
+  });
+
+  describe('renewal', () => {
+    it('bills every missed period in a single run', async () => {
+      const { id } = await workspace.subscribe(
+        await workspace.plan({ interval: 'DAY', intervalCount: 10 }),
+        { startDate: daysAgo(45) },
+      );
+
+      expect(await workspace.runJob('renew-due-subscriptions')).toMatchObject({
+        updated: 1,
+      });
+
+      const invoices = await workspace.invoices(id);
+      expect(invoices).toHaveLength(5);
+      invoices.slice(1).forEach((invoice, index) => {
+        expect(invoice.periodStart).toBe(invoices[index].periodEnd);
+      });
+      expect(
+        new Date((await workspace.subscription(id)).currentPeriodEnd).getTime(),
+      ).toBeGreaterThan(Date.now());
+    });
+
+    it('bills each period once when several runs overlap', async () => {
+      const planId = await workspace.plan({
+        interval: 'DAY',
+        intervalCount: 10,
+      });
+      const { id } = await workspace.subscribe(planId, {
+        startDate: daysAgo(45),
+      });
+
+      await Promise.all(
+        [1, 2, 3, 4].map(() => workspace.runJob('renew-due-subscriptions')),
+      );
+
+      const invoices = await workspace.invoices(id);
+      expect(invoices).toHaveLength(5);
+      expect(new Set(invoices.map((i) => i.invoiceNumber)).size).toBe(5);
+    });
+
+    it('limits the periods billed per run and continues at the next one', async () => {
+      const { id } = await workspace.subscribe(
+        await workspace.plan({ interval: 'DAY' }),
+        { startDate: daysAgo(20) },
+      );
+
+      await workspace.runJob('renew-due-subscriptions');
+      expect(await workspace.invoices(id)).toHaveLength(13);
+
+      await workspace.runJob('renew-due-subscriptions');
+      expect(await workspace.invoices(id)).toHaveLength(21);
+    });
+
+    it('returns to the original billing day after a short month', async () => {
+      const { id } = await workspace.subscribe(await workspace.plan(), {
+        startDate: '2026-01-31T00:00:00.000Z',
+      });
+
+      await workspace.runJob('renew-due-subscriptions');
+
+      const ends = (await workspace.invoices(id)).map((i) =>
+        i.periodEnd.slice(0, 10),
+      );
+      expect(ends.slice(0, 4)).toEqual([
+        '2026-02-28',
+        '2026-03-31',
+        '2026-04-30',
+        '2026-05-31',
+      ]);
+    });
+  });
+
+  describe('payment terms', () => {
+    it('uses the payment terms of the tenant for the due date', async () => {
+      await workspace.admin
+        .put('/tenant-settings', {
+          companyName: 'Workspace',
+          billingEmail: 'billing@example.com',
+          addressLine1: '1 Main Street',
+          city: 'Paris',
+          postalCode: '75001',
+          country: 'France',
+          defaultCurrency: 'EUR',
+          paymentTerms: 45,
+        })
+        .expect(200);
+      const { id } = await workspace.subscribe(await workspace.plan());
+
+      const [invoice] = await workspace.invoices(id);
+
+      expect(
+        new Date(invoice.dueAt).getTime() -
+          new Date(invoice.issuedAt).getTime(),
+      ).toBe(45 * DAY_MS);
+    });
+  });
+
+  describe('trial', () => {
+    it('does not bill the trial nor count it in the MRR', async () => {
+      const created = await workspace.subscribe(
+        await workspace.plan({ trialDays: 14 }),
+      );
+
+      expect(created.trialEnd).toBe(created.currentPeriodEnd);
+      expect(
+        new Date(created.currentPeriodEnd).getTime() -
+          new Date(created.currentPeriodStart).getTime(),
+      ).toBe(14 * DAY_MS);
+
+      await workspace.runJob('generate-due-invoices');
+      expect(await workspace.invoices(created.id)).toHaveLength(0);
+      expect(await mrr()).toBe(0);
+    });
+
+    it('bills the first paid period from the end of the trial', async () => {
+      const created = await workspace.subscribe(
+        await workspace.plan({ trialDays: 14 }),
+        { startDate: daysAgo(15) },
+      );
+
+      await workspace.runJob('renew-due-subscriptions');
+
+      const invoices = await workspace.invoices(created.id);
+      expect(invoices).toHaveLength(1);
+      expect(invoices[0].periodStart).toBe(created.trialEnd);
+      expect(await mrr()).toBe(1000);
+    });
+
+    it('never bills a trial that was set not to renew', async () => {
+      const created = await workspace.subscribe(
+        await workspace.plan({ trialDays: 14 }),
+        { startDate: daysAgo(15), cancelAtPeriodEnd: true },
+      );
+
+      for (const job of [
+        'expire-ended-subscriptions',
+        'renew-due-subscriptions',
+        'generate-due-invoices',
+      ]) {
+        await workspace.runJob(job);
+      }
+
+      expect((await workspace.subscription(created.id)).status).toBe('EXPIRED');
+      expect(await workspace.invoices(created.id)).toHaveLength(0);
+    });
+  });
+});

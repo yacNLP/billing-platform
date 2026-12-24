@@ -90,7 +90,7 @@ export class InvoicePdfService {
     this.writeKeyValueRow(
       doc,
       'Payment terms',
-      `${tenantSettings.paymentTerms} days`,
+      `${daysBetween(invoice.issuedAt, invoice.dueAt)} days`,
     );
 
     doc.moveDown(1.5);
@@ -150,7 +150,14 @@ export class InvoicePdfService {
           .fontSize(9)
           .fillColor('#475569')
           .text(
-            `${payment.status} · ${this.formatMoney(Number(payment.amount), payment.currency)} · ${payment.provider} · ${paidAt}`,
+            [
+              payment.status,
+              this.formatMoney(Number(payment.amount), payment.currency),
+              payment.provider,
+              paidAt,
+            ]
+              .filter(Boolean)
+              .join(' · '),
           );
       });
       doc.fillColor('#0f172a');
@@ -266,4 +273,9 @@ export class InvoicePdfService {
   private safeFilename(filename: string): string {
     return filename.replace(/[^a-zA-Z0-9._-]/g, '_');
   }
+}
+
+// The terms of this invoice, which the current tenant setting may differ from.
+function daysBetween(from: Date, to: Date): number {
+  return Math.round((to.getTime() - from.getTime()) / (24 * 60 * 60 * 1000));
 }

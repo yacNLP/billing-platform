@@ -8,7 +8,9 @@ import {
   Length,
   Matches,
   MaxLength,
+  Max,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { Transform, TransformFnParams, Type } from 'class-transformer';
 import { BillingInterval } from '@prisma/client';
@@ -42,6 +44,7 @@ export class CreatePlanDto {
   @Type((): NumberConstructor => Number)
   @IsInt()
   @IsPositive()
+  @Max(2_147_483_647)
   amount!: number; // minor units (cents)
 
   @IsString()
@@ -55,14 +58,16 @@ export class CreatePlanDto {
   @Type((): NumberConstructor => Number)
   @IsInt()
   @Min(1)
+  @Max(365)
   intervalCount!: number; // e.g. every 1 month
 
   @Type((): NumberConstructor => Number)
   @IsInt()
   @Min(0)
+  @Max(730)
   trialDays!: number; // 0 means no trial
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsBoolean()
   active?: boolean; // defaults true in DB
 }

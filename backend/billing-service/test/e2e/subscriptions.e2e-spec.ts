@@ -97,7 +97,7 @@ function uniqueSuffix(): string {
 }
 
 async function listInvoices(client: E2EClient): Promise<InvoiceResponse[]> {
-  const res = await client.get('/invoices?pageSize=500').expect(200);
+  const res = await client.get('/invoices?pageSize=100').expect(200);
   const payload = res.body as PaginatedInvoices;
   return payload.data;
 }
@@ -344,7 +344,7 @@ describe('Subscriptions e2e', () => {
       );
 
       const expectedDueAt = new Date(
-        new Date(invoice!.issuedAt).getTime() + 7 * 24 * 60 * 60 * 1000,
+        new Date(invoice!.issuedAt).getTime() + 30 * 24 * 60 * 60 * 1000,
       );
 
       expect(new Date(invoice!.dueAt).toISOString()).toBe(
@@ -764,7 +764,7 @@ describe('Subscriptions e2e', () => {
         },
       );
 
-      await subscriptionsService.evaluateSubscriptionsLifecycle();
+      await subscriptionsService.runExpireEndedSubscriptionsJob();
 
       const res = await adminClient
         .get(`/subscriptions/${created.id}`)
@@ -787,9 +787,7 @@ describe('Subscriptions e2e', () => {
         customer.id,
         plan.id,
         {
-          startDate: new Date(
-            Date.now() - 3 * 24 * 60 * 60 * 1000,
-          ).toISOString(),
+          startDate: new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString(),
           cancelAtPeriodEnd: false,
         },
       );
@@ -799,7 +797,7 @@ describe('Subscriptions e2e', () => {
         created.id,
       );
 
-      await subscriptionsService.evaluateSubscriptionsLifecycle();
+      await subscriptionsService.renewDueSubscriptions();
 
       const res = await adminClient
         .get(`/subscriptions/${created.id}`)
@@ -828,7 +826,7 @@ describe('Subscriptions e2e', () => {
       expect(renewedInvoice?.periodStart).toBe(payload.currentPeriodStart);
       expect(renewedInvoice?.periodEnd).toBe(payload.currentPeriodEnd);
       expect(new Date(renewedInvoice!.dueAt).getTime()).toBe(
-        new Date(renewedInvoice!.issuedAt).getTime() + 7 * 24 * 60 * 60 * 1000,
+        new Date(renewedInvoice!.issuedAt).getTime() + 30 * 24 * 60 * 60 * 1000,
       );
     });
   });
@@ -988,9 +986,7 @@ describe('Subscriptions e2e', () => {
         renewableCustomer.id,
         renewablePlan.id,
         {
-          startDate: new Date(
-            Date.now() - 3 * 24 * 60 * 60 * 1000,
-          ).toISOString(),
+          startDate: new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString(),
           cancelAtPeriodEnd: false,
         },
       );
@@ -999,9 +995,7 @@ describe('Subscriptions e2e', () => {
         secondRenewableCustomer.id,
         secondRenewablePlan.id,
         {
-          startDate: new Date(
-            Date.now() - 4 * 24 * 60 * 60 * 1000,
-          ).toISOString(),
+          startDate: new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString(),
           cancelAtPeriodEnd: false,
         },
       );
@@ -1010,9 +1004,7 @@ describe('Subscriptions e2e', () => {
         cancelingCustomer.id,
         cancelingPlan.id,
         {
-          startDate: new Date(
-            Date.now() - 3 * 24 * 60 * 60 * 1000,
-          ).toISOString(),
+          startDate: new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString(),
           cancelAtPeriodEnd: true,
         },
       );

@@ -306,6 +306,7 @@ describe('Admin Jobs e2e', () => {
       .post('/admin/jobs/update-past-due-subscriptions')
       .expect(403);
 
+    await userClient.post('/admin/jobs/expire-ended-subscriptions').expect(403);
     await userClient.post('/admin/jobs/renew-due-subscriptions').expect(403);
     await userClient.post('/admin/jobs/generate-due-invoices').expect(403);
   });
@@ -495,7 +496,7 @@ describe('Admin Jobs e2e', () => {
     const expectedScanned = await prisma.subscription.count({
       where: {
         tenantId: 1,
-        status: 'ACTIVE',
+        status: { in: ['ACTIVE', 'PAST_DUE'] },
       },
     });
     const activeSubscriptions = await prisma.subscription.findMany({
@@ -578,6 +579,7 @@ describe('Admin Jobs e2e', () => {
     await prisma.subscription.update({
       where: { id: nonRenewable.subscription.id },
       data: {
+        currentPeriodStart: new Date(now.getTime() - 35 * 24 * 60 * 60 * 1000),
         currentPeriodEnd: new Date(now.getTime() - 5 * 24 * 60 * 60 * 1000),
         cancelAtPeriodEnd: true,
         status: 'ACTIVE',

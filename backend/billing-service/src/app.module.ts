@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 
 import { AppController } from './app.controller';
 import { ProductsModule } from './products/products.module';
@@ -20,6 +20,7 @@ import { OnboardingModule } from './onboarding/onboarding.module';
 import { TeamModule } from './team/team.module';
 import { DemoModule } from './demo/demo.module';
 
+import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
 import { JwtAuthGuard } from './auth/jwt.guard';
 import { TenantGuard } from './common/tenant/tenant.guard';
 import { RolesGuard } from './auth/roles.guard';
@@ -46,6 +47,10 @@ import { RolesGuard } from './auth/roles.guard';
   ],
   controllers: [AppController],
   providers: [
+    {
+      provide: APP_FILTER,
+      useClass: PrismaExceptionFilter,
+    },
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,

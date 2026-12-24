@@ -18,21 +18,28 @@ import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { Paginated } from '../common/dto/paginated.type';
 import { TenantContext } from '../common/tenant/tenant.context';
+import { nextInvoiceNumber } from '../invoices/invoice-number';
 import { PrismaService } from '../prisma.service';
+import { DEFAULT_PAYMENT_TERMS_DAYS } from '../tenant-settings/payment-terms';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { SubscriptionsQueryDto } from './dto/subscriptions-query.dto';
+import { SubscriptionRecoveryService } from './subscription-recovery.service';
+import { isTrialPeriod } from './subscription-trial';
+
+// Keeps a wrong start date, years in the past, from billing hundreds of periods
+// at once.
+const MAX_PERIODS_PER_RUN = 12;
 
 @Injectable()
 export class SubscriptionsService {
   private readonly logger = new Logger(SubscriptionsService.name);
-  private static readonly INITIAL_INVOICE_DUE_IN_DAYS = 7;
-  private static readonly INVOICE_NUMBER_MAX_ATTEMPTS = 3;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContext,
     private readonly auditLogs: AuditLogsService,
+    private readonly subscriptionRecovery: SubscriptionRecoveryService,
   ) {}
 
   async create(dto: CreateSubscriptionDto): Promise<Subscription> {
@@ -89,54 +96,46 @@ export class SubscriptionsService {
     }
 
     const currentPeriodStart = startDate;
-    const currentPeriodEnd = this.computeCurrentPeriodEnd(
-      currentPeriodStart,
-      plan.interval,
-      plan.intervalCount,
-    );
+    // With a trial, the first period is the trial itself. It is not billed: the
+    // renewal job opens and bills the first paid period when it ends.
+    const trialEnd =
+      plan.trialDays > 0 ? this.addDays(startDate, plan.trialDays) : null;
+    const currentPeriodEnd =
+      trialEnd ??
+      this.computeCurrentPeriodEnd(
+        currentPeriodStart,
+        plan.interval,
+        plan.intervalCount,
+      );
 
     if (currentPeriodEnd <= currentPeriodStart) {
       throw new BadRequestException('currentPeriodEnd must be after startDate');
     }
 
     try {
-      const created = await this.withInvoiceNumberRetry(
-        `creating initial invoice tenantId=${tenantId} subscriptionCustomerId=${customer.id}`,
-        (attempt) =>
-          this.prisma.$transaction(
-            async (innerTx: Prisma.TransactionClient) => {
-              const subscription = await innerTx.subscription.create({
-                data: {
-                  tenantId,
-                  customerId: customer.id,
-                  planId: plan.id,
-                  status: SubscriptionStatus.ACTIVE,
-                  cancelAtPeriodEnd: dto.cancelAtPeriodEnd ?? false,
-                  amountSnapshot: plan.amount,
-                  currencySnapshot: plan.currency,
-                  intervalSnapshot: plan.interval,
-                  intervalCountSnapshot: plan.intervalCount,
-                  startDate,
-                  currentPeriodStart,
-                  currentPeriodEnd,
-                },
-              });
+      const created = await this.prisma.$transaction(async (tx) => {
+        const subscription = await tx.subscription.create({
+          data: {
+            tenantId,
+            customerId: customer.id,
+            planId: plan.id,
+            status: SubscriptionStatus.ACTIVE,
+            cancelAtPeriodEnd: dto.cancelAtPeriodEnd ?? false,
+            amountSnapshot: plan.amount,
+            currencySnapshot: plan.currency,
+            intervalSnapshot: plan.interval,
+            intervalCountSnapshot: plan.intervalCount,
+            startDate,
+            currentPeriodStart,
+            currentPeriodEnd,
+            trialEnd,
+          },
+        });
 
-              await this.ensureIssuedInvoiceForPeriod(innerTx, {
-                tenantId,
-                customerId: customer.id,
-                subscriptionId: subscription.id,
-                amountDue: subscription.amountSnapshot,
-                currency: subscription.currencySnapshot,
-                periodStart: subscription.currentPeriodStart,
-                periodEnd: subscription.currentPeriodEnd,
-                invoiceNumberOffset: attempt,
-              });
+        await this.ensureIssuedInvoiceForCurrentPeriod(tx, subscription);
 
-              return subscription;
-            },
-          ),
-      );
+        return subscription;
+      });
 
       this.logger.log(
         `created subscription id=${created.id} customerId=${created.customerId} planId=${created.planId} tenantId=${tenantId}`,
@@ -153,6 +152,7 @@ export class SubscriptionsService {
           intervalSnapshot: created.intervalSnapshot,
           intervalCountSnapshot: created.intervalCountSnapshot,
           cancelAtPeriodEnd: created.cancelAtPeriodEnd,
+          trialEnd: created.trialEnd?.toISOString() ?? null,
         },
       });
 
@@ -258,102 +258,111 @@ export class SubscriptionsService {
     const cancelAtPeriodEnd = dto.cancelAtPeriodEnd ?? true;
     const now = new Date();
 
-    try {
-      const updated = await this.prisma.subscription.update({
-        where: {
-          id: existing.id,
-        },
-        data: (() => {
-          if (cancelAtPeriodEnd) {
-            if (existing.status !== SubscriptionStatus.ACTIVE) {
-              throw new BadRequestException(
-                'Only active subscriptions can be scheduled for cancellation',
-              );
-            }
+    if (cancelAtPeriodEnd && existing.status !== SubscriptionStatus.ACTIVE) {
+      throw new BadRequestException(
+        'Only active subscriptions can be scheduled for cancellation',
+      );
+    }
 
-            return {
-              cancelAtPeriodEnd: true,
-              canceledAt: now,
-            };
-          }
+    if (!cancelAtPeriodEnd && now < existing.currentPeriodStart) {
+      throw new BadRequestException(
+        'Cannot immediately cancel a subscription before it starts',
+      );
+    }
 
-          if (now < existing.currentPeriodStart) {
-            throw new BadRequestException(
-              'Cannot immediately cancel a subscription before it starts',
-            );
-          }
-
-          return {
+    const result = await this.prisma.subscription.updateMany({
+      where: {
+        id: existing.id,
+        tenantId,
+        status: existing.status,
+      },
+      data: cancelAtPeriodEnd
+        ? { cancelAtPeriodEnd: true, canceledAt: now }
+        : {
             status: SubscriptionStatus.CANCELED,
             cancelAtPeriodEnd: false,
             canceledAt: now,
             endedAt: now,
-          };
-        })(),
-      });
+          },
+    });
 
-      this.logger.log(
-        `canceled subscription id=${updated.id} tenantId=${tenantId} cancelAtPeriodEnd=${cancelAtPeriodEnd}`,
+    if (result.count === 0) {
+      throw new ConflictException(
+        'Subscription was updated by another operation. Reload it and try again.',
       );
-      await this.auditLogs.record({
-        action: AuditLogAction.SubscriptionCanceled,
-        entityType: AuditLogEntityType.Subscription,
-        entityId: updated.id,
-        metadata: {
-          cancelAtPeriodEnd,
-          statusBefore: existing.status,
-          statusAfter: updated.status,
-        },
-      });
-
-      return updated;
-    } catch (e: unknown) {
-      if (
-        e instanceof Prisma.PrismaClientKnownRequestError &&
-        e.code === 'P2025'
-      ) {
-        throw new NotFoundException(`Subscription with id=${id} not found`);
-      }
-
-      throw e;
-    }
-  }
-
-  async evaluateAndUpdateStatus(
-    subscription: Subscription,
-  ): Promise<Subscription> {
-    if (subscription.status !== SubscriptionStatus.ACTIVE) {
-      return subscription;
     }
 
-    const now = new Date();
+    const updated = await this.findOne(existing.id);
 
-    // PAST_DUE lifecycle handling will be introduced later.
-
-    if (now <= subscription.currentPeriodEnd) {
-      return subscription;
-    }
-
-    if (!subscription.cancelAtPeriodEnd) {
-      return this.renewSubscription(subscription);
-    }
-
-    const updated = await this.prisma.subscription.update({
-      where: {
-        id: subscription.id,
-      },
-      data: {
-        status: SubscriptionStatus.EXPIRED,
-        endedAt: now,
+    this.logger.log(
+      `canceled subscription id=${updated.id} tenantId=${tenantId} cancelAtPeriodEnd=${cancelAtPeriodEnd}`,
+    );
+    await this.auditLogs.record({
+      action: AuditLogAction.SubscriptionCanceled,
+      entityType: AuditLogEntityType.Subscription,
+      entityId: updated.id,
+      metadata: {
+        cancelAtPeriodEnd,
+        statusBefore: existing.status,
+        statusAfter: updated.status,
       },
     });
 
+    return updated;
+  }
+
+  /**
+   * Ends the subscriptions that were set not to renew and whose last period is
+   * over. A PAST_DUE subscription is left alone until its debt is settled.
+   */
+  async runExpireEndedSubscriptionsJob(): Promise<JobSummary> {
     const tenantId = this.tenantContext.getTenantId();
+    const now = new Date();
+
+    const candidates = await this.prisma.subscription.findMany({
+      where: {
+        tenantId,
+        status: SubscriptionStatus.ACTIVE,
+        cancelAtPeriodEnd: true,
+      },
+      select: { id: true, currentPeriodEnd: true },
+      orderBy: { currentPeriodEnd: 'asc' },
+    });
+
+    let expiredCount = 0;
+
+    for (const { id, currentPeriodEnd } of candidates) {
+      if (currentPeriodEnd >= now) {
+        continue;
+      }
+
+      const result = await this.prisma.subscription.updateMany({
+        where: {
+          id,
+          tenantId,
+          status: SubscriptionStatus.ACTIVE,
+          cancelAtPeriodEnd: true,
+          currentPeriodEnd,
+        },
+        data: {
+          status: SubscriptionStatus.EXPIRED,
+          // The date the service ended, however late the job runs.
+          endedAt: currentPeriodEnd,
+        },
+      });
+
+      expiredCount += result.count;
+    }
+
     this.logger.log(
-      `subscription lifecycle updated id=${updated.id} tenantId=${tenantId} from=${subscription.status} to=${updated.status}`,
+      `expired ended subscriptions tenantId=${tenantId} expiredCount=${expiredCount}`,
     );
 
-    return updated;
+    return {
+      scanned: candidates.length,
+      updated: expiredCount,
+      skipped: candidates.length - expiredCount,
+    };
   }
 
   async renewDueSubscriptions(): Promise<number> {
@@ -390,8 +399,9 @@ export class SubscriptionsService {
     let renewedCount = 0;
 
     for (const subscription of subscriptions) {
-      await this.renewSubscription(subscription);
-      renewedCount += 1;
+      if (await this.renewUntilCurrent(subscription, now)) {
+        renewedCount += 1;
+      }
     }
 
     this.logger.log(
@@ -427,8 +437,9 @@ export class SubscriptionsService {
     let createdCount = 0;
 
     for (const subscription of subscriptions) {
-      const created =
-        await this.generateDueInvoiceForSubscription(subscription);
+      const created = await this.prisma.$transaction((tx) =>
+        this.ensureIssuedInvoiceForCurrentPeriod(tx, subscription),
+      );
 
       if (created) {
         createdCount += 1;
@@ -446,6 +457,7 @@ export class SubscriptionsService {
     };
   }
 
+  /** Synchronizes ACTIVE / PAST_DUE with the unpaid overdue invoices. */
   async updatePastDueSubscriptions(): Promise<JobSummary> {
     const tenantId = this.tenantContext.getTenantId();
 
@@ -454,347 +466,219 @@ export class SubscriptionsService {
     const scanned = await this.prisma.subscription.count({
       where: {
         tenantId,
-        status: SubscriptionStatus.ACTIVE,
+        status: {
+          in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE],
+        },
       },
     });
 
-    const overdueInvoices = await this.prisma.invoice.findMany({
-      where: {
-        tenantId,
-        status: InvoiceStatus.OVERDUE,
-      },
-      select: {
-        subscriptionId: true,
-        amountDue: true,
-        amountPaid: true,
-      },
-    });
-
-    const pastDueSubscriptionIds = [
-      ...new Set(
-        overdueInvoices
-          .filter((invoice) => invoice.amountPaid < invoice.amountDue)
-          .map((invoice) => invoice.subscriptionId),
-      ),
-    ];
-
-    if (pastDueSubscriptionIds.length === 0) {
-      return {
-        scanned,
-        updated: 0,
-        skipped: scanned,
-      };
-    }
-
-    const result = await this.prisma.subscription.updateMany({
+    const pastDue = await this.prisma.subscription.updateMany({
       where: {
         tenantId,
         status: SubscriptionStatus.ACTIVE,
-        id: {
-          in: pastDueSubscriptionIds,
+        invoices: {
+          some: {
+            status: InvoiceStatus.OVERDUE,
+            amountPaid: { lt: this.prisma.invoice.fields.amountDue },
+          },
         },
       },
       data: {
         status: SubscriptionStatus.PAST_DUE,
       },
     });
+    const recoveredCount = await this.subscriptionRecovery.recoverAllSettled();
+    const updated = pastDue.count + recoveredCount;
 
     this.logger.log(
-      `updated past-due subscriptions tenantId=${tenantId} updatedCount=${result.count}`,
+      `updated past-due subscriptions tenantId=${tenantId} pastDueCount=${pastDue.count} recoveredCount=${recoveredCount}`,
     );
 
     return {
       scanned,
-      updated: result.count,
-      skipped: scanned - result.count,
+      updated,
+      skipped: scanned - updated,
     };
   }
 
-  async evaluateSubscriptionsLifecycle(): Promise<void> {
-    const tenantId = this.tenantContext.getTenantId();
+  /**
+   * Bills the periods missed since the last renewal, one at a time and at most
+   * MAX_PERIODS_PER_RUN. The next run continues from there.
+   */
+  private async renewUntilCurrent(
+    subscription: Subscription,
+    now: Date,
+  ): Promise<boolean> {
+    let current = subscription;
 
-    const subscriptions = await this.prisma.subscription.findMany({
-      where: {
-        tenantId,
-        status: SubscriptionStatus.ACTIVE,
-      },
-    });
+    for (
+      let periods = 0;
+      periods < MAX_PERIODS_PER_RUN && current.currentPeriodEnd < now;
+      periods += 1
+    ) {
+      const renewed = await this.renewOnePeriod(current);
 
-    for (const subscription of subscriptions) {
-      await this.evaluateAndUpdateStatus(subscription);
+      if (!renewed) {
+        break;
+      }
+
+      current = renewed;
     }
+
+    return current !== subscription;
   }
 
-  private async renewSubscription(
+  private async renewOnePeriod(
     subscription: Subscription,
-  ): Promise<Subscription> {
-    const tenantId = this.tenantContext.getTenantId();
-    const now = new Date();
-
-    if (subscription.status !== SubscriptionStatus.ACTIVE) {
-      return subscription;
-    }
-
-    if (subscription.cancelAtPeriodEnd) {
-      return subscription;
-    }
-
-    if (subscription.currentPeriodEnd >= now) {
-      return subscription;
-    }
-
-    const nextPeriodStart = subscription.currentPeriodEnd;
-    const nextPeriodEnd = this.computeCurrentPeriodEnd(
-      nextPeriodStart,
+  ): Promise<Subscription | null> {
+    const periodStart = subscription.currentPeriodEnd;
+    const periodEnd = this.computeCurrentPeriodEnd(
+      periodStart,
       subscription.intervalSnapshot,
       subscription.intervalCountSnapshot,
+      subscription.trialEnd ?? subscription.startDate,
     );
 
-    const renewed = await this.withInvoiceNumberRetry(
-      `renewing subscription tenantId=${tenantId} subscriptionId=${subscription.id}`,
-      (attempt) =>
-        this.prisma.$transaction(async (innerTx: Prisma.TransactionClient) => {
-          const updated = await innerTx.subscription.update({
-            where: {
-              id: subscription.id,
-            },
-            data: {
-              currentPeriodStart: nextPeriodStart,
-              currentPeriodEnd: nextPeriodEnd,
-              status: SubscriptionStatus.ACTIVE,
-            },
-          });
+    const renewed = await this.prisma.$transaction(async (tx) => {
+      // Matches no row if the subscription was renewed, canceled or moved to
+      // PAST_DUE since it was read.
+      const result = await tx.subscription.updateMany({
+        where: {
+          id: subscription.id,
+          tenantId: subscription.tenantId,
+          status: SubscriptionStatus.ACTIVE,
+          cancelAtPeriodEnd: false,
+          currentPeriodEnd: subscription.currentPeriodEnd,
+        },
+        data: {
+          currentPeriodStart: periodStart,
+          currentPeriodEnd: periodEnd,
+        },
+      });
 
-          await this.ensureIssuedInvoiceForPeriod(innerTx, {
-            tenantId,
-            customerId: subscription.customerId,
-            subscriptionId: subscription.id,
-            amountDue: subscription.amountSnapshot,
-            currency: subscription.currencySnapshot,
-            periodStart: nextPeriodStart,
-            periodEnd: nextPeriodEnd,
-            invoiceNumberOffset: attempt,
-          });
+      if (result.count === 0) {
+        return null;
+      }
 
-          return updated;
-        }),
-    );
+      const updated = {
+        ...subscription,
+        currentPeriodStart: periodStart,
+        currentPeriodEnd: periodEnd,
+      };
 
-    this.logger.log(
-      `renewed subscription id=${renewed.id} tenantId=${tenantId} periodStart=${renewed.currentPeriodStart.toISOString()} periodEnd=${renewed.currentPeriodEnd.toISOString()}`,
-    );
+      await this.ensureIssuedInvoiceForCurrentPeriod(tx, updated);
+
+      return updated;
+    });
+
+    if (renewed) {
+      this.logger.log(
+        `renewed subscription id=${renewed.id} tenantId=${renewed.tenantId} periodStart=${periodStart.toISOString()} periodEnd=${periodEnd.toISOString()}`,
+      );
+    }
 
     return renewed;
   }
 
-  private async generateDueInvoiceForSubscription(
+  private async ensureIssuedInvoiceForCurrentPeriod(
+    tx: Prisma.TransactionClient,
     subscription: Subscription,
   ): Promise<boolean> {
-    const tenantId = this.tenantContext.getTenantId();
-
-    if (subscription.status !== SubscriptionStatus.ACTIVE) {
+    if (isTrialPeriod(subscription)) {
       return false;
     }
 
-    const currentPeriodInvoiceCreated = await this.withInvoiceNumberRetry(
-      `generating current-period invoice tenantId=${tenantId} subscriptionId=${subscription.id}`,
-      (attempt) =>
-        this.prisma.$transaction((innerTx: Prisma.TransactionClient) =>
-          this.ensureIssuedInvoiceForPeriod(innerTx, {
-            tenantId,
-            customerId: subscription.customerId,
-            subscriptionId: subscription.id,
-            amountDue: subscription.amountSnapshot,
-            currency: subscription.currencySnapshot,
-            periodStart: subscription.currentPeriodStart,
-            periodEnd: subscription.currentPeriodEnd,
-            invoiceNumberOffset: attempt,
-          }),
-        ),
-    );
+    const { tenantId, currentPeriodStart, currentPeriodEnd } = subscription;
+    // Also locks the tenant, so the overlap check below cannot race with another
+    // invoice creation.
+    const invoiceNumber = await nextInvoiceNumber(tx, tenantId);
 
-    if (currentPeriodInvoiceCreated) {
-      this.logger.log(
-        `generated current-period invoice tenantId=${tenantId} subscriptionId=${subscription.id} periodStart=${subscription.currentPeriodStart.toISOString()} periodEnd=${subscription.currentPeriodEnd.toISOString()}`,
-      );
-
-      return true;
-    }
-
-    return false;
-  }
-
-  private async ensureIssuedInvoiceForPeriod(
-    tx: Prisma.TransactionClient,
-    params: {
-      tenantId: number;
-      customerId: number;
-      subscriptionId: number;
-      amountDue: number;
-      currency: string;
-      periodStart: Date;
-      periodEnd: Date;
-      invoiceNumberOffset: number;
-    },
-  ): Promise<boolean> {
     const overlappingInvoice = await tx.invoice.findFirst({
       where: {
-        tenantId: params.tenantId,
-        subscriptionId: params.subscriptionId,
-        periodStart: {
-          lt: params.periodEnd,
-        },
-        periodEnd: {
-          gt: params.periodStart,
-        },
+        tenantId,
+        subscriptionId: subscription.id,
+        periodStart: { lt: currentPeriodEnd },
+        periodEnd: { gt: currentPeriodStart },
       },
-      select: {
-        id: true,
-        periodStart: true,
-        periodEnd: true,
-      },
+      select: { periodStart: true, periodEnd: true },
     });
 
     if (overlappingInvoice) {
       const samePeriod =
         overlappingInvoice.periodStart.getTime() ===
-          params.periodStart.getTime() &&
-        overlappingInvoice.periodEnd.getTime() === params.periodEnd.getTime();
+          currentPeriodStart.getTime() &&
+        overlappingInvoice.periodEnd.getTime() === currentPeriodEnd.getTime();
 
       if (!samePeriod) {
         this.logger.warn(
-          `skipping invoice generation tenantId=${params.tenantId} subscriptionId=${params.subscriptionId} because an overlapping invoice already exists`,
+          `skipping invoice generation tenantId=${tenantId} subscriptionId=${subscription.id} because an overlapping invoice already exists`,
         );
       }
 
       return false;
     }
 
+    const settings = await tx.tenantSettings.findUnique({
+      where: { tenantId },
+      select: { paymentTerms: true },
+    });
     const issuedAt = new Date();
-    const dueAt = this.addDays(
-      issuedAt,
-      SubscriptionsService.INITIAL_INVOICE_DUE_IN_DAYS,
-    );
-    const invoiceNumber = await this.generateInvoiceNumber(
-      tx,
-      params.tenantId,
-      params.invoiceNumberOffset,
-    );
 
-    try {
-      await tx.invoice.create({
-        data: {
-          tenantId: params.tenantId,
-          customerId: params.customerId,
-          subscriptionId: params.subscriptionId,
-          invoiceNumber,
-          status: InvoiceStatus.ISSUED,
-          currency: params.currency,
-          amountDue: params.amountDue,
-          amountPaid: 0,
-          periodStart: params.periodStart,
-          periodEnd: params.periodEnd,
-          issuedAt,
-          dueAt,
-        },
-      });
-    } catch (e: unknown) {
-      if (e instanceof Prisma.PrismaClientKnownRequestError) {
-        const target = Array.isArray(e.meta?.target) ? e.meta.target : [];
-
-        if (
-          e.code === 'P2002' &&
-          target.includes('tenantId') &&
-          target.includes('subscriptionId') &&
-          target.includes('periodStart') &&
-          target.includes('periodEnd')
-        ) {
-          return false;
-        }
-      }
-
-      throw e;
-    }
-
-    return true;
-  }
-
-  private async withInvoiceNumberRetry<T>(
-    conflictContext: string,
-    operation: (attempt: number) => Promise<T>,
-  ): Promise<T> {
-    for (
-      let attempt = 0;
-      attempt < SubscriptionsService.INVOICE_NUMBER_MAX_ATTEMPTS;
-      attempt++
-    ) {
-      try {
-        return await operation(attempt);
-      } catch (e: unknown) {
-        if (
-          this.isInvoiceNumberConflict(e) &&
-          attempt < SubscriptionsService.INVOICE_NUMBER_MAX_ATTEMPTS - 1
-        ) {
-          this.logger.warn(`duplicate invoiceNumber while ${conflictContext}`);
-          continue;
-        }
-
-        if (this.isInvoiceNumberConflict(e)) {
-          throw new ConflictException('Invoice number already exists');
-        }
-
-        throw e;
-      }
-    }
-
-    throw new ConflictException('Invoice number already exists');
-  }
-
-  private async generateInvoiceNumber(
-    tx: Prisma.TransactionClient,
-    tenantId: number,
-    offset = 0,
-  ): Promise<string> {
-    const total = await tx.invoice.count({
-      where: {
+    await tx.invoice.create({
+      data: {
         tenantId,
+        customerId: subscription.customerId,
+        subscriptionId: subscription.id,
+        invoiceNumber,
+        status: InvoiceStatus.ISSUED,
+        currency: subscription.currencySnapshot,
+        amountDue: subscription.amountSnapshot,
+        amountPaid: 0,
+        periodStart: currentPeriodStart,
+        periodEnd: currentPeriodEnd,
+        issuedAt,
+        dueAt: this.addDays(
+          issuedAt,
+          settings?.paymentTerms ?? DEFAULT_PAYMENT_TERMS_DAYS,
+        ),
       },
     });
 
-    return `INV-${tenantId}-${String(total + 1 + offset).padStart(6, '0')}`;
-  }
-
-  private isInvoiceNumberConflict(e: unknown): boolean {
-    if (!(e instanceof Prisma.PrismaClientKnownRequestError)) {
-      return false;
-    }
-
-    if (e.code !== 'P2002') {
-      return false;
-    }
-
-    const target = Array.isArray(e.meta?.target) ? e.meta.target : [];
-
-    return target.includes('tenantId') && target.includes('invoiceNumber');
+    return true;
   }
 
   private computeCurrentPeriodEnd(
     startDate: Date,
     interval: BillingInterval,
     intervalCount: number,
+    billingAnchor: Date = startDate,
   ): Date {
+    const anchorDay = this.billingDay(startDate, billingAnchor);
+
     switch (interval) {
       case BillingInterval.DAY:
         return this.addDays(startDate, intervalCount);
       case BillingInterval.WEEK:
         return this.addDays(startDate, intervalCount * 7);
       case BillingInterval.MONTH:
-        return this.addMonthsClamped(startDate, intervalCount);
+        return this.addMonthsClamped(startDate, intervalCount, anchorDay);
       case BillingInterval.YEAR:
-        return this.addYearsClamped(startDate, intervalCount);
+        return this.addYearsClamped(startDate, intervalCount, anchorDay);
       default:
         throw new BadRequestException('Unsupported billing interval');
     }
+  }
+
+  /**
+   * A period that starts on the last day of a short month was moved there from
+   * the billing day (31 Jan -> 28 Feb), so the next one returns to that day.
+   */
+  private billingDay(periodStart: Date, billingAnchor: Date): number {
+    const isLastDayOfMonth = this.addDays(periodStart, 1).getUTCDate() === 1;
+
+    return isLastDayOfMonth
+      ? Math.max(periodStart.getUTCDate(), billingAnchor.getUTCDate())
+      : periodStart.getUTCDate();
   }
 
   private addDays(date: Date, days: number): Date {
@@ -803,9 +687,12 @@ export class SubscriptionsService {
     return result;
   }
 
-  private addMonthsClamped(date: Date, months: number): Date {
+  private addMonthsClamped(
+    date: Date,
+    months: number,
+    dayOfMonth: number,
+  ): Date {
     const result = new Date(date);
-    const dayOfMonth = result.getUTCDate();
 
     result.setUTCDate(1);
     result.setUTCMonth(result.getUTCMonth() + months);
@@ -818,10 +705,9 @@ export class SubscriptionsService {
     return result;
   }
 
-  private addYearsClamped(date: Date, years: number): Date {
+  private addYearsClamped(date: Date, years: number, dayOfMonth: number): Date {
     const result = new Date(date);
     const month = result.getUTCMonth();
-    const dayOfMonth = result.getUTCDate();
 
     result.setUTCDate(1);
     result.setUTCFullYear(result.getUTCFullYear() + years);

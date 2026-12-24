@@ -8,8 +8,8 @@ export type EmailProvider = 'noop' | 'resend';
 
 export type SendEmailInput = {
   attachments?: EmailAttachment[];
-  from?: string;
   html?: string;
+  replyTo?: string;
   subject: string;
   text?: string;
   to: string;

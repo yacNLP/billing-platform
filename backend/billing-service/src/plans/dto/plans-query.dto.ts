@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsString,
   Matches,
+  Max,
   Min,
 } from 'class-validator';
 import { Transform, TransformFnParams, Type } from 'class-transformer';
@@ -44,5 +45,6 @@ export class PlansQueryDto {
   @Type((): NumberConstructor => Number)
   @IsInt()
   @Min(1)
+  @Max(100)
   pageSize?: number = 20;
 }

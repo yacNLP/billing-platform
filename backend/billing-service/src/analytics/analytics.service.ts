@@ -7,6 +7,7 @@ import {
 } from '@prisma/client';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
+import { isTrialPeriod } from '../subscriptions/subscription-trial';
 import { AnalyticsSummaryDto } from './dto/analytics-summary.dto';
 
 @Injectable()
@@ -143,6 +144,8 @@ export class AnalyticsService {
           amountSnapshot: true,
           intervalSnapshot: true,
           intervalCountSnapshot: true,
+          currentPeriodEnd: true,
+          trialEnd: true,
           planId: true,
           plan: {
             select: {
@@ -174,6 +177,11 @@ export class AnalyticsService {
 
     const estimatedMrr = Math.round(
       activeSubscriptionSnapshots.reduce((sum, subscription) => {
+        // A free trial is not recurring revenue yet.
+        if (isTrialPeriod(subscription)) {
+          return sum;
+        }
+
         return (
           sum +
           this.toMonthlyRecurringRevenue(

@@ -49,7 +49,9 @@ export class InvoiceEmailService {
 
     const emailResult = await this.emailService.sendEmail({
       to: invoice.customer.email,
-      from: tenantSettings.billingEmail,
+      // The tenant chooses this address freely, so it must never be the sender:
+      // any workspace could then send mail as someone else.
+      replyTo: tenantSettings.billingEmail,
       subject: `Invoice ${invoice.invoiceNumber}`,
       text: this.buildTextBody(
         invoice.invoiceNumber,
@@ -92,6 +94,15 @@ export class InvoiceEmailService {
   }
 
   private buildHtmlBody(invoiceNumber: string, companyName: string): string {
-    return `<p>Hello,</p><p>Please find invoice <strong>${invoiceNumber}</strong> from ${companyName} attached.</p><p>Thank you.</p>`;
+    return `<p>Hello,</p><p>Please find invoice <strong>${escapeHtml(invoiceNumber)}</strong> from ${escapeHtml(companyName)} attached.</p><p>Thank you.</p>`;
   }
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }

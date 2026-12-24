@@ -1,9 +1,10 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
-import { validateRuntimeEnv } from './config/env';
+import { getTrustedProxyHops, validateRuntimeEnv } from './config/env';
 import helmet from 'helmet';
 
 function isSwaggerEnabled(): boolean {
@@ -32,7 +33,8 @@ function getCorsOrigins(): string[] {
 async function bootstrap() {
   validateRuntimeEnv();
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  app.set('trust proxy', getTrustedProxyHops());
   const swaggerEnabled = isSwaggerEnabled();
 
   app.use(

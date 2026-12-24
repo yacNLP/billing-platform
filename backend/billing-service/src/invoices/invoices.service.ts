@@ -14,8 +14,13 @@ import type { JobSummary } from '../admin-jobs/job-summary.type';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { SubscriptionRecoveryService } from '../subscriptions/subscription-recovery.service';
+import { nextInvoiceNumber } from './invoice-number';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
 import { InvoicesQueryDto } from './dto/invoices-query.dto';
+
+const INVOICE_CHANGED_MESSAGE =
+  'Invoice was updated by another operation. Reload it and try again.';
 
 @Injectable()
 export class InvoicesService {
@@ -25,6 +30,7 @@ export class InvoicesService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContext,
     private readonly auditLogs: AuditLogsService,
+    private readonly subscriptionRecovery: SubscriptionRecoveryService,
   ) {}
 
   async create(dto: CreateInvoiceDto): Promise<Invoice> {
@@ -91,30 +97,29 @@ export class InvoicesService {
       );
     }
 
-    const overlappingInvoice = await this.prisma.invoice.findFirst({
-      where: {
-        tenantId,
-        subscriptionId: subscription.id,
-        periodStart: {
-          lt: periodEnd,
-        },
-        periodEnd: {
-          gt: periodStart,
-        },
-      },
-    });
+    try {
+      const created = await this.prisma.$transaction(async (tx) => {
+        const invoiceNumber = await nextInvoiceNumber(tx, tenantId);
 
-    if (overlappingInvoice) {
-      throw new ConflictException(
-        'Invoice period overlaps an existing invoice for this subscription',
-      );
-    }
+        // Checked under the lock taken by nextInvoiceNumber, so that two
+        // concurrent requests cannot both bill overlapping periods.
+        const overlappingInvoice = await tx.invoice.findFirst({
+          where: {
+            tenantId,
+            subscriptionId: subscription.id,
+            periodStart: { lt: periodEnd },
+            periodEnd: { gt: periodStart },
+          },
+          select: { id: true },
+        });
 
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const invoiceNumber = await this.generateInvoiceNumber(tenantId, attempt);
+        if (overlappingInvoice) {
+          throw new ConflictException(
+            'Invoice period overlaps an existing invoice for this subscription',
+          );
+        }
 
-      try {
-        const created = await this.prisma.invoice.create({
+        return tx.invoice.create({
           data: {
             tenantId,
             subscriptionId: subscription.id,
@@ -130,81 +135,33 @@ export class InvoicesService {
             dueAt,
           },
         });
+      });
 
-        this.logger.log(
-          `created invoice id=${created.id} invoiceNumber=${created.invoiceNumber} customerId=${created.customerId} subscriptionId=${created.subscriptionId} tenantId=${tenantId}`,
-        );
-        await this.auditLogs.record({
-          action: AuditLogAction.InvoiceCreated,
-          entityType: AuditLogEntityType.Invoice,
-          entityId: created.id,
-          metadata: {
-            customerId: created.customerId,
-            subscriptionId: created.subscriptionId,
-            invoiceNumber: created.invoiceNumber,
-            amountDue: created.amountDue,
-            currency: created.currency,
-            periodStart: created.periodStart.toISOString(),
-            periodEnd: created.periodEnd.toISOString(),
-          },
-        });
+      this.logger.log(
+        `created invoice id=${created.id} invoiceNumber=${created.invoiceNumber} customerId=${created.customerId} subscriptionId=${created.subscriptionId} tenantId=${tenantId}`,
+      );
+      await this.auditLogs.record({
+        action: AuditLogAction.InvoiceCreated,
+        entityType: AuditLogEntityType.Invoice,
+        entityId: created.id,
+        metadata: {
+          customerId: created.customerId,
+          subscriptionId: created.subscriptionId,
+          invoiceNumber: created.invoiceNumber,
+          amountDue: created.amountDue,
+          currency: created.currency,
+          periodStart: created.periodStart.toISOString(),
+          periodEnd: created.periodEnd.toISOString(),
+        },
+      });
 
-        return created;
-      } catch (e: unknown) {
-        if (e instanceof Prisma.PrismaClientKnownRequestError) {
-          if (e.code === 'P2002') {
-            const target = Array.isArray(e.meta?.target) ? e.meta.target : [];
-
-            if (
-              target.includes('tenantId') &&
-              target.includes('subscriptionId') &&
-              target.includes('periodStart') &&
-              target.includes('periodEnd')
-            ) {
-              throw new ConflictException(
-                'Invoice already exists for this subscription period',
-              );
-            }
-
-            this.logger.warn(
-              `duplicate invoiceNumber=${invoiceNumber} tenantId=${tenantId}`,
-            );
-
-            if (attempt < 2) {
-              continue;
-            }
-
-            throw new ConflictException('Invoice number already exists');
-          }
-
-          if (e.code === 'P2003') {
-            throw new BadRequestException(
-              'Invalid customerId or subscriptionId',
-            );
-          }
-        }
-
-        this.logger.error(
-          `create invoice failed customerId=${dto.customerId} subscriptionId=${dto.subscriptionId}: ${errorMessage(e)}`,
-        );
-        throw e;
-      }
+      return created;
+    } catch (e: unknown) {
+      this.logger.error(
+        `create invoice failed customerId=${dto.customerId} subscriptionId=${dto.subscriptionId}: ${errorMessage(e)}`,
+      );
+      throw e;
     }
-
-    throw new ConflictException('Invoice number already exists');
-  }
-
-  private async generateInvoiceNumber(
-    tenantId: number,
-    offset = 0,
-  ): Promise<string> {
-    const total = await this.prisma.invoice.count({
-      where: {
-        tenantId,
-      },
-    });
-
-    return `INV-${tenantId}-${String(total + 1 + offset).padStart(6, '0')}`;
   }
 
   async findAll(query: InvoicesQueryDto): Promise<Paginated<Invoice>> {
@@ -274,6 +231,7 @@ export class InvoicesService {
         where: {
           id: invoice.id,
           tenantId,
+          status: { in: [InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE] },
         },
         data: {
           status: InvoiceStatus.PAID,
@@ -283,8 +241,7 @@ export class InvoicesService {
       });
 
       if (result.count === 0) {
-        this.logger.warn(`Invoice with id=${id} not found`);
-        throw new NotFoundException(`Invoice with id=${id} not found`);
+        throw new ConflictException(INVOICE_CHANGED_MESSAGE);
       }
 
       const updated = await this.findInvoiceOrThrow(invoice.id, tenantId);
@@ -304,6 +261,8 @@ export class InvoicesService {
           currency: updated.currency,
         },
       });
+
+      await this.subscriptionRecovery.recoverIfSettled(updated.subscriptionId);
 
       return updated;
     } catch (e: unknown) {
@@ -339,6 +298,7 @@ export class InvoicesService {
         where: {
           id: invoice.id,
           tenantId,
+          status: InvoiceStatus.ISSUED,
         },
         data: {
           status: InvoiceStatus.VOID,
@@ -349,8 +309,7 @@ export class InvoicesService {
       });
 
       if (result.count === 0) {
-        this.logger.warn(`Invoice with id=${id} not found`);
-        throw new NotFoundException(`Invoice with id=${id} not found`);
+        throw new ConflictException(INVOICE_CHANGED_MESSAGE);
       }
 
       const updated = await this.findInvoiceOrThrow(invoice.id, tenantId);
@@ -411,6 +370,7 @@ export class InvoicesService {
         where: {
           id: invoice.id,
           tenantId,
+          status: InvoiceStatus.ISSUED,
         },
         data: {
           status: InvoiceStatus.OVERDUE,
@@ -418,8 +378,7 @@ export class InvoicesService {
       });
 
       if (result.count === 0) {
-        this.logger.warn(`Invoice with id=${id} not found`);
-        throw new NotFoundException(`Invoice with id=${id} not found`);
+        throw new ConflictException(INVOICE_CHANGED_MESSAGE);
       }
 
       const updated = await this.findInvoiceOrThrow(invoice.id, tenantId);

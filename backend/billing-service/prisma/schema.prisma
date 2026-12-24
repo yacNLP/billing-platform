@@ -136,6 +136,9 @@ model Subscription {
   startDate             DateTime
   currentPeriodStart    DateTime
   currentPeriodEnd      DateTime
+  // Set when the subscription starts with a free trial. The trial is the
+  // current period as long as currentPeriodEnd <= trialEnd.
+  trialEnd              DateTime?
   endedAt               DateTime?
 
   createdAt             DateTime           @default(now())
@@ -263,6 +266,8 @@ model User {
   email     String   @unique
   password  String
   role      Role   @default(USER)
+  // Access tokens issued before this date are rejected.
+  passwordChangedAt DateTime?
 
   tenantId  Int
   tenant    Tenant   @relation(fields: [tenantId], references: [id])

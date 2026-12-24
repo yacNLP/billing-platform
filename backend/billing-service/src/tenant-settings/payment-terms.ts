@@ -1,0 +1,1 @@
+export const DEFAULT_PAYMENT_TERMS_DAYS = 30;

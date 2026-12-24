@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsInt, Min, IsIn, IsOptional, IsString } from 'class-validator';
+import { IsInt, Max, Min, IsIn, IsOptional, IsString } from 'class-validator';
 
 // CustomersQueryDto class to validate query parameters
 export class CustomersQueryDto {
@@ -12,6 +12,7 @@ export class CustomersQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(100)
   @IsOptional()
   pageSize?: number = 10;
 

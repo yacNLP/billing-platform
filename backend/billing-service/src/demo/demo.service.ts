@@ -9,6 +9,7 @@ import {
 import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
 import { LoadSampleDataResponse } from './dto/load-sample-data-response.type';
@@ -33,9 +34,9 @@ export class DemoService {
   async loadSampleData(): Promise<LoadSampleDataResponse> {
     const tenantId = this.tenantContext.getTenantId();
 
-    await this.ensureWorkspaceIsEmpty(tenantId);
-
     const summary = await this.prisma.$transaction(async (tx) => {
+      await lockTenant(tx, tenantId);
+      await this.ensureWorkspaceIsEmpty(tx, tenantId);
       await this.createSampleData(tx, tenantId);
       return DEMO_COUNTS;
     });
@@ -49,15 +50,18 @@ export class DemoService {
     return summary;
   }
 
-  private async ensureWorkspaceIsEmpty(tenantId: number): Promise<void> {
+  private async ensureWorkspaceIsEmpty(
+    tx: Prisma.TransactionClient,
+    tenantId: number,
+  ): Promise<void> {
     const [customers, products, plans, subscriptions, invoices, payments] =
       await Promise.all([
-        this.prisma.customer.count({ where: { tenantId } }),
-        this.prisma.product.count({ where: { tenantId } }),
-        this.prisma.plan.count({ where: { tenantId } }),
-        this.prisma.subscription.count({ where: { tenantId } }),
-        this.prisma.invoice.count({ where: { tenantId } }),
-        this.prisma.payment.count({ where: { tenantId } }),
+        tx.customer.count({ where: { tenantId } }),
+        tx.product.count({ where: { tenantId } }),
+        tx.plan.count({ where: { tenantId } }),
+        tx.subscription.count({ where: { tenantId } }),
+        tx.invoice.count({ where: { tenantId } }),
+        tx.payment.count({ where: { tenantId } }),
       ]);
 
     const hasBusinessData =

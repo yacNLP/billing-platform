@@ -4,6 +4,7 @@ import {
   IsString,
   Length,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 
 export class CreateProductDto {
@@ -16,7 +17,7 @@ export class CreateProductDto {
   @MaxLength(2000)
   description?: string;
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsBoolean()
   isActive?: boolean;
 }

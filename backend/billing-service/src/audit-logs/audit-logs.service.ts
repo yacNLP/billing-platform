@@ -27,7 +27,7 @@ export class AuditLogsService {
 
   async record(params: RecordAuditLogParams): Promise<void> {
     const tenantId = this.tenantContext.getTenantId();
-    const actorUserId = this.tenantContext.getActorUserId();
+    const actorUserId = this.tenantContext.getAuditActorUserId();
 
     try {
       await this.prisma.auditLog.create({

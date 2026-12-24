@@ -9,6 +9,7 @@ import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
 
 import { IS_PUBLIC_KEY } from '../../auth/public.decorator';
+import { Role } from '../../auth/role.enum';
 import { AuthenticatedUser } from '../../auth/types/authenticated-user.type';
 import { PrismaService } from '../../prisma.service';
 
@@ -49,16 +50,35 @@ export class TenantGuard implements CanActivate {
         id: user.id,
         tenantId: user.tenantId,
       },
-      select: { id: true },
+      select: { role: true, passwordChangedAt: true },
     });
 
-    if (!persistedUser) {
+    if (
+      !persistedUser ||
+      isTokenRevoked(user.tokenIssuedAt, persistedUser.passwordChangedAt)
+    ) {
       throw new UnauthorizedException('Invalid session');
     }
+
+    // The database is authoritative: a role change applies immediately instead
+    // of waiting for the access token to expire.
+    user.role = persistedUser.role === 'ADMIN' ? Role.ADMIN : Role.USER;
 
     // Inject tenantId for downstream usage (TenantContext, Prisma, services)
     request.tenantId = user.tenantId;
 
     return true;
   }
+}
+
+// JWT "iat" has a one-second resolution, so compare whole seconds. This keeps a
+// login made right after the password change valid.
+function isTokenRevoked(
+  tokenIssuedAt: number,
+  passwordChangedAt: Date | null,
+): boolean {
+  return (
+    passwordChangedAt !== null &&
+    tokenIssuedAt < Math.floor(passwordChangedAt.getTime() / 1000)
+  );
 }

@@ -169,6 +169,15 @@ export class CustomersService {
         throw new NotFoundException(`Customer ${id} not found`);
       }
 
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2003'
+      ) {
+        throw new ConflictException(
+          'Customer cannot be deleted because it has subscriptions or invoices',
+        );
+      }
+
       this.logger.error(`delete customer failed id=${id}: ${errorMessage(e)}`);
       throw e;
     }
