@@ -240,6 +240,9 @@ describe('Auth signup e2e', () => {
 
     expect(existingRes.body).toEqual({ ok: true });
     expect(missingRes.body).toEqual({ ok: true });
+
+    // Lets the token be created before the next test counts them.
+    await receivedResetToken(existingUser.email);
   });
 
   it('unknown forgot password email does not reveal anything or create a token', async () => {
