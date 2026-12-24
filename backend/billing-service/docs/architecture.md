@@ -145,6 +145,7 @@ These jobs are ADMIN-only and return a summary:
   scanned: number;
   updated: number;
   skipped: number;
+  failed: number;
 }
 ```
 

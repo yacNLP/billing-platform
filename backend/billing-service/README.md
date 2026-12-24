@@ -298,7 +298,7 @@ POST /admin/jobs/generate-due-invoices
 
 They are restricted to `ADMIN` users and act on their tenant.
 
-The scheduler runs the same jobs, in this order, for every tenant when `BILLING_JOBS_ENABLED=true`. Every job is idempotent, so manual and scheduled runs can overlap. Scheduled runs are audited without an actor, and only when they changed something.
+The scheduler runs the same jobs, in this order, for every tenant when `BILLING_JOBS_ENABLED=true`. A subscription or a job that fails is logged and counted in `failed`, and does not stop the others. Every job is idempotent, so manual and scheduled runs can overlap. Scheduled runs are audited without an actor, and only when they changed something or failed.
 
 ## Audit Logs
 

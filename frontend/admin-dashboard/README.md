@@ -331,6 +331,7 @@ After a job runs, the frontend displays the returned summary:
   scanned: number;
   updated: number;
   skipped: number;
+  failed: number;
 }
 ```
 

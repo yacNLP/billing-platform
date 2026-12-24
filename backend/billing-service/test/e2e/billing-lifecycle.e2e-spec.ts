@@ -122,6 +122,7 @@ describe('Billing lifecycle e2e', () => {
         scanned: 1,
         updated: 1,
         skipped: 0,
+        failed: 0,
       });
       expect((await workspace.subscription(id)).status).toBe('ACTIVE');
     });
@@ -213,6 +214,30 @@ describe('Billing lifecycle e2e', () => {
         '2026-05-31',
       ]);
     });
+  });
+
+  it('keeps processing the other subscriptions when one fails', async () => {
+    const planId = await workspace.plan();
+    const failing = await workspace.subscribe(planId, {
+      startDate: daysAgo(50),
+    });
+    const healthy = await workspace.subscribe(planId, {
+      startDate: daysAgo(40),
+    });
+    // Its next period ends at a date that does not exist.
+    await prisma.subscription.update({
+      where: { id: failing.id },
+      data: { intervalCountSnapshot: 2_147_483_647 },
+    });
+
+    expect(await workspace.runJob('renew-due-subscriptions')).toEqual({
+      scanned: 2,
+      updated: 1,
+      skipped: 0,
+      failed: 1,
+    });
+    expect(await workspace.invoices(failing.id)).toHaveLength(1);
+    expect(await workspace.invoices(healthy.id)).toHaveLength(2);
   });
 
   describe('payment terms', () => {

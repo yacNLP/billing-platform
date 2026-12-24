@@ -457,6 +457,7 @@ export class InvoicesService {
       scanned,
       updated: result.count,
       skipped: scanned - result.count,
+      failed: 0,
     };
   }
 

@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import type { Server } from 'http';
 import { BillingSchedulerService } from '../../src/admin-jobs/billing-scheduler.service';
+import { InvoicesService } from '../../src/invoices/invoices.service';
 import { PrismaService } from '../../src/prisma.service';
 import { createE2eApp } from '../utils/e2e-app';
 import { DAY_MS, TestWorkspace } from '../utils/e2e-billing';
@@ -66,5 +67,28 @@ describe('Billing scheduler e2e', () => {
     await scheduler.runForAllTenants();
     expect(await prisma.auditLog.count({ where: auditFilter })).toBe(2);
     expect(await workspaces[0].invoices(subscriptions[0].id)).toHaveLength(2);
+  });
+
+  it('keeps running the other jobs of a tenant when one job fails', async () => {
+    const workspace = await TestWorkspace.create(app.getHttpServer() as Server);
+    const { id, tenantId } = await workspace.subscribe(await workspace.plan(), {
+      startDate: new Date(Date.now() - 40 * DAY_MS).toISOString(),
+    });
+    const markOverdue = jest
+      .spyOn(InvoicesService.prototype, 'runMarkOverdueInvoicesJob')
+      .mockRejectedValue(new Error('database unavailable'));
+
+    try {
+      await app.get(BillingSchedulerService).runForAllTenants();
+    } finally {
+      markOverdue.mockRestore();
+    }
+
+    expect(await workspace.invoices(id)).toHaveLength(2);
+    expect(
+      await app.get(PrismaService).auditLog.count({
+        where: { tenantId, action: 'admin_job.run' },
+      }),
+    ).toBe(1);
   });
 });

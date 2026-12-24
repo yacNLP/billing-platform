@@ -121,6 +121,7 @@ Returns:
   scanned: number;
   updated: number;
   skipped: number;
+  failed: number;
 }
 ```
 

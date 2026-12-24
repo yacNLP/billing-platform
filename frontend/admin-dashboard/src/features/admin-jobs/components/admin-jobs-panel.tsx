@@ -137,7 +137,7 @@ type JobCardProps = {
   isLoading: boolean;
   result?: JobSummary;
   error?: unknown;
-  onRun: () => Promise<unknown>;
+  onRun: () => Promise<JobSummary>;
   successMessage: string;
 };
 
@@ -157,7 +157,13 @@ function JobCard({
 
   async function handleConfirmRun() {
     try {
-      await onRun();
+      const { failed } = await onRun();
+
+      if (failed > 0) {
+        showToast(`Job completed with ${failed} failed item(s).`, "error");
+        return;
+      }
+
       showToast(successMessage);
     } catch {
       // RTK Query exposes the error through the card error state.
@@ -201,10 +207,16 @@ function JobCard({
       )}
 
       {result ? (
-        <dl className="mt-6 grid gap-3 rounded-[1.25rem] border border-emerald-200 bg-emerald-50 p-4 sm:grid-cols-3">
+        <dl
+          className={`mt-6 grid gap-3 rounded-[1.25rem] border ${
+            result.failed > 0
+              ? "border-red-200 bg-red-50"
+              : "border-emerald-200 bg-emerald-50"
+          } p-4 sm:grid-cols-4`}>
           <SummaryItem label="Scanned" value={result.scanned} />
           <SummaryItem label="Updated" value={result.updated} />
           <SummaryItem label="Skipped" value={result.skipped} />
+          <SummaryItem label="Failed" value={result.failed} />
         </dl>
       ) : null}
 

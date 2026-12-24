@@ -35,11 +35,11 @@ export class BillingJobsService {
     return summary;
   }
 
-  /** Runs without any effect are not audited, to keep the audit log readable. */
+  /** Runs that did nothing are not audited, to keep the audit log readable. */
   async runFromSchedule(job: BillingJob): Promise<JobSummary> {
     const summary = await this.execute(job);
 
-    if (summary.updated > 0) {
+    if (summary.updated > 0 || summary.failed > 0) {
       await this.recordRun(job, 'schedule', summary);
     }
 

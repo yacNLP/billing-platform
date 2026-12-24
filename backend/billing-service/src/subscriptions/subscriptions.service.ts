@@ -17,6 +17,7 @@ import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { Paginated } from '../common/dto/paginated.type';
+import { BatchResult, processEach } from '../common/process-each';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { nextInvoiceNumber } from '../invoices/invoice-number';
 import { PrismaService } from '../prisma.service';
@@ -317,52 +318,40 @@ export class SubscriptionsService {
    */
   async runExpireEndedSubscriptionsJob(): Promise<JobSummary> {
     const tenantId = this.tenantContext.getTenantId();
-    const now = new Date();
+    const renewalStopped = {
+      tenantId,
+      status: SubscriptionStatus.ACTIVE,
+      cancelAtPeriodEnd: true,
+    };
 
-    const candidates = await this.prisma.subscription.findMany({
-      where: {
-        tenantId,
-        status: SubscriptionStatus.ACTIVE,
-        cancelAtPeriodEnd: true,
-      },
+    const scanned = await this.prisma.subscription.count({
+      where: renewalStopped,
+    });
+    const ended = await this.prisma.subscription.findMany({
+      where: { ...renewalStopped, currentPeriodEnd: { lt: new Date() } },
       select: { id: true, currentPeriodEnd: true },
       orderBy: { currentPeriodEnd: 'asc' },
     });
 
-    let expiredCount = 0;
+    const result = await processEach(
+      ended,
+      'subscription expiration',
+      this.logger,
+      async ({ id, currentPeriodEnd }) => {
+        const { count } = await this.prisma.subscription.updateMany({
+          where: { ...renewalStopped, id, currentPeriodEnd },
+          data: {
+            status: SubscriptionStatus.EXPIRED,
+            // The date the service ended, however late the job runs.
+            endedAt: currentPeriodEnd,
+          },
+        });
 
-    for (const { id, currentPeriodEnd } of candidates) {
-      if (currentPeriodEnd >= now) {
-        continue;
-      }
-
-      const result = await this.prisma.subscription.updateMany({
-        where: {
-          id,
-          tenantId,
-          status: SubscriptionStatus.ACTIVE,
-          cancelAtPeriodEnd: true,
-          currentPeriodEnd,
-        },
-        data: {
-          status: SubscriptionStatus.EXPIRED,
-          // The date the service ended, however late the job runs.
-          endedAt: currentPeriodEnd,
-        },
-      });
-
-      expiredCount += result.count;
-    }
-
-    this.logger.log(
-      `expired ended subscriptions tenantId=${tenantId} expiredCount=${expiredCount}`,
+        return count > 0;
+      },
     );
 
-    return {
-      scanned: candidates.length,
-      updated: expiredCount,
-      skipped: candidates.length - expiredCount,
-    };
+    return this.summarize('expire ended subscriptions', scanned, result);
   }
 
   async renewDueSubscriptions(): Promise<number> {
@@ -396,23 +385,14 @@ export class SubscriptionsService {
       orderBy: { currentPeriodEnd: 'asc' },
     });
 
-    let renewedCount = 0;
-
-    for (const subscription of subscriptions) {
-      if (await this.renewUntilCurrent(subscription, now)) {
-        renewedCount += 1;
-      }
-    }
-
-    this.logger.log(
-      `renewed due subscriptions tenantId=${tenantId} renewedCount=${renewedCount}`,
+    const result = await processEach(
+      subscriptions,
+      'subscription renewal',
+      this.logger,
+      (subscription) => this.renewUntilCurrent(subscription, now),
     );
 
-    return {
-      scanned,
-      updated: renewedCount,
-      skipped: scanned - renewedCount,
-    };
+    return this.summarize('renew due subscriptions', scanned, result);
   }
 
   async runGenerateDueInvoicesJob(): Promise<JobSummary> {
@@ -434,27 +414,17 @@ export class SubscriptionsService {
       orderBy: { currentPeriodEnd: 'asc' },
     });
 
-    let createdCount = 0;
-
-    for (const subscription of subscriptions) {
-      const created = await this.prisma.$transaction((tx) =>
-        this.ensureIssuedInvoiceForCurrentPeriod(tx, subscription),
-      );
-
-      if (created) {
-        createdCount += 1;
-      }
-    }
-
-    this.logger.log(
-      `generated due invoices tenantId=${tenantId} createdCount=${createdCount}`,
+    const result = await processEach(
+      subscriptions,
+      'invoice generation',
+      this.logger,
+      (subscription) =>
+        this.prisma.$transaction((tx) =>
+          this.ensureIssuedInvoiceForCurrentPeriod(tx, subscription),
+        ),
     );
 
-    return {
-      scanned,
-      updated: createdCount,
-      skipped: scanned - createdCount,
-    };
+    return this.summarize('generate due invoices', scanned, result);
   }
 
   /** Synchronizes ACTIVE / PAST_DUE with the unpaid overdue invoices. */
@@ -487,18 +457,31 @@ export class SubscriptionsService {
         status: SubscriptionStatus.PAST_DUE,
       },
     });
-    const recoveredCount = await this.subscriptionRecovery.recoverAllSettled();
-    const updated = pastDue.count + recoveredCount;
+    const recovered = await this.subscriptionRecovery.recoverAllSettled();
 
-    this.logger.log(
-      `updated past-due subscriptions tenantId=${tenantId} pastDueCount=${pastDue.count} recoveredCount=${recoveredCount}`,
-    );
+    return this.summarize('update past due subscriptions', scanned, {
+      updated: pastDue.count + recovered.updated,
+      failed: recovered.failed,
+    });
+  }
 
-    return {
+  private summarize(
+    job: string,
+    scanned: number,
+    { updated, failed }: BatchResult,
+  ): JobSummary {
+    const summary = {
       scanned,
       updated,
-      skipped: scanned - updated,
+      skipped: scanned - updated - failed,
+      failed,
     };
+
+    this.logger.log(
+      `${job} tenantId=${this.tenantContext.getTenantId()} ${JSON.stringify(summary)}`,
+    );
+
+    return summary;
   }
 
   /**

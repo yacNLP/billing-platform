@@ -61,6 +61,7 @@ interface JobSummaryResponse {
   scanned: number;
   updated: number;
   skipped: number;
+  failed: number;
 }
 
 interface SubscriptionFixture {
@@ -387,6 +388,7 @@ describe('Admin Jobs e2e', () => {
       scanned: expectedScanned,
       updated: expectedUpdated,
       skipped: expectedScanned - expectedUpdated,
+      failed: 0,
     });
 
     const refreshedOverdue = await prisma.invoice.findUniqueOrThrow({
@@ -537,6 +539,7 @@ describe('Admin Jobs e2e', () => {
       scanned: expectedScanned,
       updated: expectedUpdated,
       skipped: expectedScanned - expectedUpdated,
+      failed: 0,
     });
 
     const refreshedActivePastDue = await prisma.subscription.findUniqueOrThrow({
@@ -661,6 +664,7 @@ describe('Admin Jobs e2e', () => {
       scanned: expectedScanned,
       updated: expectedUpdated,
       skipped: expectedScanned - expectedUpdated,
+      failed: 0,
     });
 
     const refreshedRenewable = await prisma.subscription.findUniqueOrThrow({
@@ -837,6 +841,7 @@ describe('Admin Jobs e2e', () => {
       scanned: expectedScanned,
       updated: createdInvoicesCount,
       skipped: expectedScanned - createdInvoicesCount,
+      failed: 0,
     });
 
     const currentMissingInvoicesAfter = invoicesAfterFirstRun.filter(
@@ -896,6 +901,7 @@ describe('Admin Jobs e2e', () => {
       scanned: expectedScanned,
       updated: 0,
       skipped: expectedScanned,
+      failed: 0,
     });
   });
 });

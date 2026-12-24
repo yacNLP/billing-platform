@@ -4,6 +4,7 @@ import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { errorMessage } from '../common/error.util';
+import { BatchResult, processEach } from '../common/process-each';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
 
@@ -24,7 +25,7 @@ export class SubscriptionRecoveryService {
    */
   async recoverIfSettled(subscriptionId: number): Promise<void> {
     try {
-      await this.recover({ id: subscriptionId });
+      await this.reactivate(subscriptionId);
     } catch (e: unknown) {
       this.logger.error(
         `subscription recovery failed id=${subscriptionId}: ${errorMessage(e)}`,
@@ -32,16 +33,24 @@ export class SubscriptionRecoveryService {
     }
   }
 
-  async recoverAllSettled(): Promise<number> {
-    return this.recover({});
+  async recoverAllSettled(): Promise<BatchResult> {
+    const candidates = await this.prisma.subscription.findMany({
+      where: this.settledPastDue(),
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+
+    return processEach(
+      candidates,
+      'subscription recovery',
+      this.logger,
+      ({ id }) => this.reactivate(id),
+    );
   }
 
-  private async recover(
-    filter: Pick<Prisma.SubscriptionWhereInput, 'id'>,
-  ): Promise<number> {
-    const tenantId = this.tenantContext.getTenantId();
-    const settled: Prisma.SubscriptionWhereInput = {
-      tenantId,
+  private settledPastDue(): Prisma.SubscriptionWhereInput {
+    return {
+      tenantId: this.tenantContext.getTenantId(),
       status: SubscriptionStatus.PAST_DUE,
       invoices: {
         none: {
@@ -55,31 +64,12 @@ export class SubscriptionRecoveryService {
         subscriptions: { none: { status: SubscriptionStatus.ACTIVE } },
       },
     };
-
-    const candidates = await this.prisma.subscription.findMany({
-      where: { ...settled, ...filter },
-      select: { id: true },
-      orderBy: { id: 'asc' },
-    });
-
-    let recovered = 0;
-
-    for (const { id } of candidates) {
-      if (await this.reactivate(id, settled)) {
-        recovered += 1;
-      }
-    }
-
-    return recovered;
   }
 
-  private async reactivate(
-    id: number,
-    settled: Prisma.SubscriptionWhereInput,
-  ): Promise<boolean> {
+  private async reactivate(id: number): Promise<boolean> {
     try {
       const result = await this.prisma.subscription.updateMany({
-        where: { ...settled, id },
+        where: { ...this.settledPastDue(), id },
         data: { status: SubscriptionStatus.ACTIVE },
       });
 

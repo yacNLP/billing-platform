@@ -6,7 +6,11 @@ import { errorMessage } from '../common/error.util';
 import { SYSTEM_ACTOR } from '../common/tenant/tenant.context';
 import { getBillingJobsCron } from '../config/env';
 import { PrismaService } from '../prisma.service';
-import { BILLING_JOBS, BillingJobsService } from './billing-jobs.service';
+import {
+  BILLING_JOBS,
+  BillingJob,
+  BillingJobsService,
+} from './billing-jobs.service';
 
 /**
  * Runs the billing jobs of every tenant on a schedule.
@@ -86,12 +90,27 @@ export class BillingSchedulerService implements OnModuleInit {
       );
 
       for (const job of BILLING_JOBS) {
-        await billingJobs.runFromSchedule(job);
+        await this.runJob(billingJobs, job, tenantId);
       }
     } catch (e: unknown) {
       // One failing tenant must not stop billing for the others.
       this.logger.error(
         `scheduled billing jobs failed tenantId=${tenantId}: ${errorMessage(e)}`,
+      );
+    }
+  }
+
+  private async runJob(
+    billingJobs: BillingJobsService,
+    job: BillingJob,
+    tenantId: number,
+  ): Promise<void> {
+    try {
+      await billingJobs.runFromSchedule(job);
+    } catch (e: unknown) {
+      // The other jobs do not need this one to succeed.
+      this.logger.error(
+        `scheduled job ${job} failed tenantId=${tenantId}: ${errorMessage(e)}`,
       );
     }
   }
