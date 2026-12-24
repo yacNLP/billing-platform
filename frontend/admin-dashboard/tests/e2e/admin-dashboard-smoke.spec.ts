@@ -15,7 +15,9 @@ test("admin can sign in, navigate core pages, and see job confirmation", async (
   await page.getByRole("button", { name: "Sign in" }).click();
 
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("heading", { name: "Summary" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "RevenueOps Dashboard" }),
+  ).toBeVisible();
 
   for (const item of [
     { label: "Customers", path: "/customers" },

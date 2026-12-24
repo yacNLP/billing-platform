@@ -164,6 +164,14 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
   async function handleSendInvoiceEmail() {
     try {
       const result = await sendInvoiceEmail(id).unwrap();
+      if (result.provider === "noop") {
+        showToast(
+          "Email delivery is disabled on this server. Nothing was sent.",
+          "error",
+        );
+        return;
+      }
+
       showToast(`Invoice email sent to ${result.recipient}.`);
     } catch {
       showToast("Unable to send invoice email.", "error");

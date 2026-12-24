@@ -1,4 +1,4 @@
-import { baseApi } from "@/store/api/base-api";
+import { baseApi, BILLING_TAGS } from "@/store/api/base-api";
 
 import type {
   Subscription,
@@ -42,11 +42,7 @@ export const subscriptionsApi = baseApi
           method: "POST",
           body,
         }),
-        invalidatesTags: [
-          { type: "Analytics", id: "SUMMARY" },
-          { type: "Invoices", id: "LIST" },
-          { type: "Subscriptions", id: "LIST" },
-        ],
+        invalidatesTags: BILLING_TAGS,
       }),
       cancelSubscription: build.mutation<
         Subscription,
@@ -57,11 +53,7 @@ export const subscriptionsApi = baseApi
           method: "PATCH",
           body,
         }),
-        invalidatesTags: (_result, _error, { id }) => [
-          { type: "Analytics", id: "SUMMARY" },
-          { type: "Subscriptions", id: "LIST" },
-          { type: "Subscriptions", id },
-        ],
+        invalidatesTags: BILLING_TAGS,
       }),
     }),
   });

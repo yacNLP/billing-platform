@@ -1,4 +1,4 @@
-import { baseApi } from "@/store/api/base-api";
+import { baseApi, BILLING_TAGS } from "@/store/api/base-api";
 
 import type { JobSummary } from "@/features/admin-jobs/types";
 
@@ -13,46 +13,41 @@ export const adminJobsApi = baseApi
           url: "/admin/jobs/mark-overdue-invoices",
           method: "POST",
         }),
-        invalidatesTags: [
-          { type: "Analytics", id: "SUMMARY" },
-          { type: "Invoices", id: "LIST" },
-        ],
+        invalidatesTags: BILLING_TAGS,
       }),
       runUpdatePastDueSubscriptionsJob: build.mutation<JobSummary, void>({
         query: () => ({
           url: "/admin/jobs/update-past-due-subscriptions",
           method: "POST",
         }),
-        invalidatesTags: [
-          { type: "Analytics", id: "SUMMARY" },
-          { type: "Subscriptions", id: "LIST" },
-        ],
+        invalidatesTags: BILLING_TAGS,
+      }),
+      runExpireEndedSubscriptionsJob: build.mutation<JobSummary, void>({
+        query: () => ({
+          url: "/admin/jobs/expire-ended-subscriptions",
+          method: "POST",
+        }),
+        invalidatesTags: BILLING_TAGS,
       }),
       runRenewDueSubscriptionsJob: build.mutation<JobSummary, void>({
         query: () => ({
           url: "/admin/jobs/renew-due-subscriptions",
           method: "POST",
         }),
-        invalidatesTags: [
-          { type: "Analytics", id: "SUMMARY" },
-          { type: "Invoices", id: "LIST" },
-          { type: "Subscriptions", id: "LIST" },
-        ],
+        invalidatesTags: BILLING_TAGS,
       }),
       runGenerateDueInvoicesJob: build.mutation<JobSummary, void>({
         query: () => ({
           url: "/admin/jobs/generate-due-invoices",
           method: "POST",
         }),
-        invalidatesTags: [
-          { type: "Analytics", id: "SUMMARY" },
-          { type: "Invoices", id: "LIST" },
-        ],
+        invalidatesTags: BILLING_TAGS,
       }),
     }),
   });
 
 export const {
+  useRunExpireEndedSubscriptionsJobMutation,
   useRunGenerateDueInvoicesJobMutation,
   useRunMarkOverdueInvoicesJobMutation,
   useRunRenewDueSubscriptionsJobMutation,

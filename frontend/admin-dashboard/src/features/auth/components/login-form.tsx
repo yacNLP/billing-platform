@@ -2,20 +2,14 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 import { applyAuthenticatedSession } from "@/features/auth/auth-actions";
 import { useLoginMutation } from "@/features/auth/auth-api";
 import { buildSessionFromToken } from "@/features/auth/session";
 import { useAppDispatch } from "@/store/hooks";
 
-type LoginFormProps = {
-  nextPath?: string;
-};
-
-export function LoginForm({ nextPath }: LoginFormProps) {
+export function LoginForm() {
   const dispatch = useAppDispatch();
-  const router = useRouter();
   const [login, { isLoading }] = useLoginMutation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,7 +29,6 @@ export function LoginForm({ nextPath }: LoginFormProps) {
       }
 
       applyAuthenticatedSession(dispatch, session);
-      router.replace(nextPath?.startsWith("/") ? nextPath : "/dashboard");
     } catch {
       setErrorMessage("Unable to sign in with these credentials.");
     }

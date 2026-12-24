@@ -26,6 +26,7 @@ const auditLogActions = [
   ["plan.deleted", "Plan deleted"],
   ["subscription.created", "Subscription created"],
   ["subscription.canceled", "Subscription canceled"],
+  ["subscription.reactivated", "Subscription reactivated"],
   ["invoice.created", "Invoice created"],
   ["invoice.marked_paid", "Invoice marked paid"],
   ["invoice.voided", "Invoice voided"],

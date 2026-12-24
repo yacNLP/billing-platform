@@ -136,7 +136,8 @@ export function CreateSubscriptionForm({
           </h2>
           <p className="text-sm text-slate-600">
             Choose the customer, product, and plan before confirming the
-            subscription that will generate the first invoice.
+            subscription. The first invoice is issued now, or after the free
+            trial if the plan has one.
           </p>
         </div>
       ) : null}
@@ -292,7 +293,11 @@ export function CreateSubscriptionForm({
                 </div>
                 <div>
                   <dt className="font-medium text-slate-500">First invoice</dt>
-                  <dd>Generated automatically</dd>
+                  <dd>
+                    {selectedPlan.trialDays > 0
+                      ? `After the ${selectedPlan.trialDays}-day free trial`
+                      : "Generated automatically"}
+                  </dd>
                 </div>
                 <div>
                   <dt className="font-medium text-slate-500">

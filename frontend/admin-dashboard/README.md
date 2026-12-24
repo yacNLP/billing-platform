@@ -2,11 +2,11 @@
 
 This is the frontend admin application for **RevenueOps Platform**.
 
-It is not a customer-facing billing portal. It is an internal dashboard used by an admin to manage the billing lifecycle: customers, products, plans, subscriptions, invoices, payments, manual jobs, and analytics.
+It is not a customer-facing billing portal. It is an internal dashboard used by an admin to manage the billing lifecycle: customers, products, plans, subscriptions, invoices, payments, billing jobs, and analytics.
 
 The frontend is built with **Next.js**, **React**, **Redux Toolkit**, and **RTK Query**. The application follows production-oriented frontend practices: authenticated API calls, paginated resources, URL-driven filters, and predictable cache refresh after mutations, while keeping the codebase readable and maintainable.
 
-The backend already has an `ADMIN / USER` role model, but this frontend only implements the admin side. There is no customer portal yet for users to view their own subscriptions, invoices, or payments.
+`ADMIN` users manage the workspace. `USER` accounts see the same data without the actions. There is no customer portal yet for users to view their own subscriptions, invoices, or payments.
 
 ## Current Scope
 
@@ -19,7 +19,9 @@ The dashboard currently contains:
 - **Subscriptions** — filters, pagination, readable customer and plan labels
 - **Invoices** — filters, pagination, readable customer/subscription context, status actions
 - **Payments** — filters, pagination, readable invoice/customer context
-- **Admin Jobs** — manual billing jobs triggered by an admin
+- **Action Center** — overdue invoices, past due subscriptions, failed payments
+- **Admin Jobs** — billing jobs triggered by an admin
+- **Team**, **Audit Logs**, **Settings** — workspace administration
 - **Auth** — login, JWT storage, protected private routes
 
 The dashboard focuses on the core billing administration workflows needed to demonstrate a realistic SaaS backoffice: lifecycle management, operational actions, and billing analytics.
@@ -283,18 +285,15 @@ When a mutation changes billing data, the related cached data must be invalidate
 
 Example:
 
-- running `mark-overdue-invoices` changes invoices
-- it may also affect analytics
-- so the admin jobs API invalidates invoices and analytics tags
+- a payment also changes its invoice, its subscription, the analytics and the action center
+- so every billing mutation invalidates `BILLING_TAGS`, defined in `src/store/api/base-api.ts`
 
 This is why some mutations invalidate several tags. It is not random. It reflects the business impact of the action.
 
 As a rule:
 
 - creating or editing customers should refresh customers and sometimes analytics
-- creating payments should refresh payments, invoices, and analytics
-- admin jobs should refresh the billing data they can change
-- analytics should refresh after billing mutations that affect revenue or status counts
+- billing mutations (subscriptions, invoices, payments, admin jobs) should use `BILLING_TAGS`
 
 This is one of the easiest places to create subtle UI bugs, so keep it explicit.
 
@@ -313,16 +312,17 @@ IDs are still useful internally and in URLs, but the UI should help an admin und
 
 ## Admin Jobs
 
-The Admin Jobs page triggers manual backend jobs:
+The Admin Jobs page runs the backend billing jobs:
 
 ```text
 mark-overdue-invoices
 update-past-due-subscriptions
+expire-ended-subscriptions
 renew-due-subscriptions
 generate-due-invoices
 ```
 
-These jobs are not automatic cron jobs yet. The frontend only provides buttons to run them manually.
+The backend can also run them on a schedule. See the backend README.
 
 After a job runs, the frontend displays the returned summary:
 
@@ -346,7 +346,7 @@ Useful checks:
 curl http://localhost:3000/healthz
 ```
 
-If protected endpoints return `401`, log in again from the UI.
+When the API answers `401`, the session ends and the UI returns to the sign in page.
 
 If the frontend expects new fields but the backend returns an old response shape, the backend is probably running from an old build. This can happen when starting from `dist`.
 

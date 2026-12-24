@@ -121,7 +121,8 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
 
   const canScheduleCancellation =
     data.status === "ACTIVE" && !data.cancelAtPeriodEnd;
-  const canImmediatelyCancel = data.status === "ACTIVE";
+  const canImmediatelyCancel =
+    data.status === "ACTIVE" || data.status === "PAST_DUE";
   const showCancelActions =
     canMutateBilling && (canScheduleCancellation || canImmediatelyCancel);
   const customer = customers?.data.find((item) => item.id === data.customerId);
@@ -144,15 +145,37 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
     new Date(data.currentPeriodEnd),
   );
   const currentPeriodLabel = `${currentPeriodStartLabel} → ${currentPeriodEndLabel}`;
+  // While the trial runs, the current period is the trial itself.
+  const isInTrial =
+    data.status === "ACTIVE" &&
+    data.trialEnd !== null &&
+    data.currentPeriodEnd <= data.trialEnd;
+  const willRenew = data.status === "ACTIVE" && !data.cancelAtPeriodEnd;
   const renewalBehavior = data.cancelAtPeriodEnd
     ? "Do not renew after current period"
     : "Renews automatically";
-  const renewalSummary = data.cancelAtPeriodEnd
-    ? `Access remains active until ${currentPeriodEndLabel}.`
-    : `Next renewal is scheduled for ${currentPeriodEndLabel}.`;
-  const nextRenewalLabel = data.cancelAtPeriodEnd
-    ? "No renewal scheduled"
-    : currentPeriodEndLabel;
+  const nextRenewalLabel = willRenew
+    ? currentPeriodEndLabel
+    : "No renewal scheduled";
+  const renewalSummary = getRenewalSummary();
+
+  function getRenewalSummary(): string {
+    switch (data?.status) {
+      case "PAST_DUE":
+        return "Renewal is paused until the overdue invoice is paid.";
+      case "CANCELED":
+      case "EXPIRED":
+        return "This subscription has ended.";
+      default:
+        if (!willRenew) {
+          return `Access remains active until ${currentPeriodEndLabel}.`;
+        }
+
+        return isInTrial
+          ? `Free trial until ${currentPeriodEndLabel}, then the first invoice is issued.`
+          : `Next renewal is scheduled for ${currentPeriodEndLabel}.`;
+    }
+  }
 
   return (
     <main className="pb-8 pt-2">
@@ -168,6 +191,11 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
             <span className={statusClassNameMap[data.status]}>
               {data.status}
             </span>
+            {isInTrial ? (
+              <span className="inline-flex rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">
+                Trial
+              </span>
+            ) : null}
             {data.cancelAtPeriodEnd ? (
               <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">
                 Scheduled cancellation

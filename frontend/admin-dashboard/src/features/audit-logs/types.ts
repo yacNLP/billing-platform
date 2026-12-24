@@ -10,6 +10,7 @@ export type AuditLogAction =
   | "plan.deleted"
   | "subscription.created"
   | "subscription.canceled"
+  | "subscription.reactivated"
   | "invoice.created"
   | "invoice.marked_paid"
   | "invoice.voided"

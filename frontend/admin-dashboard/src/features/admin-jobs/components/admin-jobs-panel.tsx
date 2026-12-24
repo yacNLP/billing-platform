@@ -6,6 +6,7 @@ import { ConfirmActionPanel } from "@/components/admin/confirm-action-panel";
 import { PageHeader } from "@/components/admin/page-header";
 import { useToast } from "@/components/admin/toast-provider";
 import {
+  useRunExpireEndedSubscriptionsJobMutation,
   useRunGenerateDueInvoicesJobMutation,
   useRunMarkOverdueInvoicesJobMutation,
   useRunRenewDueSubscriptionsJobMutation,
@@ -30,6 +31,14 @@ export function AdminJobsPanel() {
       isLoading: isRunningPastDueSubscriptions,
     },
   ] = useRunUpdatePastDueSubscriptionsJobMutation();
+  const [
+    runExpireEndedSubscriptionsJob,
+    {
+      data: expirationResult,
+      error: expirationError,
+      isLoading: isRunningExpiration,
+    },
+  ] = useRunExpireEndedSubscriptionsJobMutation();
   const [
     runRenewDueSubscriptionsJob,
     {
@@ -72,8 +81,8 @@ export function AdminJobsPanel() {
           />
           <JobCard
             actionLabel="Run job"
-            confirmationMessage="This will move active subscriptions with unpaid overdue invoices to past due."
-            description="Find active subscriptions that still have an unpaid overdue invoice and mark them as past due."
+            confirmationMessage="This will move active subscriptions with unpaid overdue invoices to past due, and reactivate past due subscriptions that are now settled."
+            description="Mark active subscriptions with an unpaid overdue invoice as past due, and reactivate those whose overdue invoices are settled."
             error={pastDueError}
             isLoading={isRunningPastDueSubscriptions}
             onRun={() => runUpdatePastDueSubscriptionsJob().unwrap()}
@@ -83,7 +92,18 @@ export function AdminJobsPanel() {
           />
           <JobCard
             actionLabel="Run job"
-            confirmationMessage="This will renew subscriptions matching the renewal rule and create the next-period invoice when needed."
+            confirmationMessage="This will expire subscriptions set not to renew whose last period has ended."
+            description="End the subscriptions that were set to cancel at period end and whose last period is over."
+            error={expirationError}
+            isLoading={isRunningExpiration}
+            onRun={() => runExpireEndedSubscriptionsJob().unwrap()}
+            result={expirationResult}
+            successMessage="Subscription expiration job completed."
+            title="Expire ended subscriptions"
+          />
+          <JobCard
+            actionLabel="Run job"
+            confirmationMessage="This will renew the subscriptions whose period has ended and create one invoice per missed period."
             description="Renew active subscriptions whose current period has ended and should continue normally."
             error={renewalError}
             isLoading={isRunningRenewal}

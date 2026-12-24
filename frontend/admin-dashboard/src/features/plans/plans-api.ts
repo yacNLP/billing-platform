@@ -48,6 +48,7 @@ export const plansApi = baseApi
         }),
         invalidatesTags: [
           { type: "Analytics", id: "SUMMARY" },
+          "Onboarding",
           { type: "Plans", id: "LIST" },
         ],
       }),
@@ -73,6 +74,7 @@ export const plansApi = baseApi
         }),
         invalidatesTags: (_result, _error, { id }) => [
           { type: "Analytics", id: "SUMMARY" },
+          "Onboarding",
           { type: "Plans", id: "LIST" },
           { type: "Plans", id },
         ],
@@ -84,6 +86,7 @@ export const plansApi = baseApi
         }),
         invalidatesTags: (_result, _error, id) => [
           { type: "Analytics", id: "SUMMARY" },
+          "Onboarding",
           { type: "Plans", id: "LIST" },
           { type: "Plans", id },
         ],

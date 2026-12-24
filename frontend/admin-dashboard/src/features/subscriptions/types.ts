@@ -29,6 +29,7 @@ export type Subscription = {
   startDate: string;
   currentPeriodStart: string;
   currentPeriodEnd: string;
+  trialEnd: string | null;
   endedAt: string | null;
   createdAt: string;
   updatedAt: string;

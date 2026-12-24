@@ -34,7 +34,10 @@ export const productsApi = baseApi
           method: "POST",
           body,
         }),
-        invalidatesTags: [{ type: "Products", id: "LIST" }],
+        invalidatesTags: [
+          { type: "Products", id: "LIST" },
+          "Onboarding",
+        ],
       }),
       updateProduct: build.mutation<
         Product,
