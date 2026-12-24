@@ -6,7 +6,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Prisma, Role } from '@prisma/client';
+import { Prisma, Role, User } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes } from 'crypto';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
@@ -70,7 +70,7 @@ export class AuthService {
       defaultCurrency,
     });
 
-    return this.signAccessToken(user.id, user.tenantId, user.role);
+    return this.signAccessToken(user);
   }
 
   async forgotPassword(dto: ForgotPasswordDto): Promise<OkResponse> {
@@ -80,10 +80,22 @@ export class AuthService {
       select: { id: true, email: true, tenantId: true },
     });
 
-    if (!user) {
-      return { ok: true };
+    if (user) {
+      // Not awaited: the work done for a known account, or its failure, must not
+      // show in the response, which would reveal that the account exists.
+      void this.sendPasswordReset(user).catch((error: unknown) => {
+        this.logger.error(
+          `password reset request failed userId=${user.id}: ${errorMessage(error)}`,
+        );
+      });
     }
 
+    return { ok: true };
+  }
+
+  private async sendPasswordReset(
+    user: Pick<User, 'id' | 'email' | 'tenantId'>,
+  ): Promise<void> {
     const token = randomBytes(32).toString('hex');
     const tokenHash = hashPasswordResetToken(token);
     const expiresAt = addMinutes(new Date(), PASSWORD_RESET_TOKEN_TTL_MINUTES);
@@ -115,22 +127,12 @@ export class AuthService {
 
     const resetUrl = `${getFrontendUrl()}/reset-password?token=${token}`;
 
-    // Neither the outcome nor the duration of the delivery may reach the caller:
-    // both would reveal that the account exists.
-    void this.emailService
-      .sendEmail({
-        to: user.email,
-        subject: 'Reset your RevenueOps password',
-        text: `Reset your RevenueOps password: ${resetUrl}`,
-        html: `<p>Reset your RevenueOps password:</p><p><a href="${resetUrl}">${resetUrl}</a></p>`,
-      })
-      .catch((error: unknown) => {
-        this.logger.error(
-          `password reset email failed userId=${user.id}: ${errorMessage(error)}`,
-        );
-      });
-
-    return { ok: true };
+    await this.emailService.sendEmail({
+      to: user.email,
+      subject: 'Reset your RevenueOps password',
+      text: `Reset your RevenueOps password: ${resetUrl}`,
+      html: `<p>Reset your RevenueOps password:</p><p><a href="${resetUrl}">${resetUrl}</a></p>`,
+    });
   }
 
   async resetPassword(dto: ResetPasswordDto): Promise<OkResponse> {
@@ -167,14 +169,21 @@ export class AuthService {
         );
       }
 
-      await tx.user.update({
-        where: { id: resetToken.userId },
-        data: { password: hashedPassword, passwordChangedAt: now },
+      // Of simultaneous requests with the same token, only one gets through.
+      const claimed = await tx.passwordResetToken.updateMany({
+        where: { id: resetToken.id, usedAt: null },
+        data: { usedAt: now },
       });
 
-      await tx.passwordResetToken.update({
-        where: { id: resetToken.id },
-        data: { usedAt: now },
+      if (claimed.count === 0) {
+        throw new BadRequestException(
+          'Invalid or expired password reset token',
+        );
+      }
+
+      await tx.user.update({
+        where: { id: resetToken.userId },
+        data: { password: hashedPassword, tokenVersion: { increment: 1 } },
       });
 
       await tx.passwordResetToken.updateMany({
@@ -279,15 +288,20 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    return this.signAccessToken(user.id, user.tenantId, user.role);
+    // The version read together with the password: if the password changes during
+    // this login, the token is already revoked when it is issued.
+    return this.signAccessToken(user);
   }
 
-  private signAccessToken(userId: number, tenantId: number, role: Role) {
+  private signAccessToken(
+    user: Pick<User, 'id' | 'tenantId' | 'role' | 'tokenVersion'>,
+  ) {
     return {
       accessToken: this.jwt.sign({
-        sub: userId,
-        tenantId,
-        role,
+        sub: user.id,
+        tenantId: user.tenantId,
+        role: user.role,
+        tokenVersion: user.tokenVersion,
       }),
     };
   }

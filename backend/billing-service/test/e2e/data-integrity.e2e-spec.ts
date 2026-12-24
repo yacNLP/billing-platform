@@ -1,13 +1,17 @@
 import type { INestApplication } from '@nestjs/common';
+import { createHash, randomBytes } from 'crypto';
 import type { Server } from 'http';
+import request from 'supertest';
 import { PrismaService } from '../../src/prisma.service';
 import { createE2eApp } from '../utils/e2e-app';
 import { E2EClient } from '../utils/e2e-client';
 import { PASSWORD, TestWorkspace, unique } from '../utils/e2e-billing';
+import { sleep, waitFor } from '../utils/e2e-wait';
 
 jest.setTimeout(30_000);
 
 const ROUNDS = 5;
+const NEW_PASSWORD = 'newPassword123';
 
 describe('Data integrity e2e', () => {
   let app: INestApplication;
@@ -179,14 +183,105 @@ describe('Data integrity e2e', () => {
         .expect(403);
     });
 
-    it('revokes the tokens issued before a password change', async () => {
+    it('revokes at once the tokens issued before a password reset', async () => {
       const team = await TestWorkspace.create(server);
-      await prisma.user.update({
-        where: { email: team.email },
-        data: { passwordChangedAt: new Date(Date.now() + 2000) },
-      });
+      await team.admin.get('/customers').expect(200);
+
+      await resetPassword(await createResetToken(team.email)).expect(201);
 
       await team.admin.get('/customers').expect(401);
+      const client = new E2EClient(server);
+      await client.login({ email: team.email, password: NEW_PASSWORD });
+      await client.get('/customers').expect(200);
+    });
+
+    it('never leaves a session opened with the old password during a reset', async () => {
+      for (let round = 0; round < 8; round += 1) {
+        const team = await TestWorkspace.create(server);
+        const token = await createResetToken(team.email);
+        const logins = [0, 20, 40, 60, 80, 100].map(async (delay) => {
+          await sleep(delay);
+          return request(server)
+            .post('/auth/login')
+            .send({ email: team.email, password: PASSWORD });
+        });
+
+        await resetPassword(token).expect(201);
+
+        for (const login of await Promise.all(logins)) {
+          if (login.status === 201) {
+            const { accessToken } = login.body as { accessToken: string };
+            await request(server)
+              .get('/customers')
+              .set('Authorization', `Bearer ${accessToken}`)
+              .expect(401);
+          }
+        }
+      }
+    });
+
+    it('accepts a reset token once, even with simultaneous requests', async () => {
+      for (let round = 0; round < ROUNDS; round += 1) {
+        const team = await TestWorkspace.create(server);
+        const token = await createResetToken(team.email);
+
+        const responses = await Promise.all(
+          [1, 2, 3].map(() => resetPassword(token)),
+        );
+
+        expect(responses.map((res) => res.status).sort()).toEqual([
+          201, 400, 400,
+        ]);
+      }
+    });
+
+    it('answers a password reset request before the work of a known account', async () => {
+      const { email } = await TestWorkspace.create(server);
+      const { id: userId } = await prisma.user.findUniqueOrThrow({
+        where: { email },
+      });
+
+      await prisma.$transaction(
+        async (tx) => {
+          // Blocks the creation of the reset token.
+          await tx.$executeRaw`LOCK TABLE "PasswordResetToken" IN ACCESS EXCLUSIVE MODE`;
+          const outcome = await Promise.race([
+            request(server)
+              .post('/auth/forgot-password')
+              .send({ email })
+              .then((res) => res.status),
+            sleep(2000).then(() => 'blocked'),
+          ]);
+          expect(outcome).toBe(201);
+        },
+        { timeout: 5000 },
+      );
+
+      await waitFor(async () =>
+        expect(
+          await prisma.passwordResetToken.count({ where: { userId } }),
+        ).toBe(1),
+      );
     });
   });
+
+  async function createResetToken(email: string): Promise<string> {
+    const token = randomBytes(32).toString('hex');
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+    await prisma.passwordResetToken.create({
+      data: {
+        userId: user.id,
+        tokenHash: createHash('sha256').update(token).digest('hex'),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+
+    return token;
+  }
+
+  function resetPassword(token: string) {
+    return request(server)
+      .post('/auth/reset-password')
+      .send({ token, password: NEW_PASSWORD });
+  }
 });

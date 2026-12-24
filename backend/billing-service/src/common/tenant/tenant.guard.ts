@@ -50,13 +50,10 @@ export class TenantGuard implements CanActivate {
         id: user.id,
         tenantId: user.tenantId,
       },
-      select: { role: true, passwordChangedAt: true },
+      select: { role: true, tokenVersion: true },
     });
 
-    if (
-      !persistedUser ||
-      isTokenRevoked(user.tokenIssuedAt, persistedUser.passwordChangedAt)
-    ) {
+    if (persistedUser?.tokenVersion !== user.tokenVersion) {
       throw new UnauthorizedException('Invalid session');
     }
 
@@ -69,16 +66,4 @@ export class TenantGuard implements CanActivate {
 
     return true;
   }
-}
-
-// JWT "iat" has a one-second resolution, so compare whole seconds. This keeps a
-// login made right after the password change valid.
-function isTokenRevoked(
-  tokenIssuedAt: number,
-  passwordChangedAt: Date | null,
-): boolean {
-  return (
-    passwordChangedAt !== null &&
-    tokenIssuedAt < Math.floor(passwordChangedAt.getTime() / 1000)
-  );
 }

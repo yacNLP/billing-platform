@@ -266,8 +266,8 @@ model User {
   email     String   @unique
   password  String
   role      Role   @default(USER)
-  // Access tokens issued before this date are rejected.
-  passwordChangedAt DateTime?
+  // Incremented by a password change: tokens of an earlier version are rejected.
+  tokenVersion Int @default(0)
 
   tenantId  Int
   tenant    Tenant   @relation(fields: [tenantId], references: [id])
