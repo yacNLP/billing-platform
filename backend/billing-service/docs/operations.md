@@ -65,6 +65,8 @@ Production startup fails if:
 
 ## Migrations
 
+The full procedure, with its checks and its rollback, is in [production-deployment.md](production-deployment.md).
+
 Production deploys should apply migrations before starting the API:
 
 ```bash
