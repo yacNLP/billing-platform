@@ -10,6 +10,7 @@ import * as bcrypt from 'bcrypt';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
 import { CreateTeamMemberDto } from './dto/create-team-member.dto';
@@ -78,15 +79,23 @@ export class TeamService {
     dto: UpdateTeamMemberRoleDto,
   ): Promise<TeamMemberResponse> {
     const tenantId = this.tenantContext.getTenantId();
-    const member = await this.findMemberOrThrow(id, tenantId);
 
-    if (member.role === Role.ADMIN && dto.role !== Role.ADMIN) {
-      await this.ensureAnotherAdminExists(member.id, tenantId);
-    }
+    // Locked: two admins demoting each other at the same time would otherwise
+    // both pass the check and leave the tenant without any admin.
+    const { member, updated } = await this.prisma.$transaction(async (tx) => {
+      await lockTenant(tx, tenantId);
+      const member = await this.findMemberOrThrow(tx, id, tenantId);
 
-    const updated = await this.prisma.user.update({
-      where: { id: member.id, tenantId },
-      data: { role: dto.role },
+      if (member.role === Role.ADMIN && dto.role !== Role.ADMIN) {
+        await this.ensureAnotherAdminExists(tx, member.id, tenantId);
+      }
+
+      const updated = await tx.user.update({
+        where: { id: member.id, tenantId },
+        data: { role: dto.role },
+      });
+
+      return { member, updated };
     });
 
     await this.auditLogs.record({
@@ -106,18 +115,22 @@ export class TeamService {
   async deleteMember(id: number): Promise<void> {
     const tenantId = this.tenantContext.getTenantId();
     const actorUserId = this.tenantContext.getActorUserId();
-    const member = await this.findMemberOrThrow(id, tenantId);
 
-    if (member.id === actorUserId) {
-      throw new BadRequestException('You cannot delete yourself');
-    }
+    const member = await this.prisma.$transaction(async (tx) => {
+      await lockTenant(tx, tenantId);
+      const member = await this.findMemberOrThrow(tx, id, tenantId);
 
-    if (member.role === Role.ADMIN) {
-      await this.ensureAnotherAdminExists(member.id, tenantId);
-    }
+      if (member.id === actorUserId) {
+        throw new BadRequestException('You cannot delete yourself');
+      }
 
-    await this.prisma.user.delete({
-      where: { id: member.id, tenantId },
+      if (member.role === Role.ADMIN) {
+        await this.ensureAnotherAdminExists(tx, member.id, tenantId);
+      }
+
+      return tx.user.delete({
+        where: { id: member.id, tenantId },
+      });
     });
 
     await this.auditLogs.record({
@@ -131,8 +144,12 @@ export class TeamService {
     });
   }
 
-  private async findMemberOrThrow(id: number, tenantId: number) {
-    const member = await this.prisma.user.findFirst({
+  private async findMemberOrThrow(
+    tx: Prisma.TransactionClient,
+    id: number,
+    tenantId: number,
+  ) {
+    const member = await tx.user.findFirst({
       where: { id, tenantId },
     });
 
@@ -144,10 +161,11 @@ export class TeamService {
   }
 
   private async ensureAnotherAdminExists(
+    tx: Prisma.TransactionClient,
     currentAdminId: number,
     tenantId: number,
   ): Promise<void> {
-    const otherAdminCount = await this.prisma.user.count({
+    const otherAdminCount = await tx.user.count({
       where: {
         tenantId,
         role: Role.ADMIN,

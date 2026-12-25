@@ -8,10 +8,23 @@ import {
 import { Paginated } from '../common/dto/paginated.type';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
+import { findReplacedSubscriptionIds } from '../subscriptions/replaced-subscriptions';
+import { SubscriptionBillingService } from '../subscriptions/subscription-billing.service';
 import { RevenueActionResponseDto } from './dto/revenue-action-response.dto';
 import { RevenueActionsQueryDto } from './dto/revenue-actions-query.dto';
 import { RevenueActionSeverity } from './revenue-action-severity.enum';
 import { RevenueActionType } from './revenue-action-type.enum';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** From this delay, a late payment calls for a decision on the service. */
+const SUSPENSION_DECISION_DAYS = 15;
+
+type ActionBuilder = {
+  types: RevenueActionType[];
+  severity: RevenueActionSeverity;
+  build: () => Promise<RevenueActionResponseDto[]>;
+};
 
 @Injectable()
 export class RevenueActionsService {
@@ -22,6 +35,7 @@ export class RevenueActionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContext,
+    private readonly subscriptionBilling: SubscriptionBillingService,
   ) {}
 
   async findAll(
@@ -42,22 +56,56 @@ export class RevenueActionsService {
       };
     }
 
-    const actionGroups = await Promise.all([
-      (query.type && query.type !== RevenueActionType.OVERDUE_INVOICE) ||
-      (query.severity && query.severity !== RevenueActionSeverity.HIGH)
-        ? Promise.resolve([])
-        : this.buildOverdueInvoiceActions(tenantId),
-      (query.type && query.type !== RevenueActionType.PAST_DUE_SUBSCRIPTION) ||
-      (query.severity && query.severity !== RevenueActionSeverity.HIGH)
-        ? Promise.resolve([])
-        : this.buildPastDueSubscriptionActions(tenantId),
-      (query.type && query.type !== RevenueActionType.FAILED_PAYMENT) ||
-      (query.severity && query.severity !== RevenueActionSeverity.MEDIUM)
-        ? Promise.resolve([])
-        : this.buildFailedPaymentActions(tenantId),
-    ]);
+    // Invoices first, then what needs a decision, then what to follow up.
+    const builders: ActionBuilder[] = [
+      {
+        types: [RevenueActionType.OVERDUE_INVOICE],
+        severity: RevenueActionSeverity.HIGH,
+        build: () => this.buildOverdueInvoiceActions(tenantId),
+      },
+      {
+        types: [RevenueActionType.INVOICE_REGULARIZATION],
+        severity: RevenueActionSeverity.HIGH,
+        build: () => this.buildRegularizationActions(tenantId),
+      },
+      {
+        types: [
+          RevenueActionType.SUSPENSION_DECISION,
+          RevenueActionType.PAST_DUE_SUBSCRIPTION,
+          RevenueActionType.REPLACED_SUBSCRIPTION,
+        ],
+        severity: RevenueActionSeverity.HIGH,
+        build: () => this.buildPastDueSubscriptionActions(tenantId),
+      },
+      {
+        types: [RevenueActionType.READY_TO_RESUME],
+        severity: RevenueActionSeverity.HIGH,
+        build: () => this.buildReadyToResumeActions(tenantId),
+      },
+      {
+        types: [RevenueActionType.BILLING_CATCH_UP],
+        severity: RevenueActionSeverity.HIGH,
+        build: () => this.buildCatchUpActions(),
+      },
+      {
+        types: [RevenueActionType.FAILED_PAYMENT],
+        severity: RevenueActionSeverity.MEDIUM,
+        build: () => this.buildFailedPaymentActions(tenantId),
+      },
+    ];
+    const actionGroups = await Promise.all(
+      builders
+        .filter(
+          ({ types, severity }) =>
+            (!query.type || types.includes(query.type)) &&
+            (!query.severity || severity === query.severity),
+        )
+        .map(({ build }) => build()),
+    );
 
-    const actions = actionGroups.flat();
+    const actions = actionGroups
+      .flat()
+      .filter(({ type }) => !query.type || type === query.type);
     const total = actions.length;
     const skip = (page - 1) * pageSize;
 
@@ -119,13 +167,20 @@ export class RevenueActionsService {
     );
   }
 
+  /** One action per subscription: the most useful one for its situation. */
   private async buildPastDueSubscriptionActions(
     tenantId: number,
   ): Promise<RevenueActionResponseDto[]> {
+    const replacedIds = new Set(
+      await findReplacedSubscriptionIds(this.prisma, tenantId),
+    );
     const subscriptions = await this.prisma.subscription.findMany({
       where: {
         tenantId,
-        status: SubscriptionStatus.PAST_DUE,
+        OR: [
+          { status: SubscriptionStatus.PAST_DUE },
+          { id: { in: [...replacedIds] } },
+        ],
       },
       orderBy: [{ currentPeriodEnd: 'asc' }, { id: 'asc' }],
       select: {
@@ -133,27 +188,183 @@ export class RevenueActionsService {
         customerId: true,
         planId: true,
         currentPeriodEnd: true,
+        invoices: {
+          where: {
+            status: InvoiceStatus.OVERDUE,
+            amountPaid: { lt: this.prisma.invoice.fields.amountDue },
+          },
+          orderBy: { dueAt: 'asc' },
+          take: 1,
+          select: { dueAt: true },
+        },
       },
     });
 
-    return subscriptions.map(
-      (subscription): RevenueActionResponseDto => ({
-        key: `${RevenueActionsService.PAST_DUE_SUBSCRIPTION_RULE}:subscription:${subscription.id}`,
+    return subscriptions.map((subscription): RevenueActionResponseDto => {
+      const [oldestOverdueInvoice] = subscription.invoices;
+      const daysOverdue = oldestOverdueInvoice
+        ? Math.floor(
+            (Date.now() - oldestOverdueInvoice.dueAt.getTime()) / DAY_MS,
+          )
+        : 0;
+      const action = {
         severity: RevenueActionSeverity.HIGH,
-        type: RevenueActionType.PAST_DUE_SUBSCRIPTION,
-        title: `Past due subscription #${subscription.id}`,
-        description: `Subscription #${subscription.id} is past due and needs billing review.`,
         entityType: 'subscription',
         entityId: subscription.id,
-        suggestedAction: 'Review subscription billing status',
-        createdFromRule: RevenueActionsService.PAST_DUE_SUBSCRIPTION_RULE,
         metadata: {
           customerId: subscription.customerId,
           planId: subscription.planId,
           currentPeriodEnd: subscription.currentPeriodEnd.toISOString(),
+          daysOverdue,
         },
+      };
+
+      if (replacedIds.has(subscription.id)) {
+        return {
+          ...action,
+          key: `replaced-subscription:subscription:${subscription.id}`,
+          type: RevenueActionType.REPLACED_SUBSCRIPTION,
+          title: `Subscription #${subscription.id} was replaced`,
+          description: `The customer has a newer subscription. Subscription #${subscription.id} is no longer billed, and its debt stays due.`,
+          suggestedAction: 'Cancel the replaced subscription',
+          createdFromRule: 'replaced-subscription',
+        };
+      }
+
+      if (daysOverdue >= SUSPENSION_DECISION_DAYS) {
+        return {
+          ...action,
+          key: `suspension-decision:subscription:${subscription.id}`,
+          type: RevenueActionType.SUSPENSION_DECISION,
+          title: `Decide on the suspension of subscription #${subscription.id}`,
+          description: `The oldest unpaid invoice is ${daysOverdue} days late. The service is maintained and billed until you confirm its suspension.`,
+          suggestedAction:
+            'Suspend the service, then confirm the effective date here',
+          createdFromRule: 'suspension-decision',
+        };
+      }
+
+      return {
+        ...action,
+        key: `${RevenueActionsService.PAST_DUE_SUBSCRIPTION_RULE}:subscription:${subscription.id}`,
+        type: RevenueActionType.PAST_DUE_SUBSCRIPTION,
+        title: `Past due subscription #${subscription.id}`,
+        description: `Subscription #${subscription.id} is past due and needs billing review.`,
+        suggestedAction: 'Review subscription billing status',
+        createdFromRule: RevenueActionsService.PAST_DUE_SUBSCRIPTION_RULE,
+      };
+    });
+  }
+
+  private async buildRegularizationActions(
+    tenantId: number,
+  ): Promise<RevenueActionResponseDto[]> {
+    const pending = await this.prisma.invoiceRegularization.findMany({
+      where: { tenantId, resolvedAt: null },
+      orderBy: { id: 'asc' },
+      select: {
+        id: true,
+        suspension: { select: { subscriptionId: true } },
+        invoice: {
+          select: {
+            id: true,
+            invoiceNumber: true,
+            amountDue: true,
+            currency: true,
+          },
+        },
+      },
+    });
+
+    return pending.map(
+      ({ id, invoice, suspension }): RevenueActionResponseDto => ({
+        key: `invoice-regularization:${id}`,
+        severity: RevenueActionSeverity.HIGH,
+        type: RevenueActionType.INVOICE_REGULARIZATION,
+        title: `Decide on invoice ${invoice.invoiceNumber}`,
+        description: `${invoice.invoiceNumber} was issued for a period that starts after the suspension of subscription #${suspension.subscriptionId}.`,
+        entityType: 'invoice',
+        entityId: invoice.id,
+        amount: invoice.amountDue,
+        currency: invoice.currency,
+        suggestedAction: 'Void it, keep it due, or record its refund',
+        createdFromRule: 'invoice-regularization',
+        metadata: { subscriptionId: suspension.subscriptionId },
       }),
     );
+  }
+
+  private async buildReadyToResumeActions(
+    tenantId: number,
+  ): Promise<RevenueActionResponseDto[]> {
+    const subscriptions = await this.prisma.subscription.findMany({
+      where: {
+        tenantId,
+        status: SubscriptionStatus.SUSPENDED,
+        NOT: {
+          id: { in: await findReplacedSubscriptionIds(this.prisma, tenantId) },
+        },
+        // These block the resumption, and have their own action.
+        suspensions: {
+          none: { regularizations: { some: { resolvedAt: null } } },
+        },
+        invoices: {
+          none: {
+            amountPaid: { lt: this.prisma.invoice.fields.amountDue },
+            OR: [
+              { status: InvoiceStatus.OVERDUE },
+              { status: InvoiceStatus.ISSUED, dueAt: { lt: new Date() } },
+            ],
+          },
+        },
+      },
+      orderBy: { id: 'asc' },
+      select: { id: true, customerId: true, planId: true },
+    });
+
+    return subscriptions.map(
+      ({ id, customerId, planId }): RevenueActionResponseDto => ({
+        key: `ready-to-resume:subscription:${id}`,
+        severity: RevenueActionSeverity.HIGH,
+        type: RevenueActionType.READY_TO_RESUME,
+        title: `Subscription #${id} is ready to resume`,
+        description: `Subscription #${id} is suspended and has no overdue debt left.`,
+        entityType: 'subscription',
+        entityId: id,
+        suggestedAction:
+          'Resume the service, then confirm the effective date here',
+        createdFromRule: 'ready-to-resume',
+        metadata: { customerId, planId },
+      }),
+    );
+  }
+
+  private async buildCatchUpActions(): Promise<RevenueActionResponseDto[]> {
+    const { items } = await this.subscriptionBilling.previewRenewals();
+
+    return items
+      .filter(({ isCatchUp }) => isCatchUp)
+      .map(
+        ({
+          subscriptionId,
+          customerId,
+          invoices,
+        }): RevenueActionResponseDto => ({
+          key: `billing-catch-up:subscription:${subscriptionId}`,
+          severity: RevenueActionSeverity.HIGH,
+          type: RevenueActionType.BILLING_CATCH_UP,
+          title: `Billing catch-up for subscription #${subscriptionId}`,
+          description: `Subscription #${subscriptionId} missed several periods, which are not billed automatically.`,
+          entityType: 'subscription',
+          entityId: subscriptionId,
+          amount: invoices.reduce((sum, { amount }) => sum + amount, 0),
+          currency: invoices[0]?.currency,
+          suggestedAction:
+            'Review the renewal preview in Admin Jobs, then confirm the catch-up',
+          createdFromRule: 'billing-catch-up',
+          metadata: { customerId, invoices: invoices.length },
+        }),
+      );
   }
 
   private async buildFailedPaymentActions(

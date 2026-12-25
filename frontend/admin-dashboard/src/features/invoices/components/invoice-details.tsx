@@ -4,12 +4,12 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 
 import { useToast } from "@/components/admin/toast-provider";
-import { getStoredAccessToken } from "@/features/auth/auth-storage";
 import {
   selectAuthSession,
   selectCanMutateBilling,
 } from "@/features/auth/selectors";
 import { useGetCustomersQuery } from "@/features/customers/customers-api";
+import { InvoiceRegularizationPanel } from "@/features/invoices/components/invoice-regularization-panel";
 import type { InvoiceStatus } from "@/features/invoices/types";
 import {
   useGetInvoiceByIdQuery,
@@ -18,6 +18,7 @@ import {
   useMarkInvoiceVoidMutation,
   useSendInvoiceEmailMutation,
 } from "@/features/invoices/invoices-api";
+import { getRemainingAmount } from "@/features/invoices/remaining-amount";
 import { useGetPaymentsQuery } from "@/features/payments/payments-api";
 import { env } from "@/lib/env";
 import { useAppSelector } from "@/store/hooks";
@@ -122,7 +123,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
   const isSubmittingAction = isMarkingPaid || isVoiding || isMarkingOverdue;
 
   async function handleDownloadPdf() {
-    const accessToken = session?.accessToken ?? getStoredAccessToken();
+    const accessToken = session?.accessToken;
 
     if (!accessToken) {
       showToast("Unable to download invoice PDF.", "error");
@@ -164,6 +165,14 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
   async function handleSendInvoiceEmail() {
     try {
       const result = await sendInvoiceEmail(id).unwrap();
+      if (result.provider === "noop") {
+        showToast(
+          "Email delivery is disabled on this server. Nothing was sent.",
+          "error",
+        );
+        return;
+      }
+
       showToast(`Invoice email sent to ${result.recipient}.`);
     } catch {
       showToast("Unable to send invoice email.", "error");
@@ -227,7 +236,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
         subscription.currencySnapshot,
       )} / ${intervalLabelMap[subscription.intervalSnapshot]}`
     : `Subscription ID ${data.subscriptionId}`;
-  const remainingAmount = Math.max(data.amountDue - data.amountPaid, 0);
+  const remainingAmount = getRemainingAmount(data);
   const amountDueLabel = formatMoney(data.amountDue, data.currency);
   const amountPaidLabel = formatMoney(data.amountPaid, data.currency);
   const remainingAmountLabel = formatMoney(remainingAmount, data.currency);
@@ -352,6 +361,11 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
           </div>
 
           <aside className="space-y-6">
+            <InvoiceRegularizationPanel
+              canMutateBilling={canMutateBilling}
+              invoice={data}
+            />
+
             <DetailSection
               description="Current invoice state and lifecycle timestamps."
               title="Status & lifecycle"

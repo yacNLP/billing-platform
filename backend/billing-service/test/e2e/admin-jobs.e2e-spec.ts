@@ -61,6 +61,7 @@ interface JobSummaryResponse {
   scanned: number;
   updated: number;
   skipped: number;
+  failed: number;
 }
 
 interface SubscriptionFixture {
@@ -306,6 +307,7 @@ describe('Admin Jobs e2e', () => {
       .post('/admin/jobs/update-past-due-subscriptions')
       .expect(403);
 
+    await userClient.post('/admin/jobs/expire-ended-subscriptions').expect(403);
     await userClient.post('/admin/jobs/renew-due-subscriptions').expect(403);
     await userClient.post('/admin/jobs/generate-due-invoices').expect(403);
   });
@@ -386,6 +388,7 @@ describe('Admin Jobs e2e', () => {
       scanned: expectedScanned,
       updated: expectedUpdated,
       skipped: expectedScanned - expectedUpdated,
+      failed: 0,
     });
 
     const refreshedOverdue = await prisma.invoice.findUniqueOrThrow({
@@ -495,7 +498,7 @@ describe('Admin Jobs e2e', () => {
     const expectedScanned = await prisma.subscription.count({
       where: {
         tenantId: 1,
-        status: 'ACTIVE',
+        status: { in: ['ACTIVE', 'PAST_DUE'] },
       },
     });
     const activeSubscriptions = await prisma.subscription.findMany({
@@ -536,6 +539,7 @@ describe('Admin Jobs e2e', () => {
       scanned: expectedScanned,
       updated: expectedUpdated,
       skipped: expectedScanned - expectedUpdated,
+      failed: 0,
     });
 
     const refreshedActivePastDue = await prisma.subscription.findUniqueOrThrow({
@@ -578,6 +582,7 @@ describe('Admin Jobs e2e', () => {
     await prisma.subscription.update({
       where: { id: nonRenewable.subscription.id },
       data: {
+        currentPeriodStart: new Date(now.getTime() - 35 * 24 * 60 * 60 * 1000),
         currentPeriodEnd: new Date(now.getTime() - 5 * 24 * 60 * 60 * 1000),
         cancelAtPeriodEnd: true,
         status: 'ACTIVE',
@@ -635,20 +640,28 @@ describe('Admin Jobs e2e', () => {
     const expectedScanned = await prisma.subscription.count({
       where: {
         tenantId: 1,
-        status: 'ACTIVE',
+        status: { in: ['ACTIVE', 'PAST_DUE'] },
         cancelAtPeriodEnd: false,
       },
     });
-    const expectedUpdated = await prisma.subscription.count({
-      where: {
-        tenantId: 1,
-        status: 'ACTIVE',
-        cancelAtPeriodEnd: false,
-        currentPeriodEnd: {
-          lt: new Date(),
-        },
-      },
-    });
+    // Computed without the code under test. Subscriptions that missed several
+    // periods, left by other tests, are billed only by a confirmed catch-up.
+    const [{ count: expectedUpdated }] = await prisma.$queryRaw<
+      { count: number }[]
+    >`
+      SELECT count(*)::int AS "count"
+      FROM "Subscription"
+      WHERE "tenantId" = 1
+        AND "status" IN ('ACTIVE', 'PAST_DUE')
+        AND NOT "cancelAtPeriodEnd"
+        AND "currentPeriodEnd" < now() AT TIME ZONE 'UTC'
+        AND "currentPeriodEnd" + "intervalCountSnapshot" * CASE "intervalSnapshot"
+          WHEN 'DAY' THEN interval '1 day'
+          WHEN 'WEEK' THEN interval '1 week'
+          WHEN 'MONTH' THEN interval '1 month'
+          ELSE interval '1 year'
+        END >= now() AT TIME ZONE 'UTC'`;
+    expect(expectedUpdated).toBeGreaterThan(0);
 
     const res = await adminClient
       .post('/admin/jobs/renew-due-subscriptions')
@@ -659,6 +672,7 @@ describe('Admin Jobs e2e', () => {
       scanned: expectedScanned,
       updated: expectedUpdated,
       skipped: expectedScanned - expectedUpdated,
+      failed: 0,
     });
 
     const refreshedRenewable = await prisma.subscription.findUniqueOrThrow({
@@ -780,10 +794,10 @@ describe('Admin Jobs e2e', () => {
         where: { id: alreadyBilledCurrent.subscription.id },
       });
 
-    const activeSubscriptions = await prisma.subscription.findMany({
+    const billedSubscriptions = await prisma.subscription.findMany({
       where: {
         tenantId: 1,
-        status: 'ACTIVE',
+        status: { in: ['ACTIVE', 'PAST_DUE'] },
       },
       orderBy: {
         id: 'asc',
@@ -798,7 +812,7 @@ describe('Admin Jobs e2e', () => {
       },
     });
 
-    const expectedScanned = activeSubscriptions.length;
+    const expectedScanned = billedSubscriptions.length;
 
     const currentMissingInvoicesBefore = invoicesBefore.filter(
       (invoice) => invoice.subscriptionId === currentMissingSubscription.id,
@@ -835,6 +849,7 @@ describe('Admin Jobs e2e', () => {
       scanned: expectedScanned,
       updated: createdInvoicesCount,
       skipped: expectedScanned - createdInvoicesCount,
+      failed: 0,
     });
 
     const currentMissingInvoicesAfter = invoicesAfterFirstRun.filter(
@@ -894,6 +909,7 @@ describe('Admin Jobs e2e', () => {
       scanned: expectedScanned,
       updated: 0,
       skipped: expectedScanned,
+      failed: 0,
     });
   });
 });

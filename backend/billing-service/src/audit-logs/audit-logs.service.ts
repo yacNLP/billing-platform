@@ -27,7 +27,7 @@ export class AuditLogsService {
 
   async record(params: RecordAuditLogParams): Promise<void> {
     const tenantId = this.tenantContext.getTenantId();
-    const actorUserId = this.tenantContext.getActorUserId();
+    const actorUserId = this.tenantContext.getAuditActorUserId();
 
     try {
       await this.prisma.auditLog.create({
@@ -45,6 +45,29 @@ export class AuditLogsService {
         `failed to write audit log action=${params.action} tenantId=${tenantId} actorUserId=${actorUserId}: ${errorMessage(e)}`,
       );
     }
+  }
+
+  /**
+   * Records entries in the transaction of the change that they describe. Unlike
+   * record, a failure cancels the change.
+   */
+  async recordIn(
+    tx: Prisma.TransactionClient,
+    entries: RecordAuditLogParams[],
+  ): Promise<void> {
+    const tenantId = this.tenantContext.getTenantId();
+    const actorUserId = this.tenantContext.getAuditActorUserId();
+
+    await tx.auditLog.createMany({
+      data: entries.map((entry) => ({
+        tenantId,
+        actorUserId,
+        action: entry.action,
+        entityType: entry.entityType,
+        entityId: entry.entityId,
+        metadata: entry.metadata ?? Prisma.JsonNull,
+      })),
+    });
   }
 
   async findAll(

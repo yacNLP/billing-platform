@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { useGetCustomersQuery } from "@/features/customers/customers-api";
 import { useGetInvoiceByIdQuery } from "@/features/invoices/invoices-api";
+import { getRemainingAmount } from "@/features/invoices/remaining-amount";
 import { useGetPaymentByIdQuery } from "@/features/payments/payments-api";
 import type { PaymentStatus } from "@/features/payments/types";
 
@@ -69,8 +70,7 @@ export function PaymentDetails({ id }: PaymentDetailsProps) {
   const providerLabel = formatProviderLabel(data.provider);
   const paymentSourceLabel = `${providerLabel} payment`;
   const providerReferenceLabel = data.providerReference ?? "No reference";
-  const invoiceRemainingAmount =
-    invoice ? Math.max(invoice.amountDue - invoice.amountPaid, 0) : null;
+  const invoiceRemainingAmount = invoice ? getRemainingAmount(invoice) : null;
   const customer = invoice
     ? customers?.data.find((item) => item.id === invoice.customerId)
     : undefined;

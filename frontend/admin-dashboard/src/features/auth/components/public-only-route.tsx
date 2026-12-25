@@ -8,11 +8,19 @@ import {
   selectAuthSession,
   selectAuthStatus,
 } from "@/features/auth/selectors";
+import { DEFAULT_REDIRECT_PATH } from "@/features/auth/redirect-path";
 import { isSessionValid } from "@/features/auth/session";
-import { logout } from "@/features/auth/auth-actions";
+import { endSession } from "@/features/auth/auth-actions";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
-export function PublicOnlyRoute({ children }: PropsWithChildren) {
+type PublicOnlyRouteProps = PropsWithChildren<{
+  redirectPath?: string;
+}>;
+
+export function PublicOnlyRoute({
+  children,
+  redirectPath = DEFAULT_REDIRECT_PATH,
+}: PublicOnlyRouteProps) {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const status = useAppSelector(selectAuthStatus);
@@ -24,14 +32,14 @@ export function PublicOnlyRoute({ children }: PropsWithChildren) {
     }
 
     if (session && !isSessionValid(session)) {
-      logout(dispatch);
+      endSession(dispatch, session);
       return;
     }
 
     if (session && isSessionValid(session)) {
-      router.replace("/dashboard");
+      router.replace(redirectPath);
     }
-  }, [dispatch, router, session, status]);
+  }, [dispatch, redirectPath, router, session, status]);
 
   if (status === "loading") {
     return null;

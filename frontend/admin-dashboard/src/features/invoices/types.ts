@@ -35,3 +35,20 @@ export type InvoicesListResponse = {
   pageSize: number;
   totalPages: number;
 };
+
+export type RegularizationResolution =
+  | "KEPT_DUE"
+  | "VOIDED"
+  | "HANDLED_EXTERNALLY";
+
+export type InvoiceRegularization = {
+  id: number;
+  /** Null until an admin decides. */
+  resolution: RegularizationResolution | null;
+  note: string | null;
+  suspension: {
+    subscriptionId: number;
+    suspendedAt: string;
+    endedAt: string | null;
+  };
+};

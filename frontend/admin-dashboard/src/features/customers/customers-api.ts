@@ -36,6 +36,7 @@ export const customersApi = baseApi
         }),
         invalidatesTags: [
           { type: "Analytics", id: "SUMMARY" },
+          "Onboarding",
           { type: "Customers", id: "LIST" },
         ],
       }),
@@ -60,6 +61,7 @@ export const customersApi = baseApi
         }),
         invalidatesTags: (_result, _error, id) => [
           { type: "Analytics", id: "SUMMARY" },
+          "Onboarding",
           { type: "Customers", id: "LIST" },
           { type: "Customers", id },
         ],

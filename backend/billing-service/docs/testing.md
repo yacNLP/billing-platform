@@ -16,22 +16,16 @@ This is intentional. Billing bugs often happen at integration boundaries: auth, 
 
 ## Current E2E Coverage
 
-Current test suites cover:
+The suites are in `test/e2e`, one file per module, plus:
 
-- `customers.e2e-spec.ts`
-- `products.e2e-spec.ts`
-- `plans.e2e-spec.ts`
-- `subscriptions.e2e-spec.ts`
-- `invoices.e2e-spec.ts`
-- `payments.e2e-spec.ts`
-- `admin-jobs.e2e-spec.ts`
-- `analytics.e2e-spec.ts`
-- `multi-tenant-isolation.e2e-spec.ts`
-
-Recent smoke run:
-
-- 9 suites passed
-- 95 tests passed
+- `multi-tenant-isolation.e2e-spec.ts` — cross-tenant access
+- `billing-lifecycle.e2e-spec.ts` — recovery, expiration, catch-up renewals, payment terms, trials
+- `subscription-suspension.e2e-spec.ts` — suspension, resumption, regularization, concurrency
+- `billing-preview.e2e-spec.ts` — dry runs write nothing, and a confirmation is refused once the data changed, even during the run
+- `financial-consistency.e2e-spec.ts` — billed = collected + due, through payments, voids, and external refunds
+- `billing-guard.e2e-spec.ts` — the database guard of `prisma/rollback`, against the writes of an older version
+- `billing-scheduler.e2e-spec.ts` — scheduled jobs across tenants
+- `data-integrity.e2e-spec.ts` — concurrent writes, invalid input, session revocation
 
 ## What The Tests Validate
 
@@ -83,23 +77,26 @@ npm run db:test:reset
 
 ## CI
 
-The repository includes a GitHub Actions workflow for the backend.
+The repository includes a GitHub Actions workflow for the backend and the frontend.
 
 The CI pipeline currently runs:
 
 - dependency install
 - Prisma client generation
 - migrations
-- backend build
-- backend e2e tests
+- backend lint and build
+- backend unit and e2e tests
+- frontend lint and build
 
-Frontend lint/build is not yet part of CI.
+- browser tests of the dashboard, in a separate job
+
+The `browser` job creates its own PostgreSQL database, applies the migrations and the development seed, then starts the built API and the built dashboard. Nothing is shared with another job or environment, tests are not retried, and a failure keeps the Playwright report and the API log. The tests are described in the dashboard README.
 
 ## Unit Tests
 
-The project currently prioritizes e2e tests over isolated unit tests.
+The project prioritizes e2e tests over isolated unit tests. `npm test` runs the unit tests.
 
-Unit tests may be added later for:
+More unit tests may be added for:
 
 - pure date calculation helpers
 - billing interval calculations

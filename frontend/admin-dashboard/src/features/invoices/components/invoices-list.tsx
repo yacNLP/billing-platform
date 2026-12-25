@@ -17,6 +17,7 @@ import type {
   InvoicesQueryParams,
 } from "@/features/invoices/types";
 import { useGetInvoicesQuery } from "@/features/invoices/invoices-api";
+import { getRemainingAmount } from "@/features/invoices/remaining-amount";
 import { useGetSubscriptionsQuery } from "@/features/subscriptions/subscriptions-api";
 import { formatDate, formatMoney } from "@/lib/formatters";
 import { pageSizeOptions } from "@/lib/pagination";
@@ -453,10 +454,7 @@ export function InvoicesList({ action }: InvoicesListProps) {
             const subscriptionLabel = subscription
               ? `Subscription #${subscription.id}`
               : `Subscription ID ${invoice.subscriptionId}`;
-            const remainingAmount = Math.max(
-              invoice.amountDue - invoice.amountPaid,
-              0,
-            );
+            const remainingAmount = getRemainingAmount(invoice);
 
             return (
               <li

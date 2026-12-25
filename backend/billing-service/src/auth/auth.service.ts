@@ -2,21 +2,32 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Prisma, Role } from '@prisma/client';
+import { Prisma, Role, User } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes } from 'crypto';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
+import { errorMessage } from '../common/error.util';
 import { EmailService } from '../email/email.service';
 import { PrismaService } from '../prisma.service';
+import { DEFAULT_PAYMENT_TERMS_DAYS } from '../tenant-settings/payment-terms';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { SignupDto } from './dto/signup.dto';
 
 const PASSWORD_RESET_TOKEN_TTL_MINUTES = 30;
+const PASSWORD_HASH_ROUNDS = 10;
+
+// Compared against when the email is unknown, so that login takes the same time
+// whether or not the account exists.
+const UNKNOWN_USER_PASSWORD_HASH = bcrypt.hashSync(
+  randomBytes(32).toString('hex'),
+  PASSWORD_HASH_ROUNDS,
+);
 
 type OkResponse = {
   ok: true;
@@ -24,6 +35,8 @@ type OkResponse = {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
@@ -44,7 +57,10 @@ export class AuthService {
       throw new ConflictException('Email already registered');
     }
 
-    const hashedPassword = await bcrypt.hash(dto.password, 10);
+    const hashedPassword = await bcrypt.hash(
+      dto.password,
+      PASSWORD_HASH_ROUNDS,
+    );
 
     const user = await this.createTenantWorkspace({
       companyName: dto.companyName.trim(),
@@ -54,7 +70,7 @@ export class AuthService {
       defaultCurrency,
     });
 
-    return this.signAccessToken(user.id, user.tenantId, user.role);
+    return this.signAccessToken(user);
   }
 
   async forgotPassword(dto: ForgotPasswordDto): Promise<OkResponse> {
@@ -64,10 +80,22 @@ export class AuthService {
       select: { id: true, email: true, tenantId: true },
     });
 
-    if (!user) {
-      return { ok: true };
+    if (user) {
+      // Not awaited: the work done for a known account, or its failure, must not
+      // show in the response, which would reveal that the account exists.
+      void this.sendPasswordReset(user).catch((error: unknown) => {
+        this.logger.error(
+          `password reset request failed userId=${user.id}: ${errorMessage(error)}`,
+        );
+      });
     }
 
+    return { ok: true };
+  }
+
+  private async sendPasswordReset(
+    user: Pick<User, 'id' | 'email' | 'tenantId'>,
+  ): Promise<void> {
     const token = randomBytes(32).toString('hex');
     const tokenHash = hashPasswordResetToken(token);
     const expiresAt = addMinutes(new Date(), PASSWORD_RESET_TOKEN_TTL_MINUTES);
@@ -105,14 +133,15 @@ export class AuthService {
       text: `Reset your RevenueOps password: ${resetUrl}`,
       html: `<p>Reset your RevenueOps password:</p><p><a href="${resetUrl}">${resetUrl}</a></p>`,
     });
-
-    return { ok: true };
   }
 
   async resetPassword(dto: ResetPasswordDto): Promise<OkResponse> {
     const tokenHash = hashPasswordResetToken(dto.token);
     const now = new Date();
-    const hashedPassword = await bcrypt.hash(dto.password, 10);
+    const hashedPassword = await bcrypt.hash(
+      dto.password,
+      PASSWORD_HASH_ROUNDS,
+    );
 
     await this.prisma.$transaction(async (tx) => {
       const resetToken = await tx.passwordResetToken.findFirst({
@@ -140,14 +169,21 @@ export class AuthService {
         );
       }
 
-      await tx.user.update({
-        where: { id: resetToken.userId },
-        data: { password: hashedPassword },
+      // Of simultaneous requests with the same token, only one gets through.
+      const claimed = await tx.passwordResetToken.updateMany({
+        where: { id: resetToken.id, usedAt: null },
+        data: { usedAt: now },
       });
 
-      await tx.passwordResetToken.update({
-        where: { id: resetToken.id },
-        data: { usedAt: now },
+      if (claimed.count === 0) {
+        throw new BadRequestException(
+          'Invalid or expired password reset token',
+        );
+      }
+
+      await tx.user.update({
+        where: { id: resetToken.userId },
+        data: { password: hashedPassword, tokenVersion: { increment: 1 } },
       });
 
       await tx.passwordResetToken.updateMany({
@@ -220,7 +256,7 @@ export class AuthService {
             postalCode: '',
             country: '',
             defaultCurrency: input.defaultCurrency,
-            paymentTerms: 30,
+            paymentTerms: DEFAULT_PAYMENT_TERMS_DAYS,
           },
         });
 
@@ -243,24 +279,29 @@ export class AuthService {
       where: { email: email.trim().toLowerCase() },
     });
 
-    if (!user) {
+    const passwordValid = await bcrypt.compare(
+      password,
+      user?.password ?? UNKNOWN_USER_PASSWORD_HASH,
+    );
+
+    if (!user || !passwordValid) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const passwordValid = await bcrypt.compare(password, user.password);
-    if (!passwordValid) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    return this.signAccessToken(user.id, user.tenantId, user.role);
+    // The version read together with the password: if the password changes during
+    // this login, the token is already revoked when it is issued.
+    return this.signAccessToken(user);
   }
 
-  private signAccessToken(userId: number, tenantId: number, role: Role) {
+  private signAccessToken(
+    user: Pick<User, 'id' | 'tenantId' | 'role' | 'tokenVersion'>,
+  ) {
     return {
       accessToken: this.jwt.sign({
-        sub: userId,
-        tenantId,
-        role,
+        sub: user.id,
+        tenantId: user.tenantId,
+        role: user.role,
+        tokenVersion: user.tokenVersion,
       }),
     };
   }

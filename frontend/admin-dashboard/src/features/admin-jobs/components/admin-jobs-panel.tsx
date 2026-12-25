@@ -6,12 +6,15 @@ import { ConfirmActionPanel } from "@/components/admin/confirm-action-panel";
 import { PageHeader } from "@/components/admin/page-header";
 import { useToast } from "@/components/admin/toast-provider";
 import {
+  useRunExpireEndedSubscriptionsJobMutation,
   useRunGenerateDueInvoicesJobMutation,
   useRunMarkOverdueInvoicesJobMutation,
   useRunRenewDueSubscriptionsJobMutation,
   useRunUpdatePastDueSubscriptionsJobMutation,
 } from "@/features/admin-jobs/admin-jobs-api";
+import { RenewalPreview } from "@/features/admin-jobs/components/renewal-preview";
 import type { JobSummary } from "@/features/admin-jobs/types";
+import { getErrorMessage } from "@/lib/api-error";
 
 export function AdminJobsPanel() {
   const [
@@ -30,6 +33,14 @@ export function AdminJobsPanel() {
       isLoading: isRunningPastDueSubscriptions,
     },
   ] = useRunUpdatePastDueSubscriptionsJobMutation();
+  const [
+    runExpireEndedSubscriptionsJob,
+    {
+      data: expirationResult,
+      error: expirationError,
+      isLoading: isRunningExpiration,
+    },
+  ] = useRunExpireEndedSubscriptionsJobMutation();
   const [
     runRenewDueSubscriptionsJob,
     {
@@ -72,8 +83,8 @@ export function AdminJobsPanel() {
           />
           <JobCard
             actionLabel="Run job"
-            confirmationMessage="This will move active subscriptions with unpaid overdue invoices to past due."
-            description="Find active subscriptions that still have an unpaid overdue invoice and mark them as past due."
+            confirmationMessage="This will move active subscriptions with unpaid overdue invoices to past due, and reactivate past due subscriptions that are now settled."
+            description="Mark active subscriptions with an unpaid overdue invoice as past due, and reactivate those whose overdue invoices are settled."
             error={pastDueError}
             isLoading={isRunningPastDueSubscriptions}
             onRun={() => runUpdatePastDueSubscriptionsJob().unwrap()}
@@ -83,11 +94,23 @@ export function AdminJobsPanel() {
           />
           <JobCard
             actionLabel="Run job"
-            confirmationMessage="This will renew subscriptions matching the renewal rule and create the next-period invoice when needed."
-            description="Renew active subscriptions whose current period has ended and should continue normally."
+            confirmationMessage="This will expire subscriptions set not to renew whose last period has ended."
+            description="End the subscriptions that were set to cancel at period end and whose last period is over."
+            error={expirationError}
+            isLoading={isRunningExpiration}
+            onRun={() => runExpireEndedSubscriptionsJob().unwrap()}
+            result={expirationResult}
+            successMessage="Subscription expiration job completed."
+            title="Expire ended subscriptions"
+          />
+          <JobCard
+            actionLabel="Start with a dry run"
+            description="Renew active and past due subscriptions whose current period has ended. Review what will be billed first, above all for those that missed several periods. Suspended ones are never billed."
             error={renewalError}
             isLoading={isRunningRenewal}
-            onRun={() => runRenewDueSubscriptionsJob().unwrap()}
+            onRun={(catchUpConfirmation) =>
+              runRenewDueSubscriptionsJob({ catchUpConfirmation }).unwrap()
+            }
             result={renewalResult}
             successMessage="Subscription renewal job completed."
             title="Renew due subscriptions"
@@ -112,12 +135,13 @@ export function AdminJobsPanel() {
 type JobCardProps = {
   title: string;
   description: string;
-  confirmationMessage: string;
+  /** When missing, a dry run is shown before the confirmation. */
+  confirmationMessage?: string;
   actionLabel: string;
   isLoading: boolean;
   result?: JobSummary;
   error?: unknown;
-  onRun: () => Promise<unknown>;
+  onRun: (dryRunConfirmation?: string) => Promise<JobSummary>;
   successMessage: string;
 };
 
@@ -135,9 +159,15 @@ function JobCard({
   const [isConfirming, setIsConfirming] = useState(false);
   const { showToast } = useToast();
 
-  async function handleConfirmRun() {
+  async function handleConfirmRun(dryRunConfirmation?: string) {
     try {
-      await onRun();
+      const { failed } = await onRun(dryRunConfirmation);
+
+      if (failed > 0) {
+        showToast(`Job completed with ${failed} failed item(s).`, "error");
+        return;
+      }
+
       showToast(successMessage);
     } catch {
       // RTK Query exposes the error through the card error state.
@@ -155,14 +185,20 @@ function JobCard({
         <p className="text-sm leading-6 text-slate-600">{description}</p>
       </div>
 
-      {isConfirming ? (
+      {isConfirming && !confirmationMessage ? (
+        <RenewalPreview
+          isRunning={isLoading}
+          onClose={() => setIsConfirming(false)}
+          onConfirm={handleConfirmRun}
+        />
+      ) : isConfirming && confirmationMessage ? (
         <div className="mt-6">
           <ConfirmActionPanel
             confirmLabel="Confirm run"
             isLoading={isLoading}
             message={confirmationMessage}
             onCancel={() => setIsConfirming(false)}
-            onConfirm={handleConfirmRun}
+            onConfirm={() => handleConfirmRun()}
             title={`Run ${title.toLowerCase()}?`}
             variant="warning"
           />
@@ -181,16 +217,22 @@ function JobCard({
       )}
 
       {result ? (
-        <dl className="mt-6 grid gap-3 rounded-[1.25rem] border border-emerald-200 bg-emerald-50 p-4 sm:grid-cols-3">
+        <dl
+          className={`mt-6 grid gap-3 rounded-[1.25rem] border ${
+            result.failed > 0
+              ? "border-red-200 bg-red-50"
+              : "border-emerald-200 bg-emerald-50"
+          } p-4 sm:grid-cols-4`}>
           <SummaryItem label="Scanned" value={result.scanned} />
           <SummaryItem label="Updated" value={result.updated} />
           <SummaryItem label="Skipped" value={result.skipped} />
+          <SummaryItem label="Failed" value={result.failed} />
         </dl>
       ) : null}
 
       {error ? (
         <p className="mt-6 rounded-[1.25rem] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {formatMutationError(error)}
+          {getErrorMessage(error, "Unable to run this job.")}
         </p>
       ) : null}
     </section>
@@ -211,32 +253,4 @@ function SummaryItem({ label, value }: SummaryItemProps) {
       </dd>
     </div>
   );
-}
-
-function formatMutationError(error: unknown): string {
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "data" in error &&
-    typeof error.data === "object" &&
-    error.data !== null &&
-    "message" in error.data
-  ) {
-    const message = error.data.message;
-
-    if (typeof message === "string") {
-      return message;
-    }
-  }
-
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "error" in error &&
-    typeof error.error === "string"
-  ) {
-    return error.error;
-  }
-
-  return "Unable to run this job.";
 }

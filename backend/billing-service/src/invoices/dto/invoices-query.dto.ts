@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsPositive, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsPositive, Max, Min } from 'class-validator';
 
 export class InvoicesQueryDto {
   @IsOptional()
@@ -28,5 +28,6 @@ export class InvoicesQueryDto {
   @Type((): NumberConstructor => Number)
   @IsInt()
   @Min(1)
+  @Max(100)
   pageSize?: number = 20;
 }

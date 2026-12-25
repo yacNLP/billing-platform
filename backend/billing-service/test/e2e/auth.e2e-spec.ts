@@ -9,6 +9,7 @@ import { PrismaService } from '../../src/prisma.service';
 import { createE2eApp, TestApp } from '../utils/e2e-app';
 import { E2EClient } from '../utils/e2e-client';
 import { loginAsAdmin } from '../utils/e2e-auth';
+import { waitFor } from '../utils/e2e-wait';
 
 type SignupResponse = {
   accessToken: string;
@@ -105,6 +106,13 @@ describe('Auth signup e2e', () => {
   afterAll(async () => {
     await app.close();
   });
+
+  // The email is sent after the response.
+  async function receivedResetToken(email: string): Promise<string> {
+    const emailsTo = () => sentEmails.filter(({ to }) => to === email);
+    await waitFor(() => expect(emailsTo()).toHaveLength(1));
+    return extractResetToken(emailsTo()[0]);
+  }
 
   it('creates a tenant', async () => {
     const payload = signupPayload();
@@ -232,6 +240,9 @@ describe('Auth signup e2e', () => {
 
     expect(existingRes.body).toEqual({ ok: true });
     expect(missingRes.body).toEqual({ ok: true });
+
+    // Lets the token be created before the next test counts them.
+    await receivedResetToken(existingUser.email);
   });
 
   it('unknown forgot password email does not reveal anything or create a token', async () => {
@@ -257,11 +268,11 @@ describe('Auth signup e2e', () => {
       .send({ email: user.email.toUpperCase() })
       .expect(201);
 
+    const rawToken = await receivedResetToken(user.email);
     const token = await prisma.passwordResetToken.findFirstOrThrow({
       where: { userId: user.userId },
       orderBy: { createdAt: 'desc' },
     });
-    const rawToken = extractResetToken(sentEmails.at(-1)!);
 
     expect(token.tokenHash).toMatch(/^[a-f0-9]{64}$/);
     expect(token.tokenHash).toBe(hashResetToken(rawToken));
@@ -277,7 +288,7 @@ describe('Auth signup e2e', () => {
       .send({ email: user.email })
       .expect(201);
 
-    const rawToken = extractResetToken(sentEmails.at(-1)!);
+    const rawToken = await receivedResetToken(user.email);
     const res = await request(server)
       .post('/auth/reset-password')
       .send({ token: rawToken, password: 'newPassword123' })
@@ -307,7 +318,7 @@ describe('Auth signup e2e', () => {
       .send({ email: user.email })
       .expect(201);
 
-    const rawToken = extractResetToken(sentEmails.at(-1)!);
+    const rawToken = await receivedResetToken(user.email);
 
     await request(server)
       .post('/auth/reset-password')
@@ -361,6 +372,7 @@ describe('Auth signup e2e', () => {
       .send({ email: user.email })
       .expect(201);
 
+    await receivedResetToken(user.email);
     const staleTokens = await prisma.passwordResetToken.findMany({
       where: { id: { in: [expiredToken.id, usedToken.id] } },
     });
@@ -382,7 +394,7 @@ describe('Auth signup e2e', () => {
       .post('/auth/forgot-password')
       .send({ email: user.email })
       .expect(201);
-    const rawToken = extractResetToken(sentEmails.at(-1)!);
+    const rawToken = await receivedResetToken(user.email);
     const resetRes = await request(server)
       .post('/auth/reset-password')
       .send({ token: rawToken, password: 'newPassword123' })

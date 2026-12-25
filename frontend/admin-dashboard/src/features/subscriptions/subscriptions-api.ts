@@ -1,9 +1,15 @@
-import { baseApi } from "@/store/api/base-api";
+import { baseApi, BILLING_TAGS } from "@/store/api/base-api";
 
 import type {
+  ConfirmServiceChangeParams,
+  ReplacementPreview,
+  ResumptionPreview,
+  ServiceChangeParams,
   Subscription,
+  SubscriptionHistory,
   SubscriptionsListResponse,
   SubscriptionsQueryParams,
+  SuspensionPreview,
 } from "@/features/subscriptions/types";
 
 export const subscriptionsApi = baseApi
@@ -28,6 +34,58 @@ export const subscriptionsApi = baseApi
         }),
         providesTags: (_result, _error, id) => [{ type: "Subscriptions", id }],
       }),
+      getSubscriptionHistory: build.query<SubscriptionHistory, number>({
+        query: (id) => ({
+          url: `/subscriptions/${id}/history`,
+        }),
+        providesTags: (_result, _error, id) => [{ type: "Subscriptions", id }],
+      }),
+      getReplacementPreview: build.query<ReplacementPreview, number>({
+        query: (customerId) => ({
+          url: "/subscriptions/replacement-preview",
+          params: { customerId },
+        }),
+        providesTags: ["Subscriptions"],
+      }),
+      // The previews are not tagged: once confirmed, they no longer apply.
+      getSuspensionPreview: build.query<SuspensionPreview, ServiceChangeParams>(
+        {
+          query: ({ id, effectiveAt }) => ({
+            url: `/subscriptions/${id}/suspension-preview`,
+            params: { effectiveAt },
+          }),
+        },
+      ),
+      getResumptionPreview: build.query<ResumptionPreview, ServiceChangeParams>(
+        {
+          query: ({ id, effectiveAt }) => ({
+            url: `/subscriptions/${id}/resumption-preview`,
+            params: { effectiveAt },
+          }),
+        },
+      ),
+      suspendSubscription: build.mutation<
+        Subscription,
+        ConfirmServiceChangeParams
+      >({
+        query: ({ id, ...body }) => ({
+          url: `/subscriptions/${id}/suspend`,
+          method: "PATCH",
+          body,
+        }),
+        invalidatesTags: BILLING_TAGS,
+      }),
+      resumeSubscription: build.mutation<
+        Subscription,
+        ConfirmServiceChangeParams
+      >({
+        query: ({ id, ...body }) => ({
+          url: `/subscriptions/${id}/resume`,
+          method: "PATCH",
+          body,
+        }),
+        invalidatesTags: BILLING_TAGS,
+      }),
       createSubscription: build.mutation<
         Subscription,
         {
@@ -35,6 +93,7 @@ export const subscriptionsApi = baseApi
           planId: number;
           startDate?: string;
           cancelAtPeriodEnd?: boolean;
+          replacementConfirmation?: string;
         }
       >({
         query: (body) => ({
@@ -42,11 +101,7 @@ export const subscriptionsApi = baseApi
           method: "POST",
           body,
         }),
-        invalidatesTags: [
-          { type: "Analytics", id: "SUMMARY" },
-          { type: "Invoices", id: "LIST" },
-          { type: "Subscriptions", id: "LIST" },
-        ],
+        invalidatesTags: BILLING_TAGS,
       }),
       cancelSubscription: build.mutation<
         Subscription,
@@ -57,11 +112,7 @@ export const subscriptionsApi = baseApi
           method: "PATCH",
           body,
         }),
-        invalidatesTags: (_result, _error, { id }) => [
-          { type: "Analytics", id: "SUMMARY" },
-          { type: "Subscriptions", id: "LIST" },
-          { type: "Subscriptions", id },
-        ],
+        invalidatesTags: BILLING_TAGS,
       }),
     }),
   });
@@ -69,6 +120,12 @@ export const subscriptionsApi = baseApi
 export const {
   useCancelSubscriptionMutation,
   useCreateSubscriptionMutation,
+  useGetReplacementPreviewQuery,
   useGetSubscriptionByIdQuery,
+  useGetSubscriptionHistoryQuery,
   useGetSubscriptionsQuery,
+  useLazyGetResumptionPreviewQuery,
+  useLazyGetSuspensionPreviewQuery,
+  useResumeSubscriptionMutation,
+  useSuspendSubscriptionMutation,
 } = subscriptionsApi;

@@ -59,6 +59,10 @@ jobs:
         run: npm run build
         working-directory: backend/billing-service
 
+      - name: Run unit tests
+        run: npm test
+        working-directory: backend/billing-service
+
       - name: Run e2e tests
         run: npm run test:e2e
         working-directory: backend/billing-service
@@ -85,3 +89,86 @@ jobs:
       - name: Build frontend
         run: npm run build
         working-directory: frontend/admin-dashboard
+
+  # The dashboard, the API, and a database created for this job only.
+  browser:
+    # Fixed: each version of Playwright only supports known systems.
+    runs-on: ubuntu-24.04
+
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: revenueops_browser
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/revenueops_browser
+      E2E_API_URL: http://localhost:3000
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:3000
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install backend dependencies
+        run: npm ci
+        working-directory: backend/billing-service
+
+      - name: Prepare the database
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+          npm run db:seed:dev
+        working-directory: backend/billing-service
+
+      - name: Start the API
+        run: |
+          npm run build
+          nohup node dist/src/main.js > "$RUNNER_TEMP/api.log" 2>&1 &
+          curl --fail --silent --retry 30 --retry-delay 1 --retry-connrefused \
+            http://localhost:3000/readyz
+        env:
+          PORT: 3000
+          JWT_SECRET: ci-only-secret
+          CORS_ORIGIN: http://localhost:3001
+          AUTH_THROTTLE_DISABLED: true
+        working-directory: backend/billing-service
+
+      - name: Install dashboard dependencies
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+        working-directory: frontend/admin-dashboard
+
+      - name: Build the dashboard
+        run: npm run build
+        working-directory: frontend/admin-dashboard
+
+      - name: Run browser tests
+        run: npm run test:e2e
+        working-directory: frontend/admin-dashboard
+
+      - name: Show the API log
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP/api.log"
+
+      - name: Keep the report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/admin-dashboard/playwright-report
+          retention-days: 7

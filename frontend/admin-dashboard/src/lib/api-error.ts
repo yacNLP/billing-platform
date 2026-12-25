@@ -1,0 +1,32 @@
+/** The message sent by the API, or the fallback when there is none to show. */
+export function getErrorMessage(error: unknown, fallback: string): string {
+  if (typeof error !== "object" || error === null) {
+    return fallback;
+  }
+
+  if (
+    "data" in error &&
+    typeof error.data === "object" &&
+    error.data !== null &&
+    "message" in error.data &&
+    typeof error.data.message === "string"
+  ) {
+    return error.data.message;
+  }
+
+  if ("error" in error && typeof error.error === "string") {
+    return error.error;
+  }
+
+  return fallback;
+}
+
+/** True when what was confirmed changed in the meantime, or is not possible. */
+export function isConflict(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    error.status === 409
+  );
+}

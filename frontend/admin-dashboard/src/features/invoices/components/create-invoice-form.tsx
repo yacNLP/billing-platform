@@ -6,6 +6,7 @@ import { useGetCustomersQuery } from "@/features/customers/customers-api";
 import { useCreateInvoiceMutation } from "@/features/invoices/invoices-api";
 import { useGetPlansQuery } from "@/features/plans/plans-api";
 import { useGetSubscriptionsQuery } from "@/features/subscriptions/subscriptions-api";
+import { isInTrial } from "@/features/subscriptions/trial";
 import { formatDate, formatMoney } from "@/lib/formatters";
 
 function toMinorUnits(amountInput: string): number | null {
@@ -82,19 +83,20 @@ export function CreateInvoiceForm({
     error: plansError,
   } = useGetPlansQuery({ page: 1, pageSize: 100 });
 
-  const activeSubscriptions = useMemo(
+  const billedSubscriptions = useMemo(
     () =>
       (subscriptions?.data || []).filter(
-        (subscription) => subscription.status === "ACTIVE",
+        // A past due subscription keeps its service, so it is still billed.
+        ({ status }) => status === "ACTIVE" || status === "PAST_DUE",
       ),
     [subscriptions],
   );
   const selectedSubscription = useMemo(
     () =>
-      activeSubscriptions.find(
+      billedSubscriptions.find(
         (subscription) => subscription.id === Number(subscriptionId),
       ),
-    [activeSubscriptions, subscriptionId],
+    [billedSubscriptions, subscriptionId],
   );
   const selectedCustomer = useMemo(
     () => customers?.data.find((customer) => customer.id === Number(customerId)),
@@ -119,7 +121,7 @@ export function CreateInvoiceForm({
   function handleSubscriptionChange(nextSubscriptionId: string) {
     setSubscriptionId(nextSubscriptionId);
 
-    const subscription = activeSubscriptions.find(
+    const subscription = billedSubscriptions.find(
       (item) => item.id === Number(nextSubscriptionId),
     );
 
@@ -137,8 +139,19 @@ export function CreateInvoiceForm({
     setCustomerId(String(subscription.customerId));
     setAmountDue((subscription.amountSnapshot / 100).toFixed(2));
     setCurrency(subscription.currencySnapshot);
-    setPeriodStart(toDateInputValue(subscription.currentPeriodStart));
-    setPeriodEnd(toDateInputValue(subscription.currentPeriodEnd));
+    // A free trial cannot be billed: only what follows it can.
+    setPeriodStart(
+      toDateInputValue(
+        isInTrial(subscription)
+          ? subscription.trialEnd
+          : subscription.currentPeriodStart,
+      ),
+    );
+    setPeriodEnd(
+      isInTrial(subscription)
+        ? ""
+        : toDateInputValue(subscription.currentPeriodEnd),
+    );
     setIssuedAt(getTodayInputValue());
     setDueAt(getDefaultDueDateInputValue());
   }
@@ -251,7 +264,7 @@ export function CreateInvoiceForm({
                     ? "Loading subscriptions..."
                     : "Select a subscription"}
                 </option>
-                {activeSubscriptions.map((subscription) => {
+                {billedSubscriptions.map((subscription) => {
                   const customer = customers?.data.find(
                     (item) => item.id === subscription.customerId,
                   );
@@ -430,6 +443,14 @@ export function CreateInvoiceForm({
                 />
               </div>
             </div>
+
+            {selectedSubscription && isInTrial(selectedSubscription) ? (
+              <p className="mt-4 rounded-[1.25rem] border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
+                This subscription is in a free trial until{" "}
+                {formatDate(selectedSubscription.trialEnd)}. The trial cannot be
+                billed, and the first paid period is invoiced automatically.
+              </p>
+            ) : null}
 
             {hasManualPeriodAdjustment ? (
               <p className="mt-4 rounded-[1.25rem] border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">

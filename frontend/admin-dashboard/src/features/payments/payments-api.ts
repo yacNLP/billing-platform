@@ -1,4 +1,4 @@
-import { baseApi } from "@/store/api/base-api";
+import { baseApi, BILLING_TAGS } from "@/store/api/base-api";
 
 import type {
   Payment,
@@ -44,12 +44,7 @@ export const paymentsApi = baseApi
           method: "POST",
           body,
         }),
-        invalidatesTags: (_result, _error, { invoiceId }) => [
-          { type: "Analytics", id: "SUMMARY" },
-          { type: "Payments", id: "LIST" },
-          { type: "Invoices", id: "LIST" },
-          { type: "Invoices", id: invoiceId },
-        ],
+        invalidatesTags: BILLING_TAGS,
       }),
     }),
   });

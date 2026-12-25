@@ -23,7 +23,13 @@ Business domains:
 - subscriptions
 - invoices
 - payments
-- admin billing jobs
+- billing jobs, manual or scheduled
+- free trials
+- suspensions and resumptions, confirmed by an admin
+- invoice PDF and email
+- team, tenant settings, onboarding
+- audit logs
+- revenue action center
 - analytics
 
 Frontend integration:
@@ -35,7 +41,7 @@ Quality:
 
 - e2e tests for core modules
 - multi-tenant isolation tests
-- backend CI with build and e2e tests
+- CI for backend (lint, build, tests), frontend (lint, build), and browser tests of both together
 
 ## Current Version
 
@@ -48,58 +54,60 @@ It supports:
 - generating initial invoices
 - recording payments
 - marking invoices paid/void/overdue
-- running manual billing jobs
+- running the billing jobs, manually or on a schedule
 - computing billing analytics
-
-Admin jobs are manual, not scheduled.
 
 Payment provider fields are stored as metadata only. There is no real Stripe integration yet.
 
 The `USER` role exists for authorization and tenant-scoped access, but there is no customer/user portal implemented yet. The current frontend is an admin dashboard.
 
-## Short-Term Documentation Work
-
-The current priority is documentation alignment:
-
-- keep root README product-oriented
-- keep backend README operational
-- update API documentation
-- update domain model
-- document billing lifecycle
-- document current limits and next steps
-
 ## Short-Term Engineering Improvements
 
 High-value next improvements:
 
-- add frontend lint/build to CI
+- server-side search in the customer, plan and invoice selects, which load 100 items at most
 - add clearer demo credentials documentation
 - add smoke test checklist
 - improve error normalization
 - add confirmation UX for destructive/admin actions if missing
-- review old `admin-billing` folder if still unused
+
+## Decided, In A Separate Pull Request
+
+- one live subscription (`ACTIVE`, `PAST_DUE`, or `SUSPENDED`) per tenant, customer, and product. Today it is one `ACTIVE` subscription per customer. Needs an inventory of the existing duplicates before any database constraint
+- a configurable delay for the suspension decision, 15 days for now
+
+## Known Limits Of The Billing
+
+- partial payments are refused: a payment has to match the amount due
+- a refund made outside RevenueOps is recorded as a decision with a note, without an amount, so the collected revenue is not reduced. Needs credit notes
+- the analytics add up amounts without converting currencies. The dashboard says so when there are several
+- the totals of a customer page cover the last 100 invoices
+- the audit entries of payments and of invoice changes are written after the change, not in its transaction, except for suspensions, regularizations, and status changes
+- invoices marked as paid by hand have no payment row, so payment counts and collected revenue can differ
+
+## Before Enabling The Scheduled Jobs
+
+- rehearse the migrations on a copy of the production database
+- check the action center of each tenant, and settle its replaced subscriptions and catch-ups
+- run the jobs by hand once, after a dry run
 
 ## Product Next Steps
 
 Potential product improvements:
 
 - customer/user portal for viewing subscriptions, invoices, and payments
-- automated cron scheduling for billing jobs
 - email reminders for overdue invoices
-- invoice PDF generation
 - real payment provider integration
 - webhook handling
-- refunds
+- refunds, credit notes, and proration
 - coupons or discounts
 - tax/VAT handling
-- audit log
 - richer revenue analytics
 
 ## DevOps Next Steps
 
 Potential delivery improvements:
 
-- frontend CI checks
 - Docker image publishing
 - production-like Docker Compose profile
 - environment validation
@@ -114,7 +122,6 @@ Not part of the current version:
 - microservices
 - real Stripe integration
 - webhooks
-- cron automation
 - full accounting system
 - marketplace flows
 - advanced revenue forecasting

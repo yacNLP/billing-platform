@@ -55,7 +55,7 @@ Current backend modules:
 - `subscriptions` — recurring commercial relationship and lifecycle
 - `invoices` — financial documents and statuses
 - `payments` — payment records and invoice settlement
-- `admin-jobs` — manual billing orchestration endpoints
+- `admin-jobs` — billing jobs (endpoints and scheduler)
 - `analytics` — tenant-scoped billing metrics
 - `common` — shared DTOs, transformers, interceptors, utilities
 - `prisma` — Prisma service and database access
@@ -130,10 +130,11 @@ Design decisions:
 
 ## Billing Orchestration
 
-Billing orchestration is currently exposed through manual Admin Jobs:
+Billing orchestration is exposed through the billing jobs:
 
 - mark overdue invoices
 - update past due subscriptions
+- expire ended subscriptions
 - renew due subscriptions
 - generate due invoices
 
@@ -144,10 +145,17 @@ These jobs are ADMIN-only and return a summary:
   scanned: number;
   updated: number;
   skipped: number;
+  failed: number;
 }
 ```
 
-There is no automatic cron scheduling yet.
+`BillingSchedulerService` can run them on a schedule, inside the API process. For each tenant it creates a Nest request context that carries the tenant id, so the services keep the tenant scoping they have for HTTP requests.
+
+### Concurrency
+
+- status changes are conditional updates (`updateMany` on the expected status), so that of two concurrent operations only one applies
+- "check, then write" operations take a lock on the tenant row (`lockTenant`): invoice numbering, last admin check, sample data loading
+- each renewed period is one transaction: the period moves and its invoice is created, or neither
 
 ## Analytics
 

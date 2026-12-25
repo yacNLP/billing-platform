@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { ContextIdFactory, ModuleRef } from '@nestjs/core';
 import { Server } from 'http';
 import type { BillingInterval, SubscriptionStatus } from '@prisma/client';
-import { SubscriptionsService } from '../../src/subscriptions/subscriptions.service';
+import { SubscriptionBillingService } from '../../src/subscriptions/subscription-billing.service';
 import { PrismaService } from '../../src/prisma.service';
 import { createE2eApp, TestApp } from '../utils/e2e-app';
 import { E2EClient } from '../utils/e2e-client';
@@ -97,7 +97,7 @@ function uniqueSuffix(): string {
 }
 
 async function listInvoices(client: E2EClient): Promise<InvoiceResponse[]> {
-  const res = await client.get('/invoices?pageSize=500').expect(200);
+  const res = await client.get('/invoices?pageSize=100').expect(200);
   const payload = res.body as PaginatedInvoices;
   return payload.data;
 }
@@ -192,7 +192,7 @@ describe('Subscriptions e2e', () => {
   let adminClient: E2EClient;
   let userClient: E2EClient;
   let tenantBAdminClient: E2EClient;
-  let subscriptionsService: SubscriptionsService;
+  let subscriptionBilling: SubscriptionBillingService;
   let prisma: PrismaService;
 
   beforeAll(async () => {
@@ -211,8 +211,8 @@ describe('Subscriptions e2e', () => {
     const moduleRef = app.get(ModuleRef);
     const contextId = ContextIdFactory.create();
     moduleRef.registerRequestByContextId({ tenantId: 1 }, contextId);
-    subscriptionsService = await moduleRef.resolve(
-      SubscriptionsService,
+    subscriptionBilling = await moduleRef.resolve(
+      SubscriptionBillingService,
       contextId,
       {
         strict: false,
@@ -344,7 +344,7 @@ describe('Subscriptions e2e', () => {
       );
 
       const expectedDueAt = new Date(
-        new Date(invoice!.issuedAt).getTime() + 7 * 24 * 60 * 60 * 1000,
+        new Date(invoice!.issuedAt).getTime() + 30 * 24 * 60 * 60 * 1000,
       );
 
       expect(new Date(invoice!.dueAt).toISOString()).toBe(
@@ -764,7 +764,9 @@ describe('Subscriptions e2e', () => {
         },
       );
 
-      await subscriptionsService.evaluateSubscriptionsLifecycle();
+      await adminClient
+        .post('/admin/jobs/expire-ended-subscriptions')
+        .expect(201);
 
       const res = await adminClient
         .get(`/subscriptions/${created.id}`)
@@ -787,9 +789,7 @@ describe('Subscriptions e2e', () => {
         customer.id,
         plan.id,
         {
-          startDate: new Date(
-            Date.now() - 3 * 24 * 60 * 60 * 1000,
-          ).toISOString(),
+          startDate: new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString(),
           cancelAtPeriodEnd: false,
         },
       );
@@ -799,7 +799,7 @@ describe('Subscriptions e2e', () => {
         created.id,
       );
 
-      await subscriptionsService.evaluateSubscriptionsLifecycle();
+      await subscriptionBilling.runRenewDueSubscriptionsJob();
 
       const res = await adminClient
         .get(`/subscriptions/${created.id}`)
@@ -828,14 +828,14 @@ describe('Subscriptions e2e', () => {
       expect(renewedInvoice?.periodStart).toBe(payload.currentPeriodStart);
       expect(renewedInvoice?.periodEnd).toBe(payload.currentPeriodEnd);
       expect(new Date(renewedInvoice!.dueAt).getTime()).toBe(
-        new Date(renewedInvoice!.issuedAt).getTime() + 7 * 24 * 60 * 60 * 1000,
+        new Date(renewedInvoice!.issuedAt).getTime() + 30 * 24 * 60 * 60 * 1000,
       );
     });
   });
 
   describe('subscription renewal', () => {
     it('does not renew subscriptions with cancelAtPeriodEnd = true', async () => {
-      await subscriptionsService.renewDueSubscriptions();
+      await subscriptionBilling.runRenewDueSubscriptionsJob();
 
       const customer = await createTestCustomer(adminClient);
       const product = await createTestProduct(adminClient);
@@ -860,7 +860,7 @@ describe('Subscriptions e2e', () => {
         created.id,
       );
 
-      await subscriptionsService.renewDueSubscriptions();
+      await subscriptionBilling.runRenewDueSubscriptionsJob();
 
       const res = await adminClient
         .get(`/subscriptions/${created.id}`)
@@ -877,7 +877,7 @@ describe('Subscriptions e2e', () => {
     });
 
     it('does not renew subscriptions whose currentPeriodEnd is still in the future', async () => {
-      await subscriptionsService.renewDueSubscriptions();
+      await subscriptionBilling.runRenewDueSubscriptionsJob();
 
       const customer = await createTestCustomer(adminClient);
       const product = await createTestProduct(adminClient);
@@ -900,7 +900,7 @@ describe('Subscriptions e2e', () => {
         created.id,
       );
 
-      await subscriptionsService.renewDueSubscriptions();
+      await subscriptionBilling.runRenewDueSubscriptionsJob();
 
       const res = await adminClient
         .get(`/subscriptions/${created.id}`)
@@ -917,7 +917,7 @@ describe('Subscriptions e2e', () => {
     });
 
     it('renewDueSubscriptions renews only eligible subscriptions and returns the correct count', async () => {
-      await subscriptionsService.renewDueSubscriptions();
+      await subscriptionBilling.runRenewDueSubscriptionsJob();
 
       const renewableCustomer = await createTestCustomer(
         adminClient,
@@ -988,9 +988,7 @@ describe('Subscriptions e2e', () => {
         renewableCustomer.id,
         renewablePlan.id,
         {
-          startDate: new Date(
-            Date.now() - 3 * 24 * 60 * 60 * 1000,
-          ).toISOString(),
+          startDate: new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString(),
           cancelAtPeriodEnd: false,
         },
       );
@@ -999,9 +997,7 @@ describe('Subscriptions e2e', () => {
         secondRenewableCustomer.id,
         secondRenewablePlan.id,
         {
-          startDate: new Date(
-            Date.now() - 4 * 24 * 60 * 60 * 1000,
-          ).toISOString(),
+          startDate: new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString(),
           cancelAtPeriodEnd: false,
         },
       );
@@ -1010,9 +1006,7 @@ describe('Subscriptions e2e', () => {
         cancelingCustomer.id,
         cancelingPlan.id,
         {
-          startDate: new Date(
-            Date.now() - 3 * 24 * 60 * 60 * 1000,
-          ).toISOString(),
+          startDate: new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString(),
           cancelAtPeriodEnd: true,
         },
       );
@@ -1043,7 +1037,8 @@ describe('Subscriptions e2e', () => {
         nonRenewFuture.id,
       );
 
-      const renewedCount = await subscriptionsService.renewDueSubscriptions();
+      const { updated: renewedCount } =
+        await subscriptionBilling.runRenewDueSubscriptionsJob();
 
       const renewedOneRes = await adminClient
         .get(`/subscriptions/${renewableOne.id}`)

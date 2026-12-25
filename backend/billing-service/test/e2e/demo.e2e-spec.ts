@@ -140,7 +140,7 @@ describe('Demo e2e', () => {
     const actionTypes = actions.data.map((action) => action.type);
 
     expect(actionTypes).toContain('OVERDUE_INVOICE');
-    expect(actionTypes).toContain('PAST_DUE_SUBSCRIPTION');
+    expect(actionTypes).toContain('SUSPENSION_DECISION');
     expect(actionTypes).toContain('FAILED_PAYMENT');
   });
 

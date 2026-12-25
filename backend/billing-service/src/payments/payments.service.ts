@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -11,6 +12,7 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { Paginated } from '../common/dto/paginated.type';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
+import { SubscriptionRecoveryService } from '../subscriptions/subscription-recovery.service';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { PaymentsQueryDto } from './dto/payments-query.dto';
 
@@ -22,6 +24,7 @@ export class PaymentsService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContext,
     private readonly auditLogs: AuditLogsService,
+    private readonly subscriptionRecovery: SubscriptionRecoveryService,
   ) {}
 
   async create(dto: CreatePaymentDto): Promise<Payment> {
@@ -69,8 +72,29 @@ export class PaymentsService {
     if (dto.status === PaymentStatus.SUCCESS) {
       const paidAt = new Date(dto.paidAt!);
 
-      const [payment] = await this.prisma.$transaction([
-        this.prisma.payment.create({
+      const payment = await this.prisma.$transaction(async (tx) => {
+        // Settle the invoice first, and only while it is still payable: of two
+        // concurrent payments, the second one matches no row.
+        const settled = await tx.invoice.updateMany({
+          where: {
+            id: invoice.id,
+            tenantId,
+            status: { in: [InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE] },
+          },
+          data: {
+            status: InvoiceStatus.PAID,
+            amountPaid: invoice.amountDue,
+            paidAt,
+          },
+        });
+
+        if (settled.count === 0) {
+          throw new ConflictException(
+            'Invoice was updated by another operation. Reload it and try again.',
+          );
+        }
+
+        return tx.payment.create({
           data: {
             tenantId,
             invoiceId: invoice.id,
@@ -81,18 +105,8 @@ export class PaymentsService {
             provider: dto.provider,
             providerReference: dto.providerReference,
           },
-        }),
-        this.prisma.invoice.update({
-          where: {
-            id: invoice.id,
-          },
-          data: {
-            status: InvoiceStatus.PAID,
-            amountPaid: invoice.amountDue,
-            paidAt,
-          },
-        }),
-      ]);
+        });
+      });
 
       this.logger.log(
         `created successful payment id=${payment.id} invoiceId=${invoice.id} tenantId=${tenantId}`,
@@ -110,6 +124,8 @@ export class PaymentsService {
           provider: payment.provider,
         },
       });
+
+      await this.subscriptionRecovery.recoverIfSettled(invoice.subscriptionId);
 
       return payment;
     }

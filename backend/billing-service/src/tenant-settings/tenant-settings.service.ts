@@ -5,6 +5,7 @@ import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
+import { DEFAULT_PAYMENT_TERMS_DAYS } from './payment-terms';
 import { TenantSettingsResponseDto } from './dto/tenant-settings-response.dto';
 import { UpdateTenantSettingsDto } from './dto/update-tenant-settings.dto';
 
@@ -80,7 +81,7 @@ export class TenantSettingsService {
         postalCode: '',
         country: '',
         defaultCurrency: 'EUR',
-        paymentTerms: 30,
+        paymentTerms: DEFAULT_PAYMENT_TERMS_DAYS,
       },
     });
   }

@@ -6,7 +6,12 @@ import { useGetCustomersQuery } from "@/features/customers/customers-api";
 import { useGetPlansQuery } from "@/features/plans/plans-api";
 import type { BillingInterval } from "@/features/plans/types";
 import { useGetProductsQuery } from "@/features/products/products-api";
-import { useCreateSubscriptionMutation } from "@/features/subscriptions/subscriptions-api";
+import { ReplacementNotice } from "@/features/subscriptions/components/replacement-notice";
+import {
+  useCreateSubscriptionMutation,
+  useGetReplacementPreviewQuery,
+} from "@/features/subscriptions/subscriptions-api";
+import { getErrorMessage } from "@/lib/api-error";
 import { formatDate, formatMoney } from "@/lib/formatters";
 
 function toIsoDateString(dateValue: string): string | undefined {
@@ -48,6 +53,10 @@ export function CreateSubscriptionForm({
   const [planId, setPlanId] = useState("");
   const [startDate, setStartDate] = useState("");
   const [cancelAtPeriodEnd, setCancelAtPeriodEnd] = useState(false);
+  // The confirmation that was accepted: any change has to be accepted again.
+  const [confirmedReplacement, setConfirmedReplacement] = useState<
+    string | null
+  >(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [createSubscription, { isLoading, isSuccess }] =
     useCreateSubscriptionMutation();
@@ -66,6 +75,20 @@ export function CreateSubscriptionForm({
     isLoading: isLoadingProducts,
     error: productsError,
   } = useGetProductsQuery({ page: 1, pageSize: 100, isActive: "true" });
+
+  const {
+    currentData: replacement,
+    error: replacementError,
+    isFetching: isLoadingReplacement,
+    refetch: refetchReplacement,
+  } = useGetReplacementPreviewQuery(Number(customerId), {
+    skip: !customerId,
+    refetchOnMountOrArgChange: true,
+  });
+  const replacementConfirmation = replacement?.confirmation ?? null;
+  const needsConfirmation =
+    replacementConfirmation !== null &&
+    replacementConfirmation !== confirmedReplacement;
 
   const activeProducts = useMemo(() => products?.data || [], [products]);
   const activePlans = useMemo(() => plans?.data || [], [plans]);
@@ -108,12 +131,18 @@ export function CreateSubscriptionForm({
       return;
     }
 
+    if (needsConfirmation) {
+      setErrorMessage("Please confirm the replacement first.");
+      return;
+    }
+
     try {
       await createSubscription({
         customerId: parsedCustomerId,
         planId: parsedPlanId,
         startDate: toIsoDateString(startDate),
         cancelAtPeriodEnd,
+        ...(replacementConfirmation ? { replacementConfirmation } : {}),
       }).unwrap();
 
       setCustomerId("");
@@ -122,8 +151,9 @@ export function CreateSubscriptionForm({
       setStartDate("");
       setCancelAtPeriodEnd(false);
       onCreated?.();
-    } catch {
-      setErrorMessage("Unable to create subscription.");
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error, "Unable to create subscription."));
+      void refetchReplacement();
     }
   }
 
@@ -136,7 +166,8 @@ export function CreateSubscriptionForm({
           </h2>
           <p className="text-sm text-slate-600">
             Choose the customer, product, and plan before confirming the
-            subscription that will generate the first invoice.
+            subscription. The first invoice is issued now, or after the free
+            trial if the plan has one.
           </p>
         </div>
       ) : null}
@@ -292,7 +323,11 @@ export function CreateSubscriptionForm({
                 </div>
                 <div>
                   <dt className="font-medium text-slate-500">First invoice</dt>
-                  <dd>Generated automatically</dd>
+                  <dd>
+                    {selectedPlan.trialDays > 0
+                      ? `After the ${selectedPlan.trialDays}-day free trial`
+                      : "Generated automatically"}
+                  </dd>
                 </div>
                 <div>
                   <dt className="font-medium text-slate-500">
@@ -306,6 +341,24 @@ export function CreateSubscriptionForm({
                 </div>
               </dl>
             </section>
+          ) : null}
+
+          {replacement && replacement.subscriptions.length > 0 ? (
+            <ReplacementNotice
+              isConfirmed={!needsConfirmation}
+              onConfirmedChange={(isConfirmed) =>
+                setConfirmedReplacement(
+                  isConfirmed ? replacementConfirmation : null,
+                )
+              }
+              preview={replacement}
+            />
+          ) : null}
+
+          {replacementError ? (
+            <p className="text-sm text-red-600" role="alert">
+              Unable to check the existing subscriptions of this customer.
+            </p>
           ) : null}
 
           {customersError || productsError || plansError ? (
@@ -332,7 +385,8 @@ export function CreateSubscriptionForm({
               isLoading ||
               isLoadingCustomers ||
               isLoadingProducts ||
-              isLoadingPlans
+              isLoadingPlans ||
+              isLoadingReplacement
             }
             type="submit"
           >

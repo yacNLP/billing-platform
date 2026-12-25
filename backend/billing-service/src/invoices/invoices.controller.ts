@@ -15,6 +15,8 @@ import { Role } from 'src/auth/role.enum';
 import { Roles } from 'src/auth/roles.decorator';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
 import { InvoiceEmailService } from './invoice-email.service';
+import { ResolveRegularizationDto } from './dto/resolve-regularization.dto';
+import { InvoiceRegularizationService } from './invoice-regularization.service';
 import { InvoicesQueryDto } from './dto/invoices-query.dto';
 import { InvoicePdfService } from './invoice-pdf.service';
 import { InvoicesService } from './invoices.service';
@@ -27,6 +29,7 @@ export class InvoicesController {
     private readonly invoicesService: InvoicesService,
     private readonly invoicePdfService: InvoicePdfService,
     private readonly invoiceEmailService: InvoiceEmailService,
+    private readonly regularizationService: InvoiceRegularizationService,
   ) {}
 
   @Roles(Role.ADMIN)
@@ -65,6 +68,20 @@ export class InvoicesController {
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.invoicesService.findOne(id);
+  }
+
+  @Get(':id/regularizations')
+  findRegularizations(@Param('id', ParseIntPipe) id: number) {
+    return this.regularizationService.findForInvoice(id);
+  }
+
+  @Roles(Role.ADMIN)
+  @Patch(':id/regularization')
+  resolveRegularization(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ResolveRegularizationDto,
+  ) {
+    return this.regularizationService.resolve(id, dto);
   }
 
   @Roles(Role.ADMIN)

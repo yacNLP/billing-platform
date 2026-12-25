@@ -107,7 +107,7 @@ describe('EmailService', () => {
     });
   });
 
-  it('uses input.from before EMAIL_FROM when sending through Resend', async () => {
+  it('always sends from EMAIL_FROM and uses input.replyTo for replies', async () => {
     process.env.EMAIL_MODE = 'resend';
     process.env.RESEND_API_KEY = 're_test_key';
     process.env.EMAIL_FROM = 'RevenueOps <billing@example.com>';
@@ -116,14 +116,15 @@ describe('EmailService', () => {
 
     await service.sendEmail({
       to: 'customer@example.com',
-      from: 'Tenant Billing <tenant@example.com>',
+      replyTo: 'tenant@example.com',
       subject: 'Invoice INV-2',
       text: 'Invoice text',
     });
 
     expect(mockSend).toHaveBeenCalledWith(
       expect.objectContaining({
-        from: 'Tenant Billing <tenant@example.com>',
+        from: 'RevenueOps <billing@example.com>',
+        replyTo: 'tenant@example.com',
       }),
     );
   });

@@ -6,12 +6,19 @@ export class SubscriptionsByPlanDto {
 }
 
 export class AnalyticsSummaryDto {
+  /** The amounts add up all of these, without any conversion. */
+  currencies!: string[];
   totalCustomers!: number;
   activeSubscriptions!: number;
   pastDueSubscriptions!: number;
+  suspendedSubscriptions!: number;
   issuedInvoices!: number;
   paidInvoices!: number;
   overdueInvoices!: number;
+  /**
+   * Really collected, unlike the MRR. A refund made outside RevenueOps is not
+   * deducted.
+   */
   totalRevenuePaid!: number;
   revenueThisMonth!: number;
   totalAmountDue!: number;
@@ -19,6 +26,11 @@ export class AnalyticsSummaryDto {
   failedPayments!: number;
   successfulPayments!: number;
   paymentSuccessRate!: number;
+  /** Active and past due subscriptions, whose service is maintained. */
   estimatedMrr!: number;
+  activeMrr!: number;
+  pastDueMrr!: number;
+  /** Not part of the estimated MRR. */
+  suspendedMrr!: number;
   subscriptionsByPlan!: SubscriptionsByPlanDto[];
 }

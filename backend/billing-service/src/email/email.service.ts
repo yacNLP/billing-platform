@@ -43,15 +43,16 @@ export class EmailService {
       );
     }
 
-    const from = input.from?.trim() || process.env.EMAIL_FROM?.trim();
+    const from = process.env.EMAIL_FROM?.trim();
 
     if (!from) {
       throw new InternalServerErrorException(
-        'EMAIL_FROM is required when EMAIL_MODE=resend and no sender is provided',
+        'EMAIL_FROM is required when EMAIL_MODE=resend',
       );
     }
 
-    const replyTo = process.env.EMAIL_REPLY_TO?.trim() || undefined;
+    const replyTo =
+      input.replyTo?.trim() || process.env.EMAIL_REPLY_TO?.trim() || undefined;
     const resend = new Resend(resendApiKey);
 
     try {

@@ -9,7 +9,7 @@ import {
   selectAuthStatus,
 } from "@/features/auth/selectors";
 import { isSessionValid } from "@/features/auth/session";
-import { logout } from "@/features/auth/auth-actions";
+import { endSession } from "@/features/auth/auth-actions";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
 export function ProtectedRoute({ children }: PropsWithChildren) {
@@ -26,11 +26,11 @@ export function ProtectedRoute({ children }: PropsWithChildren) {
     }
 
     if (!hasValidSession) {
-      logout(dispatch);
+      endSession(dispatch, session);
       const searchParams = new URLSearchParams({ next: pathname });
       router.replace(`/login?${searchParams.toString()}`);
     }
-  }, [dispatch, hasValidSession, pathname, router, status]);
+  }, [dispatch, hasValidSession, pathname, router, session, status]);
 
   if (status === "loading") {
     return <FullScreenMessage message="Checking session..." />;

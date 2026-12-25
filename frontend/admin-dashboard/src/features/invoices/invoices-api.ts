@@ -1,9 +1,11 @@
-import { baseApi } from "@/store/api/base-api";
+import { baseApi, BILLING_TAGS } from "@/store/api/base-api";
 
 import type {
   Invoice,
+  InvoiceRegularization,
   InvoicesListResponse,
   InvoicesQueryParams,
+  RegularizationResolution,
 } from "@/features/invoices/types";
 
 export const invoicesApi = baseApi
@@ -46,43 +48,45 @@ export const invoicesApi = baseApi
           method: "POST",
           body,
         }),
-        invalidatesTags: [
-          { type: "Analytics", id: "SUMMARY" },
-          { type: "Invoices", id: "LIST" },
-        ],
+        invalidatesTags: BILLING_TAGS,
+      }),
+      getInvoiceRegularizations: build.query<InvoiceRegularization[], number>({
+        query: (id) => ({
+          url: `/invoices/${id}/regularizations`,
+        }),
+        providesTags: (_result, _error, id) => [{ type: "Invoices", id }],
+      }),
+      resolveInvoiceRegularization: build.mutation<
+        Invoice,
+        { id: number; resolution: RegularizationResolution; note: string }
+      >({
+        query: ({ id, ...body }) => ({
+          url: `/invoices/${id}/regularization`,
+          method: "PATCH",
+          body,
+        }),
+        invalidatesTags: BILLING_TAGS,
       }),
       markInvoicePaid: build.mutation<Invoice, number>({
         query: (id) => ({
           url: `/invoices/${id}/paid`,
           method: "PATCH",
         }),
-        invalidatesTags: (_result, _error, id) => [
-          { type: "Analytics", id: "SUMMARY" },
-          { type: "Invoices", id: "LIST" },
-          { type: "Invoices", id },
-        ],
+        invalidatesTags: BILLING_TAGS,
       }),
       markInvoiceVoid: build.mutation<Invoice, number>({
         query: (id) => ({
           url: `/invoices/${id}/void`,
           method: "PATCH",
         }),
-        invalidatesTags: (_result, _error, id) => [
-          { type: "Analytics", id: "SUMMARY" },
-          { type: "Invoices", id: "LIST" },
-          { type: "Invoices", id },
-        ],
+        invalidatesTags: BILLING_TAGS,
       }),
       markInvoiceOverdue: build.mutation<Invoice, number>({
         query: (id) => ({
           url: `/invoices/${id}/overdue`,
           method: "PATCH",
         }),
-        invalidatesTags: (_result, _error, id) => [
-          { type: "Analytics", id: "SUMMARY" },
-          { type: "Invoices", id: "LIST" },
-          { type: "Invoices", id },
-        ],
+        invalidatesTags: BILLING_TAGS,
       }),
       sendInvoiceEmail: build.mutation<
         { sent: boolean; provider: "noop" | "resend"; recipient: string },
@@ -99,9 +103,11 @@ export const invoicesApi = baseApi
 export const {
   useCreateInvoiceMutation,
   useGetInvoiceByIdQuery,
+  useGetInvoiceRegularizationsQuery,
   useGetInvoicesQuery,
   useMarkInvoiceOverdueMutation,
   useMarkInvoicePaidMutation,
   useMarkInvoiceVoidMutation,
+  useResolveInvoiceRegularizationMutation,
   useSendInvoiceEmailMutation,
 } = invoicesApi;

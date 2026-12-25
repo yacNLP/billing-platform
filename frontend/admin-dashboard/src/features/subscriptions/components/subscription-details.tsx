@@ -8,14 +8,18 @@ import { useToast } from "@/components/admin/toast-provider";
 import { selectCanMutateBilling } from "@/features/auth/selectors";
 import { useGetCustomersQuery } from "@/features/customers/customers-api";
 import { useGetPlansQuery } from "@/features/plans/plans-api";
+import { ServiceChangePanel } from "@/features/subscriptions/components/service-change-panel";
+import { SubscriptionHistory } from "@/features/subscriptions/components/subscription-history";
 import type {
   BillingInterval,
+  Subscription,
   SubscriptionStatus,
 } from "@/features/subscriptions/types";
 import {
   useCancelSubscriptionMutation,
   useGetSubscriptionByIdQuery,
 } from "@/features/subscriptions/subscriptions-api";
+import { isInTrial } from "@/features/subscriptions/trial";
 import { useAppSelector } from "@/store/hooks";
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
@@ -40,6 +44,8 @@ const statusClassNameMap: Record<SubscriptionStatus, string> = {
     "inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700",
   PAST_DUE:
     "inline-flex rounded-full border border-red-200 bg-red-50 px-3 py-1 text-sm font-medium text-red-700",
+  SUSPENDED:
+    "inline-flex rounded-full border border-violet-200 bg-violet-50 px-3 py-1 text-sm font-medium text-violet-700",
 };
 
 function formatMoney(cents: number, currency: string): string {
@@ -56,6 +62,28 @@ function formatInterval(interval: BillingInterval, count: number): string {
   return `Every ${count} ${label}s`;
 }
 
+function getRenewalBehavior({
+  cancelAtPeriodEnd,
+  isReplaced,
+  status,
+}: Subscription): string {
+  if (status === "CANCELED" || status === "EXPIRED") {
+    return "Ended, never renews";
+  }
+
+  if (isReplaced) {
+    return "Replaced, never renews";
+  }
+
+  if (cancelAtPeriodEnd) {
+    return "Do not renew after current period";
+  }
+
+  return status === "SUSPENDED"
+    ? "Paused until a resumption is confirmed"
+    : "Renews automatically";
+}
+
 type SubscriptionDetailsProps = {
   id: number;
 };
@@ -68,6 +96,9 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
   const { data: plans } = useGetPlansQuery({ page: 1, pageSize: 100 });
   const [cancelMode, setCancelMode] = useState<
     "period_end" | "immediate" | null
+  >(null);
+  const [serviceChange, setServiceChange] = useState<
+    "suspend" | "resume" | null
   >(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [cancelSubscription, { isLoading: isCanceling }] =
@@ -119,9 +150,14 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
     );
   }
 
+  // A late payment does not stop the service, only a suspension does.
+  const isServiceMaintained =
+    data.status === "ACTIVE" || data.status === "PAST_DUE";
+  const isSuspended = data.status === "SUSPENDED";
+  const isEnded = data.status === "CANCELED" || data.status === "EXPIRED";
   const canScheduleCancellation =
-    data.status === "ACTIVE" && !data.cancelAtPeriodEnd;
-  const canImmediatelyCancel = data.status === "ACTIVE";
+    isServiceMaintained && !data.cancelAtPeriodEnd && !data.isReplaced;
+  const canImmediatelyCancel = isServiceMaintained || isSuspended;
   const showCancelActions =
     canMutateBilling && (canScheduleCancellation || canImmediatelyCancel);
   const customer = customers?.data.find((item) => item.id === data.customerId);
@@ -144,15 +180,53 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
     new Date(data.currentPeriodEnd),
   );
   const currentPeriodLabel = `${currentPeriodStartLabel} → ${currentPeriodEndLabel}`;
-  const renewalBehavior = data.cancelAtPeriodEnd
-    ? "Do not renew after current period"
-    : "Renews automatically";
-  const renewalSummary = data.cancelAtPeriodEnd
-    ? `Access remains active until ${currentPeriodEndLabel}.`
-    : `Next renewal is scheduled for ${currentPeriodEndLabel}.`;
-  const nextRenewalLabel = data.cancelAtPeriodEnd
-    ? "No renewal scheduled"
-    : currentPeriodEndLabel;
+  // While the trial runs, the current period is the trial itself.
+  const isTrial = isInTrial(data);
+  const willRenew =
+    isServiceMaintained && !data.cancelAtPeriodEnd && !data.isReplaced;
+  const renewalBehavior = getRenewalBehavior(data);
+  const nextRenewalLabel = willRenew
+    ? currentPeriodEndLabel
+    : "No renewal scheduled";
+  const renewalSummary = getRenewalSummary();
+
+  function getRenewalSummary(): string {
+    if (data?.isReplaced) {
+      return "The customer has a newer subscription. This one is no longer billed, and its unpaid invoices stay due.";
+    }
+
+    switch (data?.status) {
+      case "SUSPENDED":
+        return "The service is suspended: no new period is billed.";
+      case "PAST_DUE":
+        return "A payment is late. The service is maintained and billing continues.";
+      case "CANCELED":
+      case "EXPIRED":
+        return "This subscription has ended.";
+      default:
+        if (!willRenew) {
+          return `Access remains active until ${currentPeriodEndLabel}.`;
+        }
+
+        return isTrial
+          ? `Free trial until ${currentPeriodEndLabel}, then the first invoice is issued.`
+          : `Next renewal is scheduled for ${currentPeriodEndLabel}.`;
+    }
+  }
+
+  function getActionsDescription(): string {
+    if (isEnded) {
+      return "This subscription has ended.";
+    }
+
+    if (data?.isReplaced) {
+      return "A newer subscription replaced this one: it can only be canceled.";
+    }
+
+    return isSuspended
+      ? "Confirm the resumption once the service is back, or end the subscription for good."
+      : `Cancel at period end keeps access until ${currentPeriodEndLabel}. Cancel immediately ends the subscription now.`;
+  }
 
   return (
     <main className="pb-8 pt-2">
@@ -168,6 +242,16 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
             <span className={statusClassNameMap[data.status]}>
               {data.status}
             </span>
+            {isTrial ? (
+              <span className="inline-flex rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">
+                Trial
+              </span>
+            ) : null}
+            {data.isReplaced ? (
+              <span className="inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-sm font-medium text-slate-600">
+                Replaced
+              </span>
+            ) : null}
             {data.cancelAtPeriodEnd ? (
               <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">
                 Scheduled cancellation
@@ -209,6 +293,8 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
               <DetailItem label="Renewal behavior" value={renewalBehavior} />
               <DetailItem label="Start date" value={startDateLabel} />
             </DetailSection>
+
+            <SubscriptionHistory id={data.id} />
           </div>
 
           <aside className="space-y-6">
@@ -242,9 +328,7 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
                     Subscription actions
                   </h3>
                   <p className="text-sm leading-6 text-slate-600">
-                    Cancel at period end keeps access until{" "}
-                    {currentPeriodEndLabel}. Cancel immediately ends the
-                    subscription now.
+                    {getActionsDescription()}
                   </p>
                 </div>
 
@@ -254,7 +338,15 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
                   </p>
                 ) : null}
 
-                {canMutateBilling && cancelMode ? (
+                {serviceChange ? (
+                  <div className="mt-5">
+                    <ServiceChangePanel
+                      change={serviceChange}
+                      onClose={() => setServiceChange(null)}
+                      subscriptionId={data.id}
+                    />
+                  </div>
+                ) : cancelMode ? (
                   <div className="mt-5">
                     <ConfirmActionPanel
                       confirmLabel="Confirm"
@@ -277,7 +369,20 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
                     />
                   </div>
                 ) : showCancelActions ? (
-                  <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                  <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                    {data.isReplaced ? null : (
+                      <button
+                        className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm font-medium text-violet-800 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60"
+                        disabled={isCanceling}
+                        onClick={() =>
+                          setServiceChange(isSuspended ? "resume" : "suspend")
+                        }
+                        type="button"
+                      >
+                        {isSuspended ? "Resume" : "Suspend"}
+                      </button>
+                    )}
+
                     {canScheduleCancellation ? (
                       <button
                         className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60"

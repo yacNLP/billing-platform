@@ -6,9 +6,12 @@ export type SubscriptionsByPlan = {
 };
 
 export type AnalyticsSummary = {
+  /** The amounts add up all of these, without any conversion. */
+  currencies: string[];
   totalCustomers: number;
   activeSubscriptions: number;
   pastDueSubscriptions: number;
+  suspendedSubscriptions: number;
   issuedInvoices: number;
   paidInvoices: number;
   overdueInvoices: number;
@@ -19,6 +22,11 @@ export type AnalyticsSummary = {
   failedPayments: number;
   successfulPayments: number;
   paymentSuccessRate: number;
+  /** Active and past due subscriptions. */
   estimatedMrr: number;
+  activeMrr: number;
+  pastDueMrr: number;
+  /** Not part of the estimated MRR. */
+  suspendedMrr: number;
   subscriptionsByPlan: SubscriptionsByPlan[];
 };

@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  Max,
   Min,
 } from 'class-validator';
 
@@ -19,6 +20,7 @@ export class ProductsQueryDto {
   @Type(() => Number)
   @IsInt()
   @IsPositive()
+  @Max(100)
   pageSize?: number = 20; // nombre d’éléments par page
 
   @IsOptional()

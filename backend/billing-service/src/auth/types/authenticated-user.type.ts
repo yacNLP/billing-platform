@@ -4,4 +4,5 @@ export type AuthenticatedUser = {
   id: number;
   tenantId: number;
   role: Role;
+  tokenVersion: number;
 };

@@ -5,17 +5,29 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Invoice, InvoiceStatus, Prisma } from '@prisma/client';
+import {
+  Invoice,
+  InvoiceStatus,
+  Prisma,
+  RegularizationResolution,
+} from '@prisma/client';
 import { Paginated } from '../common/dto/paginated.type';
 import { errorMessage } from '../common/error.util';
+import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
 import type { JobSummary } from '../admin-jobs/job-summary.type';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { SubscriptionRecoveryService } from '../subscriptions/subscription-recovery.service';
+import { InvoiceRegularizationService } from './invoice-regularization.service';
+import { nextInvoiceNumber } from './invoice-number';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
 import { InvoicesQueryDto } from './dto/invoices-query.dto';
+
+const INVOICE_CHANGED_MESSAGE =
+  'Invoice was updated by another operation. Reload it and try again.';
 
 @Injectable()
 export class InvoicesService {
@@ -25,6 +37,8 @@ export class InvoicesService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContext,
     private readonly auditLogs: AuditLogsService,
+    private readonly subscriptionRecovery: SubscriptionRecoveryService,
+    private readonly regularization: InvoiceRegularizationService,
   ) {}
 
   async create(dto: CreateInvoiceDto): Promise<Invoice> {
@@ -91,30 +105,41 @@ export class InvoicesService {
       );
     }
 
-    const overlappingInvoice = await this.prisma.invoice.findFirst({
-      where: {
-        tenantId,
-        subscriptionId: subscription.id,
-        periodStart: {
-          lt: periodEnd,
-        },
-        periodEnd: {
-          gt: periodStart,
-        },
-      },
-    });
-
-    if (overlappingInvoice) {
-      throw new ConflictException(
-        'Invoice period overlaps an existing invoice for this subscription',
+    // Compared by day, because the dashboard sends dates without a time.
+    if (
+      subscription.trialEnd &&
+      periodStart < startOfUtcDay(subscription.trialEnd)
+    ) {
+      throw new BadRequestException(
+        `The free trial of this subscription, until ${subscription.trialEnd.toISOString()}, cannot be billed`,
       );
     }
 
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const invoiceNumber = await this.generateInvoiceNumber(tenantId, attempt);
+    try {
+      const created = await this.prisma.$transaction(async (tx) => {
+        const invoiceNumber = await nextInvoiceNumber(tx, tenantId);
 
-      try {
-        const created = await this.prisma.invoice.create({
+        // Checked under the lock taken by nextInvoiceNumber, so that two
+        // concurrent requests cannot both bill overlapping periods.
+        await this.assertNotSuspended(tx, subscription.id, periodStart);
+
+        const overlappingInvoice = await tx.invoice.findFirst({
+          where: {
+            tenantId,
+            subscriptionId: subscription.id,
+            periodStart: { lt: periodEnd },
+            periodEnd: { gt: periodStart },
+          },
+          select: { id: true },
+        });
+
+        if (overlappingInvoice) {
+          throw new ConflictException(
+            'Invoice period overlaps an existing invoice for this subscription',
+          );
+        }
+
+        return tx.invoice.create({
           data: {
             tenantId,
             subscriptionId: subscription.id,
@@ -130,81 +155,33 @@ export class InvoicesService {
             dueAt,
           },
         });
+      });
 
-        this.logger.log(
-          `created invoice id=${created.id} invoiceNumber=${created.invoiceNumber} customerId=${created.customerId} subscriptionId=${created.subscriptionId} tenantId=${tenantId}`,
-        );
-        await this.auditLogs.record({
-          action: AuditLogAction.InvoiceCreated,
-          entityType: AuditLogEntityType.Invoice,
-          entityId: created.id,
-          metadata: {
-            customerId: created.customerId,
-            subscriptionId: created.subscriptionId,
-            invoiceNumber: created.invoiceNumber,
-            amountDue: created.amountDue,
-            currency: created.currency,
-            periodStart: created.periodStart.toISOString(),
-            periodEnd: created.periodEnd.toISOString(),
-          },
-        });
+      this.logger.log(
+        `created invoice id=${created.id} invoiceNumber=${created.invoiceNumber} customerId=${created.customerId} subscriptionId=${created.subscriptionId} tenantId=${tenantId}`,
+      );
+      await this.auditLogs.record({
+        action: AuditLogAction.InvoiceCreated,
+        entityType: AuditLogEntityType.Invoice,
+        entityId: created.id,
+        metadata: {
+          customerId: created.customerId,
+          subscriptionId: created.subscriptionId,
+          invoiceNumber: created.invoiceNumber,
+          amountDue: created.amountDue,
+          currency: created.currency,
+          periodStart: created.periodStart.toISOString(),
+          periodEnd: created.periodEnd.toISOString(),
+        },
+      });
 
-        return created;
-      } catch (e: unknown) {
-        if (e instanceof Prisma.PrismaClientKnownRequestError) {
-          if (e.code === 'P2002') {
-            const target = Array.isArray(e.meta?.target) ? e.meta.target : [];
-
-            if (
-              target.includes('tenantId') &&
-              target.includes('subscriptionId') &&
-              target.includes('periodStart') &&
-              target.includes('periodEnd')
-            ) {
-              throw new ConflictException(
-                'Invoice already exists for this subscription period',
-              );
-            }
-
-            this.logger.warn(
-              `duplicate invoiceNumber=${invoiceNumber} tenantId=${tenantId}`,
-            );
-
-            if (attempt < 2) {
-              continue;
-            }
-
-            throw new ConflictException('Invoice number already exists');
-          }
-
-          if (e.code === 'P2003') {
-            throw new BadRequestException(
-              'Invalid customerId or subscriptionId',
-            );
-          }
-        }
-
-        this.logger.error(
-          `create invoice failed customerId=${dto.customerId} subscriptionId=${dto.subscriptionId}: ${errorMessage(e)}`,
-        );
-        throw e;
-      }
+      return created;
+    } catch (e: unknown) {
+      this.logger.error(
+        `create invoice failed customerId=${dto.customerId} subscriptionId=${dto.subscriptionId}: ${errorMessage(e)}`,
+      );
+      throw e;
     }
-
-    throw new ConflictException('Invoice number already exists');
-  }
-
-  private async generateInvoiceNumber(
-    tenantId: number,
-    offset = 0,
-  ): Promise<string> {
-    const total = await this.prisma.invoice.count({
-      where: {
-        tenantId,
-      },
-    });
-
-    return `INV-${tenantId}-${String(total + 1 + offset).padStart(6, '0')}`;
   }
 
   async findAll(query: InvoicesQueryDto): Promise<Paginated<Invoice>> {
@@ -274,6 +251,7 @@ export class InvoicesService {
         where: {
           id: invoice.id,
           tenantId,
+          status: { in: [InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE] },
         },
         data: {
           status: InvoiceStatus.PAID,
@@ -283,8 +261,7 @@ export class InvoicesService {
       });
 
       if (result.count === 0) {
-        this.logger.warn(`Invoice with id=${id} not found`);
-        throw new NotFoundException(`Invoice with id=${id} not found`);
+        throw new ConflictException(INVOICE_CHANGED_MESSAGE);
       }
 
       const updated = await this.findInvoiceOrThrow(invoice.id, tenantId);
@@ -304,6 +281,8 @@ export class InvoicesService {
           currency: updated.currency,
         },
       });
+
+      await this.subscriptionRecovery.recoverIfSettled(updated.subscriptionId);
 
       return updated;
     } catch (e: unknown) {
@@ -332,26 +311,42 @@ export class InvoicesService {
       throw new BadRequestException('Only issued invoices can be voided');
     }
 
+    if (invoice.amountPaid > 0) {
+      throw new ConflictException(
+        'An invoice with a recorded payment cannot be voided',
+      );
+    }
+
     const now = new Date();
 
     try {
-      const result = await this.prisma.invoice.updateMany({
-        where: {
-          id: invoice.id,
-          tenantId,
-        },
-        data: {
-          status: InvoiceStatus.VOID,
-          amountPaid: 0,
-          paidAt: null,
-          voidedAt: now,
-        },
-      });
+      await this.prisma.$transaction(async (tx) => {
+        await lockTenant(tx, tenantId);
+        const result = await tx.invoice.updateMany({
+          where: {
+            id: invoice.id,
+            tenantId,
+            status: InvoiceStatus.ISSUED,
+            amountPaid: 0,
+          },
+          data: {
+            status: InvoiceStatus.VOID,
+            voidedAt: now,
+          },
+        });
 
-      if (result.count === 0) {
-        this.logger.warn(`Invoice with id=${id} not found`);
-        throw new NotFoundException(`Invoice with id=${id} not found`);
-      }
+        if (result.count === 0) {
+          throw new ConflictException(INVOICE_CHANGED_MESSAGE);
+        }
+
+        // Voiding is one of the decisions that a regularization waits for.
+        await this.regularization.resolvePending(
+          tx,
+          invoice,
+          RegularizationResolution.VOIDED,
+          null,
+        );
+      });
 
       const updated = await this.findInvoiceOrThrow(invoice.id, tenantId);
 
@@ -411,6 +406,7 @@ export class InvoicesService {
         where: {
           id: invoice.id,
           tenantId,
+          status: InvoiceStatus.ISSUED,
         },
         data: {
           status: InvoiceStatus.OVERDUE,
@@ -418,8 +414,7 @@ export class InvoicesService {
       });
 
       if (result.count === 0) {
-        this.logger.warn(`Invoice with id=${id} not found`);
-        throw new NotFoundException(`Invoice with id=${id} not found`);
+        throw new ConflictException(INVOICE_CHANGED_MESSAGE);
       }
 
       const updated = await this.findInvoiceOrThrow(invoice.id, tenantId);
@@ -498,7 +493,31 @@ export class InvoicesService {
       scanned,
       updated: result.count,
       skipped: scanned - result.count,
+      failed: 0,
     };
+  }
+
+  /** A period that starts while the service is suspended is not billed. */
+  private async assertNotSuspended(
+    tx: Prisma.TransactionClient,
+    subscriptionId: number,
+    periodStart: Date,
+  ): Promise<void> {
+    const suspension = await tx.subscriptionSuspension.findFirst({
+      where: {
+        tenantId: this.tenantContext.getTenantId(),
+        subscriptionId,
+        suspendedAt: { lte: periodStart },
+        OR: [{ endedAt: null }, { endedAt: { gt: periodStart } }],
+      },
+      select: { id: true },
+    });
+
+    if (suspension) {
+      throw new ConflictException(
+        'The service was suspended when this period starts, so it cannot be billed',
+      );
+    }
   }
 
   private async findInvoiceOrThrow(
@@ -518,4 +537,10 @@ export class InvoicesService {
 
     return invoice;
   }
+}
+
+function startOfUtcDay(date: Date): Date {
+  return new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+  );
 }

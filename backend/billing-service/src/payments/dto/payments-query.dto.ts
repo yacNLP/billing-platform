@@ -1,6 +1,13 @@
 import { PaymentStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsPositive, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsPositive,
+  Max,
+  Min,
+} from 'class-validator';
 
 export class PaymentsQueryDto {
   @IsOptional()
@@ -29,5 +36,6 @@ export class PaymentsQueryDto {
   @Type((): NumberConstructor => Number)
   @IsInt()
   @Min(1)
+  @Max(100)
   pageSize?: number = 20;
 }
