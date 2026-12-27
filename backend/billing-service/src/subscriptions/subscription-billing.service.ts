@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma, Subscription, SubscriptionStatus } from '@prisma/client';
 import type { JobSummary } from '../admin-jobs/job-summary.type';
+import { AuditLogAction } from '../audit-logs/audit-log-action';
+import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { assertConfirmed, confirmationOf } from '../common/confirmation';
 import { errorMessage } from '../common/error.util';
 import { BatchResult, processEach, summarize } from '../common/process-each';
@@ -9,17 +11,21 @@ import { TenantContext } from '../common/tenant/tenant.context';
 import { issueInvoice, subscriptionLineText } from '../invoices/issue-invoice';
 import { PrismaService } from '../prisma.service';
 import { getPaymentTermsDays } from '../tenant-settings/payment-terms';
-import {
-  addDays,
-  BillingPeriod,
-  findBlockingInvoice,
-  periodsStartedBefore,
-} from './billing-period';
+import { addDays, BillingPeriod, findBlockingInvoice } from './billing-period';
 import type {
   BillingPreview,
   BillingPreviewItem,
 } from './billing-preview.type';
-import { getInvoiceTotals } from './invoice-total';
+import { type GetTotals, getInvoiceTotals } from './invoice-total';
+import {
+  nextPeriods,
+  priceOf,
+  TERMS,
+  termsOf,
+  withWaitingChange,
+  type WithTerms,
+} from './subscription-terms';
+import { changeEntry } from './change-entry';
 import { hasStarted, isTrialPeriod } from './subscription-trial';
 
 /**
@@ -64,6 +70,7 @@ export class SubscriptionBillingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContext,
+    private readonly auditLogs: AuditLogsService,
   ) {}
 
   /** What the renewal job would bill, including the catch-ups. */
@@ -79,7 +86,7 @@ export class SubscriptionBillingService {
   async previewCatchUps(now = new Date()): Promise<BillingPreviewItem[]> {
     const { items } = await this.preview(
       (await this.findRenewable(now)).filter(
-        (subscription) => periodsStartedBefore(subscription, now, 2).length > 1,
+        (subscription) => nextPeriods(subscription, now, 2).length > 1,
       ),
       renewalPeriods(now),
       assertCurrentPeriodBilled,
@@ -128,7 +135,7 @@ export class SubscriptionBillingService {
       'subscription renewal',
       this.logger,
       async (subscription) => {
-        if (periodsStartedBefore(subscription, now, 2).length > 1) {
+        if (nextPeriods(subscription, now, 2).length > 1) {
           return false;
         }
 
@@ -182,19 +189,20 @@ export class SubscriptionBillingService {
     return this.prisma.$transaction(
       async (tx) => {
         await lockTenant(tx, tenantId);
-        let current: Subscription | null = await tx.subscription.findFirst({
+        let current: WithTerms | null = await tx.subscription.findFirst({
           where: {
             ...this.renewableWhere(),
             id,
             currentPeriodEnd: { lt: now },
           },
+          include: TERMS,
         });
         const isUnchanged =
           current !== null &&
           confirmationOf(
             this.previewItem(
               current,
-              (await getInvoiceTotals(tx, tenantId, [current]))(current),
+              await getInvoiceTotals(tx, tenantId, [current]),
               renewalPeriods(now),
               await this.findInvoices(tx, [current]),
               assertCurrentPeriodBilled,
@@ -267,41 +275,85 @@ export class SubscriptionBillingService {
    */
   async renewOnePeriod(
     tx: Prisma.TransactionClient,
-    subscription: Subscription,
-  ): Promise<Subscription | null> {
-    const [period] = periodsStartedBefore(subscription, new Date(), 1);
-
-    if (!period) {
-      return null;
-    }
-
+    { id, tenantId, currentPeriodEnd }: Subscription,
+  ): Promise<WithTerms | null> {
     // Before the subscription, in the same order as every other operation, so
     // that two of them cannot wait for each other.
-    await lockTenant(tx, subscription.tenantId);
-
-    const data = {
-      currentPeriodStart: period.periodStart,
-      currentPeriodEnd: period.periodEnd,
-    };
-    const { count } = await tx.subscription.updateMany({
+    await lockTenant(tx, tenantId);
+    const subscription = await tx.subscription.findFirst({
       where: {
-        id: subscription.id,
-        tenantId: subscription.tenantId,
+        id,
+        tenantId,
         status: { in: BILLED_STATUSES },
         cancelAtPeriodEnd: false,
-        currentPeriodEnd: subscription.currentPeriodEnd,
+        currentPeriodEnd,
       },
-      data,
+      include: TERMS,
     });
+    const [period] = subscription
+      ? nextPeriods(subscription, new Date(), 1)
+      : [];
 
-    if (count === 0) {
+    if (!subscription || !period) {
       return null;
     }
 
-    const renewed = { ...subscription, ...data };
+    const renewed = await this.applyWaitingChange(
+      tx,
+      subscription,
+      period.periodStart,
+      {
+        currentPeriodStart: period.periodStart,
+        currentPeriodEnd: period.periodEnd,
+      },
+    );
     await this.issueInvoiceForCurrentPeriod(tx, renewed);
 
     return renewed;
+  }
+
+  /**
+   * Moves a locked subscription to a new period, with the change of plan or
+   * quantity that was waiting for it.
+   */
+  async applyWaitingChange(
+    tx: Prisma.TransactionClient,
+    subscription: WithTerms,
+    effectiveAt: Date,
+    data: Prisma.SubscriptionUncheckedUpdateInput,
+  ): Promise<WithTerms> {
+    const [change] = subscription.changes;
+
+    if (change) {
+      await tx.subscriptionChange.update({
+        where: { id: change.id },
+        data: { appliedAt: new Date(), effectiveAt },
+      });
+    }
+
+    const updated = await tx.subscription.update({
+      where: { id: subscription.id, tenantId: subscription.tenantId },
+      data: {
+        ...(change
+          ? {
+              ...termsOf(change),
+              billingAnchor: withWaitingChange(subscription).billingAnchor,
+            }
+          : {}),
+        ...data,
+      },
+      include: TERMS,
+    });
+
+    if (change) {
+      await this.auditLogs.recordIn(tx, [
+        changeEntry(AuditLogAction.SubscriptionChanged, change, {
+          effectiveAt: effectiveAt.toISOString(),
+        }),
+      ]);
+    }
+
+    return updated;
   }
 
   /** Issues the invoice of the current period, unless it is already billed. */
@@ -326,13 +378,18 @@ export class SubscriptionBillingService {
     }
 
     const issuedAt = new Date();
-    const { plan, customer } = await tx.subscription.findUniqueOrThrow({
-      where: { id: subscription.id },
-      select: {
-        plan: { select: { name: true } },
-        customer: { select: { locale: true } },
-      },
-    });
+    const { plan, customer, ...terms } =
+      await tx.subscription.findUniqueOrThrow({
+        where: { id: subscription.id },
+        select: {
+          plan: { select: { name: true } },
+          customer: { select: { locale: true } },
+          amountSnapshot: true,
+          quantity: true,
+          discounts: true,
+        },
+      });
+    const price = priceOf(terms, period.periodStart);
 
     await issueInvoice(tx, {
       tenantId,
@@ -345,8 +402,9 @@ export class SubscriptionBillingService {
       lines: [
         {
           description: subscriptionLineText(plan.name, period, customer.locale),
-          quantity: 1,
-          unitAmount: subscription.amountSnapshot,
+          quantity: price.quantity,
+          unitAmount: price.unitAmount,
+          discountAmount: price.discountAmount,
         },
       ],
     });
@@ -368,6 +426,7 @@ export class SubscriptionBillingService {
       where: {
         tenantId: subscription.tenantId,
         subscriptionId: subscription.id,
+        subscriptionChangeId: null,
         periodStart: { lt: periods[periods.length - 1].periodEnd },
         periodEnd: { gt: periods[0].periodStart },
       },
@@ -398,6 +457,7 @@ export class SubscriptionBillingService {
           where: {
             tenantId: this.tenantContext.getTenantId(),
             subscriptionId: { in: batch.map(({ id }) => id) },
+            subscriptionChangeId: null,
             periodEnd: { gt: new Date(oldestStart) },
           },
           select: INVOICED_PERIOD,
@@ -409,8 +469,8 @@ export class SubscriptionBillingService {
   }
 
   private async preview(
-    subscriptions: Subscription[],
-    getPeriods: (subscription: Subscription) => BillingPeriod[],
+    subscriptions: WithTerms[],
+    getPeriods: (subscription: WithTerms) => BillingPeriod[],
     check?: typeof assertCurrentPeriodBilled,
   ): Promise<BillingPreview> {
     const invoices = new Map<number, InvoicedPeriod[]>();
@@ -425,7 +485,7 @@ export class SubscriptionBillingService {
       }
     }
 
-    const getInvoiceTotal = await getInvoiceTotals(
+    const getTotals = await getInvoiceTotals(
       this.prisma,
       this.tenantContext.getTenantId(),
       subscriptions,
@@ -433,7 +493,7 @@ export class SubscriptionBillingService {
     const items = subscriptions.map((subscription) =>
       this.previewItem(
         subscription,
-        getInvoiceTotal(subscription),
+        getTotals,
         getPeriods,
         invoices.get(subscription.id) ?? [],
         check,
@@ -467,9 +527,9 @@ export class SubscriptionBillingService {
   }
 
   private previewItem(
-    subscription: Subscription,
-    amount: number,
-    getPeriods: (subscription: Subscription) => BillingPeriod[],
+    subscription: WithTerms,
+    getTotals: GetTotals,
+    getPeriods: (subscription: WithTerms) => BillingPeriod[],
     invoices: InvoicedPeriod[],
     check?: typeof assertCurrentPeriodBilled,
   ): BillingPreviewItem {
@@ -489,6 +549,15 @@ export class SubscriptionBillingService {
       const allPeriods = getPeriods(subscription);
       const periods = allPeriods.slice(0, MAX_PERIODS_PER_RUN);
       const toBill = unbilledPeriods(invoices, periods);
+      const amountOf = ({ periodStart }: BillingPeriod) => {
+        const terms =
+          periodStart < subscription.currentPeriodEnd
+            ? subscription
+            : withWaitingChange(subscription);
+        const price = priceOf(terms, periodStart);
+
+        return getTotals(subscription, price.amount).amount;
+      };
 
       return {
         ...item,
@@ -496,7 +565,7 @@ export class SubscriptionBillingService {
         hasMore: allPeriods.length > periods.length,
         invoices: toBill.map((period) => ({
           ...period,
-          amount,
+          amount: amountOf(period),
           currency: subscription.currencySnapshot,
         })),
         alreadyBilledPeriods: periods.length - toBill.length,
@@ -515,15 +584,17 @@ export class SubscriptionBillingService {
     }
   }
 
-  private async findBilled(): Promise<Subscription[]> {
+  private async findBilled(): Promise<WithTerms[]> {
     return this.prisma.subscription.findMany({
+      include: TERMS,
       where: this.billedWhere(),
       orderBy: [{ currentPeriodEnd: 'asc' }, { id: 'asc' }],
     });
   }
 
-  private async findRenewable(now: Date): Promise<Subscription[]> {
+  private async findRenewable(now: Date): Promise<WithTerms[]> {
     return this.prisma.subscription.findMany({
+      include: TERMS,
       where: {
         ...this.renewableWhere(),
         currentPeriodEnd: { lt: now },
@@ -572,8 +643,8 @@ function assertCurrentPeriodBilled(
 
 /** One more than a run bills, to tell that others remain. */
 function renewalPeriods(now: Date) {
-  return (subscription: Subscription) =>
-    periodsStartedBefore(subscription, now, MAX_PERIODS_PER_RUN + 1);
+  return (subscription: WithTerms) =>
+    nextPeriods(subscription, now, MAX_PERIODS_PER_RUN + 1);
 }
 
 function currentBillablePeriods(subscription: Subscription): BillingPeriod[] {

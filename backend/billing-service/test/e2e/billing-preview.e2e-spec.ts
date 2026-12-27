@@ -293,12 +293,13 @@ describe('Billing previews e2e', () => {
         200,
       );
       const preview = res.body as {
-        amount: number;
-        periodsToBill: Period[];
+        periodsToBill: (Period & { amount: number })[];
         paymentTermsDays: number;
       };
-      expect(preview).toMatchObject({ amount: 1000, paymentTermsDays: 30 });
-      expect(preview.periodsToBill).toHaveLength(3);
+      expect(preview).toMatchObject({ paymentTermsDays: 30 });
+      expect(preview.periodsToBill.map(({ amount }) => amount)).toEqual([
+        1000, 1000, 1000,
+      ]);
 
       await suspend(id, effectiveAt);
 
@@ -306,12 +307,12 @@ describe('Billing previews e2e', () => {
         (i) => !known.includes(i.id),
       );
       expect(
-        issued.map(({ periodStart, periodEnd }) => ({
+        issued.map(({ periodStart, periodEnd, amountDue }) => ({
           periodStart,
           periodEnd,
+          amount: amountDue,
         })),
       ).toEqual(preview.periodsToBill);
-      expect(issued.every((i) => i.amountDue === preview.amount)).toBe(true);
     });
   });
 

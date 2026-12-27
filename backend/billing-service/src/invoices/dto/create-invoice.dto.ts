@@ -35,6 +35,13 @@ export class InvoiceLineDto {
   @Max(2_147_483_647)
   unitAmount!: number;
 
+  /** Taken off the whole line, without VAT, in minor units. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(2_147_483_647)
+  discountAmount?: number;
+
   /** In basis points: 2000 is 20%. The usual rate of the company when absent. */
   @IsOptional()
   @IsInt()

@@ -45,6 +45,7 @@ const INVOICE_LINKS = {
       id: true,
       status: true,
       amountSnapshot: true,
+      quantity: true,
       currencySnapshot: true,
       intervalSnapshot: true,
       intervalCountSnapshot: true,
@@ -212,6 +213,8 @@ export class InvoicesService {
           where: {
             tenantId,
             subscriptionId: subscription.id,
+            // What a change added is not the period itself.
+            subscriptionChangeId: null,
             periodStart: { lt: periodEnd },
             periodEnd: { gt: periodStart },
             // The period of a canceled invoice can be billed again, to correct it.
@@ -588,6 +591,17 @@ function linesOf(
     if (dto.lines.some(({ vatRate }) => vatRate) && !vatRegime) {
       throw new BadRequestException(
         'Choose the VAT regime of the company before a rate',
+      );
+    }
+
+    if (
+      dto.lines.some(
+        ({ discountAmount = 0, quantity, unitAmount }) =>
+          discountAmount >= quantity * unitAmount,
+      )
+    ) {
+      throw new BadRequestException(
+        'The discount must be lower than the price of the line',
       );
     }
 

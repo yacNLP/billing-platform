@@ -72,6 +72,19 @@ export class SubscriptionStatusService {
 
       changed += rows.length;
 
+      // There is no next period for them to wait for.
+      if (LAST_SUSPENSION_REASONS[data.status]) {
+        await tx.subscriptionChange.updateMany({
+          where: {
+            tenantId,
+            subscriptionId: { in: rows.map(({ id }) => id) },
+            appliedAt: null,
+            canceledAt: null,
+          },
+          data: { canceledAt: new Date() },
+        });
+      }
+
       if (
         statusBefore === SubscriptionStatus.SUSPENDED &&
         suspensionEndReason

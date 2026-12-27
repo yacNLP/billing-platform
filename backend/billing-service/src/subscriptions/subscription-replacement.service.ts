@@ -8,7 +8,7 @@ import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { assertConfirmed, confirmationOf } from '../common/confirmation';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
-import { periodsStartedBefore } from './billing-period';
+import { nextPeriods, TERMS } from './subscription-terms';
 import { getOutstandingDebts, OutstandingDebt } from './outstanding-debt';
 import { Contract, liveContract } from './live-statuses';
 import { MAX_PERIODS_PER_RUN } from './subscription-billing.service';
@@ -133,7 +133,7 @@ export class SubscriptionReplacementService {
         ...liveContract(tenantId, { customerId, productId }),
         status: { in: REPLACEABLE_STATUSES },
       },
-      include: { plan: { select: { name: true } } },
+      include: { ...TERMS, plan: { select: { name: true } } },
       orderBy: { id: 'asc' },
     });
     const now = new Date();
@@ -152,7 +152,7 @@ export class SubscriptionReplacementService {
         status,
         currentPeriodEnd,
         unbilledPeriods: isBilled
-          ? periodsStartedBefore(subscription, now, MAX_PERIODS_PER_RUN).length
+          ? nextPeriods(subscription, now, MAX_PERIODS_PER_RUN).length
           : 0,
         outstanding: await getOutstandingDebts(client, tenantId, id),
       });

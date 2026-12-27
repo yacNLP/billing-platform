@@ -5,8 +5,10 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  ValidateNested,
 } from 'class-validator';
 import { IsBusinessDate } from '../../common/validation/is-business-date.decorator';
+import { DiscountDto, IsQuantity } from './subscription-price.dto';
 
 export class CreateSubscriptionDto {
   @Type((): NumberConstructor => Number)
@@ -18,6 +20,16 @@ export class CreateSubscriptionDto {
   @IsInt()
   @IsPositive()
   planId!: number;
+
+  /** 1 when absent. */
+  @IsOptional()
+  @IsQuantity()
+  quantity?: number;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => DiscountDto)
+  discount?: DiscountDto;
 
   @IsOptional()
   @IsBusinessDate()

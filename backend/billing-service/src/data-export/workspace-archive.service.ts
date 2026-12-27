@@ -174,6 +174,10 @@ export class WorkspaceArchiveService {
       products: read((args) => prisma.product.findMany(args)),
       plans: read((args) => prisma.plan.findMany(args)),
       subscriptions: read((args) => prisma.subscription.findMany(args)),
+      'subscription-changes': read((args) =>
+        prisma.subscriptionChange.findMany(args),
+      ),
+      discounts: read((args) => prisma.subscriptionDiscount.findMany(args)),
       suspensions: read((args) =>
         prisma.subscriptionSuspension.findMany({
           ...args,

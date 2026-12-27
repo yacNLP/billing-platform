@@ -217,6 +217,12 @@ describe('Route permissions e2e', () => {
     const bodies: Record<string, unknown> = {
       'PATCH /subscriptions/:id/suspend': change,
       'PATCH /subscriptions/:id/resume': change,
+      'POST /subscriptions/:id/changes': {
+        when: 'NOW',
+        quantity: 2,
+        confirmation: 'none',
+      },
+      'PUT /subscriptions/:id/discount': { rate: 1000 },
       'PATCH /invoices/:id/regularization': {
         resolution: 'KEPT_DUE',
         note: 'Note',
@@ -252,7 +258,9 @@ describe('Route permissions e2e', () => {
       const [prefix] = path.split('/:');
       const query = path.endsWith('-preview')
         ? `?effectiveAt=${effectiveAt}`
-        : '';
+        : path.endsWith('/changes/preview')
+          ? '?when=NOW&quantity=2'
+          : '';
       const url =
         path.replace(/:\w+/, String(ids[prefix])).replace(/:\w+/, '1') + query;
       results[name] = await statusOf(stranger.admin, method, url, bodies[name]);

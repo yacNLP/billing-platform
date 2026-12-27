@@ -8,6 +8,8 @@ export type InvoiceLineInput = {
   quantity: number;
   /** Without VAT, in minor units. */
   unitAmount: number;
+  /** Taken off the line, without VAT. */
+  discountAmount?: number;
   /** In basis points. The usual rate of the company when absent. */
   vatRate?: number;
 };
@@ -16,6 +18,8 @@ type InvoiceInput = {
   tenantId: number;
   customerId: number;
   subscriptionId: number;
+  /** When it completes the invoice of the period after a change. */
+  subscriptionChangeId?: number;
   currency: string;
   periodStart: Date;
   periodEnd: Date;
@@ -44,7 +48,8 @@ export async function issueInvoice(
     description: line.description,
     quantity: line.quantity,
     unitAmount: line.unitAmount,
-    amount: line.quantity * line.unitAmount,
+    discountAmount: line.discountAmount ?? 0,
+    amount: line.quantity * line.unitAmount - (line.discountAmount ?? 0),
     vatRate: vatRateOf(tax, line.vatRate),
   }));
   const totals = totalsOf(lines);
@@ -76,6 +81,14 @@ export function subscriptionLineText(
   period: { periodStart: Date; periodEnd: Date },
   locale: string,
 ): string {
+  return `${planName}, ${periodText(period, locale)}`;
+}
+
+/** The first and the last day of a period, in the language of the customer. */
+export function periodText(
+  period: { periodStart: Date; periodEnd: Date },
+  locale: string,
+): string {
   const format = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', {
     dateStyle: 'short',
     timeZone: 'UTC',
@@ -84,7 +97,5 @@ export function subscriptionLineText(
     format.format(date),
   );
 
-  return locale === 'en'
-    ? `${planName}, from ${from} to ${to}`
-    : `${planName}, du ${from} au ${to}`;
+  return locale === 'en' ? `from ${from} to ${to}` : `du ${from} au ${to}`;
 }

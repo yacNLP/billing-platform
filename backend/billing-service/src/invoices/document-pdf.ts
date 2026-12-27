@@ -11,6 +11,8 @@ export type DocumentLine = {
   /** Null on a credit note, which credits a part of a line. */
   quantity: number | null;
   unitAmount: number | null;
+  /** Taken off the line. The credit notes work on what is left of it. */
+  discountAmount: number;
   amount: number;
   vatRate: number | null;
 };
@@ -69,6 +71,7 @@ export const LABELS = {
     capital: (amount: string) => `au capital de ${amount}`,
     register: (city: string, siren: string) => `RCS ${city} ${siren}`,
     description: 'Désignation',
+    discount: (amount: string) => `Remise : −${amount}`,
     quantity: 'Qté',
     unitAmount: 'PU HT',
     unitAmountNoVat: 'Prix unitaire',
@@ -117,6 +120,7 @@ export const LABELS = {
     capital: (amount: string) => `with a share capital of ${amount}`,
     register: (city: string, siren: string) => `RCS ${city} ${siren}`,
     description: 'Description',
+    discount: (amount: string) => `Discount: −${amount}`,
     quantity: 'Qty',
     unitAmount: 'Unit price',
     unitAmountNoVat: 'Unit price',
@@ -304,8 +308,11 @@ class DocumentWriter {
     this.writeTableHeader(columns);
 
     for (const line of this.document.lines) {
+      const description = line.discountAmount
+        ? `${line.description}\n${this.labels.discount(this.money(line.discountAmount))}`
+        : line.description;
       const cells = [
-        line.description,
+        description,
         ...(this.document.kind === 'invoice'
           ? [
               line.quantity === null ? '' : this.number(line.quantity),
@@ -319,7 +326,7 @@ class DocumentWriter {
         this.pdf
           .font('regular')
           .fontSize(9)
-          .heightOfString(line.description, { width: columns[0].width }) + 10;
+          .heightOfString(description, { width: columns[0].width }) + 10;
 
       if (this.pdf.y + height > BOTTOM) {
         this.pdf.addPage();

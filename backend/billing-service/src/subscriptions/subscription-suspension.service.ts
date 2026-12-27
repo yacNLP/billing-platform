@@ -18,12 +18,7 @@ import { assertConfirmed, confirmationOf } from '../common/confirmation';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
-import {
-  BillingPeriod,
-  firstPeriod,
-  isSamePeriod,
-  periodsStartedBefore,
-} from './billing-period';
+import { BillingPeriod, firstPeriod, isSamePeriod } from './billing-period';
 import { ConfirmServiceChangeDto } from './dto/service-change.dto';
 import { getPaymentTermsDays } from '../tenant-settings/payment-terms';
 import { getOutstandingDebts, OutstandingDebt } from './outstanding-debt';
@@ -34,6 +29,13 @@ import {
 } from './subscription-billing.service';
 import { SubscriptionStatusService } from './subscription-status.service';
 import { getInvoiceTotals } from './invoice-total';
+import {
+  nextPeriods,
+  priceOf,
+  TERMS,
+  withWaitingChange,
+  type WithTerms,
+} from './subscription-terms';
 import { isTrialPeriod } from './subscription-trial';
 
 const INVOICE_SUMMARY = {
@@ -56,15 +58,16 @@ type PreviewBase = {
   subscriptionId: number;
   status: SubscriptionStatus;
   effectiveAt: Date;
-  /** What each period is billed, VAT included. */
-  amount: number;
   currency: string;
   outstanding: OutstandingDebt[];
 };
 
+/** The amount includes the VAT. */
+type BilledPeriod = BillingPeriod & { amount: number };
+
 export type SuspensionPreview = PreviewBase & {
   /** Started before the suspension and not billed yet: issued on confirmation. */
-  periodsToBill: BillingPeriod[];
+  periodsToBill: BilledPeriod[];
   /** Days until the due date of these invoices. Null when none is issued. */
   paymentTermsDays: number | null;
   /** Started before the suspension: due in full, without proration. */
@@ -81,7 +84,7 @@ export type ResumptionPreview = PreviewBase & {
   cycle: 'KEPT' | 'NEW';
   currentPeriod: BillingPeriod;
   /** Issued on confirmation, for a new cycle only. */
-  periodToBill: BillingPeriod | null;
+  periodToBill: BilledPeriod | null;
   /** Days until the due date of this invoice. Null when none is issued. */
   paymentTermsDays: number | null;
   /** Later periods already started, left to the renewal job. 12 at most. */
@@ -235,7 +238,6 @@ export class SubscriptionSuspensionService {
         where: { status: SubscriptionStatus.SUSPENDED },
         data: {
           status: preview.resultingStatus,
-          ...getCycleChange(subscription, preview),
         },
         action: AuditLogAction.SubscriptionResumed,
         effectiveAt: resumedAt,
@@ -251,13 +253,26 @@ export class SubscriptionSuspensionService {
         },
       });
 
-      const resumed = await this.find(tx, id);
+      const cycle = getCycleChange(subscription, preview);
+      let resumed = await this.find(tx, id);
 
-      if (preview.periodToBill) {
+      if (preview.cycle === 'NEW') {
+        resumed = await this.subscriptionBilling.applyWaitingChange(
+          tx,
+          resumed,
+          preview.currentPeriod.periodStart,
+          cycle,
+        );
         await this.subscriptionBilling.issueInvoiceForCurrentPeriod(
           tx,
           resumed,
         );
+      } else {
+        await tx.subscription.update({
+          where: { id, tenantId },
+          data: cycle,
+        });
+        resumed = await this.find(tx, id);
       }
 
       this.logger.log(`resumed subscription id=${id} tenantId=${tenantId}`);
@@ -325,7 +340,7 @@ export class SubscriptionSuspensionService {
 
   private async computeSuspension(
     client: Prisma.TransactionClient,
-    subscription: Subscription,
+    subscription: WithTerms,
     suspendedAt: Date,
   ): Promise<SuspensionPreview> {
     const { id, tenantId, status, startDate } = subscription;
@@ -371,7 +386,11 @@ export class SubscriptionSuspensionService {
     );
     const consequences = {
       ...(await this.getPreviewBase(client, subscription, suspendedAt)),
-      periodsToBill,
+      periodsToBill: await this.withAmounts(
+        client,
+        subscription,
+        periodsToBill,
+      ),
       paymentTermsDays:
         periodsToBill.length > 0
           ? await getPaymentTermsDays(client, tenantId)
@@ -385,7 +404,7 @@ export class SubscriptionSuspensionService {
 
   private async computeResumption(
     client: Prisma.TransactionClient,
-    subscription: Subscription,
+    subscription: WithTerms,
     resumedAt: Date,
   ): Promise<ResumptionPreview> {
     const { id, tenantId, status } = subscription;
@@ -422,6 +441,14 @@ export class SubscriptionSuspensionService {
       subscription,
       resumedAt,
     );
+    // A new cycle is a next period: it takes the change that was waiting.
+    const resumed =
+      cycle === 'NEW' ? withWaitingChange(subscription) : subscription;
+    const [periodToBill] = await this.withAmounts(
+      client,
+      resumed,
+      cycle === 'NEW' ? [currentPeriod] : [],
+    );
     const consequences = {
       ...base,
       suspendedAt: suspension.suspendedAt,
@@ -430,14 +457,14 @@ export class SubscriptionSuspensionService {
         : SubscriptionStatus.ACTIVE,
       cycle,
       currentPeriod,
-      periodToBill: cycle === 'NEW' ? currentPeriod : null,
+      periodToBill: periodToBill ?? null,
       paymentTermsDays:
         cycle === 'NEW' ? await getPaymentTermsDays(client, tenantId) : null,
       laterPeriods: subscription.cancelAtPeriodEnd
         ? 0
-        : periodsStartedBefore(
+        : nextPeriods(
             {
-              ...subscription,
+              ...resumed,
               ...getCycleChange(subscription, { cycle, currentPeriod }),
             },
             new Date(),
@@ -456,7 +483,7 @@ export class SubscriptionSuspensionService {
    */
   private async getCycle(
     client: Prisma.TransactionClient,
-    subscription: Subscription,
+    subscription: WithTerms,
     resumedAt: Date,
   ): Promise<{ cycle: 'KEPT' | 'NEW'; currentPeriod: BillingPeriod }> {
     const { currentPeriodStart, currentPeriodEnd } = subscription;
@@ -477,6 +504,7 @@ export class SubscriptionSuspensionService {
       where: {
         tenantId: subscription.tenantId,
         subscriptionId: subscription.id,
+        subscriptionChangeId: null,
         periodEnd: { gt: resumedAt },
       },
       select: { status: true, periodStart: true, periodEnd: true },
@@ -501,7 +529,7 @@ export class SubscriptionSuspensionService {
       };
     }
 
-    const newPeriod = firstPeriod(subscription, resumedAt);
+    const newPeriod = firstPeriod(withWaitingChange(subscription), resumedAt);
 
     if (billed.some((invoice) => invoice.periodStart < newPeriod.periodEnd)) {
       throw new ConflictException(
@@ -548,9 +576,6 @@ export class SubscriptionSuspensionService {
       subscriptionId: subscription.id,
       status: subscription.status,
       effectiveAt,
-      amount: (
-        await getInvoiceTotals(client, subscription.tenantId, [subscription])
-      )(subscription),
       currency: subscription.currencySnapshot,
       outstanding: await getOutstandingDebts(
         client,
@@ -558,6 +583,31 @@ export class SubscriptionSuspensionService {
         subscription.id,
       ),
     };
+  }
+
+  /** What each period is billed, with the terms it will have. */
+  private async withAmounts(
+    client: Prisma.TransactionClient,
+    subscription: WithTerms,
+    periods: BillingPeriod[],
+  ): Promise<BilledPeriod[]> {
+    if (periods.length === 0) {
+      return [];
+    }
+
+    const getTotals = await getInvoiceTotals(client, subscription.tenantId, [
+      subscription,
+    ]);
+
+    return periods.map((period) => {
+      const terms =
+        period.periodStart < subscription.currentPeriodEnd
+          ? subscription
+          : withWaitingChange(subscription);
+      const { amount } = priceOf(terms, period.periodStart);
+
+      return { ...period, amount: getTotals(subscription, amount).amount };
+    });
   }
 
   private async changeStatus(
@@ -577,9 +627,10 @@ export class SubscriptionSuspensionService {
   private async find(
     client: Prisma.TransactionClient,
     id: number,
-  ): Promise<Subscription> {
+  ): Promise<WithTerms> {
     const subscription = await client.subscription.findFirst({
       where: { id, tenantId: this.tenantContext.getTenantId() },
+      include: TERMS,
     });
 
     if (!subscription) {
@@ -601,7 +652,7 @@ export class SubscriptionSuspensionService {
 }
 
 function getPeriodsUntil(
-  subscription: Subscription,
+  subscription: WithTerms,
   suspendedAt: Date,
 ): BillingPeriod[] {
   const { currentPeriodStart, currentPeriodEnd } = subscription;
@@ -614,11 +665,7 @@ function getPeriodsUntil(
     return current;
   }
 
-  const next = periodsStartedBefore(
-    subscription,
-    suspendedAt,
-    MAX_PERIODS_PER_RUN + 1,
-  );
+  const next = nextPeriods(subscription, suspendedAt, MAX_PERIODS_PER_RUN + 1);
 
   if (next.length > MAX_PERIODS_PER_RUN) {
     throw new ConflictException(

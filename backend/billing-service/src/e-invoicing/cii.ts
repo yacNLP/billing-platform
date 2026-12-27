@@ -25,6 +25,8 @@ export const CREDIT_NOTE_TYPE = '381';
 const SIREN_SCHEME = '0002';
 /** One, without a more precise unit. */
 const UNIT = 'C62';
+/** A price reduction, in the list UNTDID 5189. */
+const DISCOUNT = '95';
 
 /** The framework of an invoice that is not paid yet. */
 const FRAMEWORKS: Record<OperationCategory, string> = {
@@ -165,6 +167,18 @@ function linesOf({
           element('ram:CategoryCode', vatCategory(snapshot).code),
           element('ram:RateApplicablePercent', percent(line.vatRate ?? 0)),
         ]),
+        line.discountAmount > 0
+          ? element('ram:SpecifiedTradeAllowanceCharge', [
+              element('ram:ChargeIndicator', [
+                element('udt:Indicator', 'false'),
+              ]),
+              element(
+                'ram:ActualAmount',
+                decimal(line.discountAmount, currency),
+              ),
+              element('ram:ReasonCode', DISCOUNT),
+            ])
+          : null,
         element('ram:SpecifiedTradeSettlementLineMonetarySummation', [
           element('ram:LineTotalAmount', decimal(line.amount, currency)),
         ]),

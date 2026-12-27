@@ -5,6 +5,7 @@ import {
   SubscriptionStatus,
 } from '@prisma/client';
 import { LIVE_STATUSES } from '../subscriptions/live-statuses';
+import { priceOf } from '../subscriptions/subscription-terms';
 import { hasStarted, isTrialPeriod } from '../subscriptions/subscription-trial';
 
 export type Mrr = {
@@ -15,7 +16,8 @@ export type Mrr = {
 };
 
 /**
- * The monthly recurring revenue of a tenant, by currency. What is not billed
+ * The monthly recurring revenue of a tenant, by currency, with the quantities
+ * and the discounts of the current periods. What is not billed
  * does not count: a free trial, a replaced subscription, one that has not
  * started.
  */
@@ -36,6 +38,9 @@ export async function getMrr(
       currentPeriodEnd: true,
       trialEnd: true,
       amountSnapshot: true,
+      quantity: true,
+      discounts: true,
+      currentPeriodStart: true,
       currencySnapshot: true,
       intervalSnapshot: true,
       intervalCountSnapshot: true,
@@ -55,7 +60,10 @@ export async function getMrr(
       pastDueMrr: 0,
       suspendedMrr: 0,
     };
-    total[MRR_FIELDS[subscription.status]] += monthlyAmount(subscription);
+    total[MRR_FIELDS[subscription.status]] += monthlyAmount(
+      priceOf(subscription, subscription.currentPeriodStart).amount,
+      subscription,
+    );
     totals.set(currency, total);
   }
 
@@ -82,24 +90,23 @@ const MRR_FIELDS: Record<
   EXPIRED: 'suspendedMrr',
 };
 
-function monthlyAmount({
-  amountSnapshot,
-  intervalSnapshot,
-  intervalCountSnapshot,
-}: Pick<
-  Subscription,
-  'amountSnapshot' | 'intervalSnapshot' | 'intervalCountSnapshot'
->): number {
+function monthlyAmount(
+  amount: number,
+  {
+    intervalSnapshot,
+    intervalCountSnapshot,
+  }: Pick<Subscription, 'intervalSnapshot' | 'intervalCountSnapshot'>,
+): number {
   const count = Math.max(intervalCountSnapshot, 1);
 
   switch (intervalSnapshot) {
     case BillingInterval.DAY:
-      return (amountSnapshot * (365 / 12)) / count;
+      return (amount * (365 / 12)) / count;
     case BillingInterval.WEEK:
-      return (amountSnapshot * (52 / 12)) / count;
+      return (amount * (52 / 12)) / count;
     case BillingInterval.MONTH:
-      return amountSnapshot / count;
+      return amount / count;
     case BillingInterval.YEAR:
-      return amountSnapshot / (12 * count);
+      return amount / (12 * count);
   }
 }

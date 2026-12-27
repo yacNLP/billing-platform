@@ -36,17 +36,31 @@ import {
 import { SubscriptionRecoveryService } from './subscription-recovery.service';
 import { SubscriptionReplacementService } from './subscription-replacement.service';
 import { SubscriptionStatusService } from './subscription-status.service';
-import { hasStarted } from './subscription-trial';
+import { hasStarted, isTrialPeriod } from './subscription-trial';
+import { discountFrom } from './discount-dates';
+import {
+  assertBillable,
+  type PeriodPrice,
+  priceOf,
+  TERMS,
+  withWaitingChange,
+} from './subscription-terms';
 import { LIVE_STATUSES, liveContract } from './live-statuses';
 
 export type SubscriptionView = LinkedSubscription & {
   /** Recorded in advance: not billed nor counted until its start date. */
   isUpcoming: boolean;
+  /** What the current period costs, or the first paid one, without VAT. */
+  price: PeriodPrice;
+  /** What the next one will cost. Null when the subscription will not renew. */
+  nextPrice: PeriodPrice | null;
 };
 
 const SUBSCRIPTION_LINKS = {
   customer: CUSTOMER_SUMMARY,
   plan: PLAN_SUMMARY,
+  discounts: TERMS.discounts,
+  changes: { ...TERMS.changes, include: { plan: PLAN_SUMMARY } },
 } satisfies Prisma.SubscriptionInclude;
 
 type LinkedSubscription = Prisma.SubscriptionGetPayload<{
@@ -144,6 +158,7 @@ export class SubscriptionsService {
             status: SubscriptionStatus.ACTIVE,
             cancelAtPeriodEnd: dto.cancelAtPeriodEnd ?? false,
             amountSnapshot: plan.amount,
+            quantity: dto.quantity ?? 1,
             currencySnapshot: plan.currency,
             intervalSnapshot: plan.interval,
             intervalCountSnapshot: plan.intervalCount,
@@ -153,6 +168,27 @@ export class SubscriptionsService {
             trialEnd,
           },
         });
+
+        const discount =
+          dto.discount &&
+          discountFrom(created, dto.discount, trialEnd ?? startDate);
+        assertBillable(
+          priceOf(
+            { ...created, discounts: discount ? [discount] : [] },
+            trialEnd ?? startDate,
+          ),
+        );
+
+        if (discount) {
+          await tx.subscriptionDiscount.create({
+            data: {
+              ...discount,
+              tenantId,
+              subscriptionId: created.id,
+              createdByUserId: this.tenantContext.getActorUserId(),
+            },
+          });
+        }
 
         await this.subscriptionReplacement.close(tx, replaced, created.id);
         await this.subscriptionBilling.issueInvoiceForCurrentPeriod(
@@ -168,6 +204,9 @@ export class SubscriptionsService {
               customerId: created.customerId,
               planId: created.planId,
               amountSnapshot: created.amountSnapshot,
+              quantity: created.quantity,
+              discountRate: discount?.rate ?? null,
+              discountAmount: discount?.amount ?? null,
               currencySnapshot: created.currencySnapshot,
               intervalSnapshot: created.intervalSnapshot,
               intervalCountSnapshot: created.intervalCountSnapshot,
@@ -265,8 +304,25 @@ export class SubscriptionsService {
   }
 
   private toView(subscription: LinkedSubscription): SubscriptionView {
+    const nextStart = subscription.currentPeriodEnd;
+    const nextPrice = priceOf(withWaitingChange(subscription), nextStart);
+    const willRenew =
+      BILLED_STATUSES.includes(subscription.status) &&
+      !subscription.cancelAtPeriodEnd &&
+      !subscription.isReplaced;
+
     return {
       ...subscription,
+      // Those that are over, or were replaced before their first period.
+      discounts: subscription.discounts.filter(
+        ({ startsAt, endsAt }) =>
+          !endsAt ||
+          (endsAt > startsAt && endsAt > subscription.currentPeriodStart),
+      ),
+      price: isTrialPeriod(subscription)
+        ? priceOf(subscription, nextStart)
+        : priceOf(subscription, subscription.currentPeriodStart),
+      nextPrice: willRenew ? nextPrice : null,
       // Nothing is left to decide once it has ended.
       isReplaced:
         subscription.isReplaced && LIVE_STATUSES.includes(subscription.status),

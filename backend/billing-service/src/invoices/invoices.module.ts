@@ -38,6 +38,7 @@ import { InvoicePdfService } from './invoice-pdf.service';
   exports: [
     InvoicesService,
     AutomaticEmailsService,
+    CreditNotesService,
     InvoiceEmailService,
     InvoiceLinksService,
     InvoicePdfService,

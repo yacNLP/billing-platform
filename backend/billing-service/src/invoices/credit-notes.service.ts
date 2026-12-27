@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import {
   CreditNote,
+  InvoiceLine,
   Invoice,
   InvoiceStatus,
   Prisma,
@@ -39,7 +40,7 @@ type CreditedLine = {
   vatRate: number | null;
 };
 
-type Credit = { lines: CreditedLine[]; totals: InvoiceTotals };
+export type Credit = { lines: CreditedLine[]; totals: InvoiceTotals };
 
 export type CreditNotePreview = InvoiceTotals & { remainingAfter: number };
 
@@ -106,6 +107,39 @@ export class CreditNotesService {
     return creditNote;
   }
 
+  /**
+   * What an amount without VAT takes from the lines of a locked invoice, in
+   * their order. Less than the amount when the invoice has no more to credit.
+   */
+  async computePart(
+    tx: Prisma.TransactionClient,
+    invoice: Invoice,
+    amount: number,
+  ): Promise<Credit | null> {
+    const { lines, creditedLines, left } = await this.readLines(tx, invoice);
+
+    if (lines.length === 0) {
+      const part = Math.min(amount, invoice.amountDue - invoice.amountCredited);
+      return part > 0
+        ? this.creditWithoutLines(invoice, { amount: part })
+        : null;
+    }
+
+    let rest = amount;
+    const parts = new Map(
+      lines.map(({ id }) => {
+        const part = Math.min(rest, left.get(id) ?? 0);
+        rest -= part;
+        return [id, part];
+      }),
+    );
+    const credited = pickLines(lines, parts);
+
+    return credited.length > 0
+      ? { lines: credited, totals: creditTotals(creditedLines, credited) }
+      : null;
+  }
+
   /** Credits all that is left of a locked invoice. */
   async creditInFull(
     tx: Prisma.TransactionClient,
@@ -120,11 +154,13 @@ export class CreditNotesService {
     );
   }
 
-  private async issue(
+  /** Issues a credit computed under the same lock. */
+  async issue(
     tx: Prisma.TransactionClient,
     invoice: Invoice,
     { lines, totals }: Credit,
     reason: string,
+    subscriptionChangeId?: number,
   ): Promise<CreditNote> {
     const { tenantId } = invoice;
     const issuedAt = new Date();
@@ -137,6 +173,7 @@ export class CreditNotesService {
         invoiceId: invoice.id,
         creditNoteNumber: await nextCreditNoteNumber(tx, tenantId),
         reason,
+        subscriptionChangeId,
         currency: invoice.currency,
         amount: totals.amount,
         amountExclTax: totals.amountExclTax,
@@ -223,18 +260,7 @@ export class CreditNotesService {
       throw new ConflictException('This invoice is void');
     }
 
-    const [lines, creditedLines] = [
-      await tx.invoiceLine.findMany({
-        where: { tenantId: invoice.tenantId, invoiceId: invoice.id },
-        orderBy: { position: 'asc' },
-      }),
-      await tx.creditNoteLine.findMany({
-        where: {
-          tenantId: invoice.tenantId,
-          creditNote: { invoiceId: invoice.id },
-        },
-      }),
-    ];
+    const { lines, creditedLines, left } = await this.readLines(tx, invoice);
 
     if (lines.length === 0) {
       return this.creditWithoutLines(invoice, dto);
@@ -246,14 +272,6 @@ export class CreditNotesService {
       );
     }
 
-    const left = new Map(
-      lines.map((line) => [
-        line.id,
-        creditedLines
-          .filter(({ invoiceLineId }) => invoiceLineId === line.id)
-          .reduce((amount, credited) => amount - credited.amount, line.amount),
-      ]),
-    );
     const requested = new Map(
       dto.lines?.map(({ invoiceLineId, amount }) => [invoiceLineId, amount]) ??
         left,
@@ -277,14 +295,31 @@ export class CreditNotesService {
       }
     }
 
-    const credited = lines.flatMap(({ id, description, vatRate }) => {
-      const amount = requested.get(id) ?? 0;
-      return amount > 0
-        ? [{ invoiceLineId: id, description, vatRate, amount }]
-        : [];
-    });
+    const credited = pickLines(lines, requested);
 
     return { lines: credited, totals: creditTotals(creditedLines, credited) };
+  }
+
+  /** The lines of an invoice, and what is left to credit of each. */
+  private async readLines(tx: Prisma.TransactionClient, invoice: Invoice) {
+    const { id, tenantId } = invoice;
+    const lines = await tx.invoiceLine.findMany({
+      where: { tenantId, invoiceId: id },
+      orderBy: { position: 'asc' },
+    });
+    const creditedLines = await tx.creditNoteLine.findMany({
+      where: { tenantId, creditNote: { invoiceId: id } },
+    });
+    const left = new Map(
+      lines.map((line) => [
+        line.id,
+        creditedLines
+          .filter(({ invoiceLineId }) => invoiceLineId === line.id)
+          .reduce((amount, credited) => amount - credited.amount, line.amount),
+      ]),
+    );
+
+    return { lines, creditedLines, left };
   }
 
   private creditWithoutLines(
@@ -315,4 +350,17 @@ export class CreditNotesService {
 
     return { lines, totals: creditTotals([], lines) };
   }
+}
+
+/** The amounts to credit, by line. */
+function pickLines(
+  lines: InvoiceLine[],
+  amounts: Map<number, number>,
+): CreditedLine[] {
+  return lines.flatMap(({ id, description, vatRate }) => {
+    const amount = amounts.get(id) ?? 0;
+    return amount > 0
+      ? [{ invoiceLineId: id, description, vatRate, amount }]
+      : [];
+  });
 }

@@ -65,19 +65,27 @@ const SWISS = {
   vatNumber: null,
 };
 
-type Line = [quantity: number, unitAmount: number, vatRate: number];
+type Line = [
+  quantity: number,
+  unitAmount: number,
+  vatRate: number,
+  discountAmount?: number,
+];
 
 export function invoiceOf(
   snapshot: Partial<DocumentSnapshot> = {},
   lines: Line[] = [[1, 9900, 2000]],
 ): PrintedDocument {
-  const written = lines.map(([quantity, unitAmount, vatRate], index) => ({
-    description: `Offre ${index + 1}, du 01/12/2026 au 31/12/2026`,
-    quantity,
-    unitAmount,
-    amount: quantity * unitAmount,
-    vatRate,
-  }));
+  const written = lines.map(
+    ([quantity, unitAmount, vatRate, discountAmount = 0], index) => ({
+      description: `Offre ${index + 1}, du 01/12/2026 au 31/12/2026`,
+      quantity,
+      unitAmount,
+      discountAmount,
+      amount: quantity * unitAmount - discountAmount,
+      vatRate,
+    }),
+  );
 
   return {
     kind: 'invoice',
@@ -102,6 +110,7 @@ export function creditNoteOf(
     description: 'Offre 1, du 01/12/2026 au 31/12/2026',
     quantity: null,
     unitAmount: null,
+    discountAmount: 0,
     amount,
     vatRate,
   }));
@@ -140,6 +149,13 @@ export const SAMPLES: Record<string, [PrintedDocument, Routing]> = {
       [1, 1999, 550],
       [7, 101, 1000],
       [2, 777, 2000],
+    ]),
+    FRENCH_ROUTING,
+  ],
+  discounted: [
+    invoiceOf({}, [
+      [5, 2000, 2000, 1001],
+      [1, 9900, 2000],
     ]),
     FRENCH_ROUTING,
   ],
