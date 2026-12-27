@@ -5,6 +5,7 @@ import { CronJob } from 'cron';
 import { errorMessage } from '../common/error.util';
 import { SYSTEM_ACTOR } from '../common/tenant/tenant.context';
 import { getBillingJobsCron } from '../config/env';
+import { reportError } from '../monitoring/error-reporting';
 import { PrismaService } from '../prisma.service';
 import {
   BILLING_JOBS,
@@ -68,6 +69,7 @@ export class BillingSchedulerService implements OnModuleInit {
 
       this.logger.log(`scheduled billing run done tenants=${tenants.length}`);
     } catch (e: unknown) {
+      reportError(e, { operation: 'scheduled billing run' });
       this.logger.error(`scheduled billing run failed: ${errorMessage(e)}`);
     } finally {
       this.isRunning = false;
@@ -93,6 +95,7 @@ export class BillingSchedulerService implements OnModuleInit {
         await this.runJob(billingJobs, job, tenantId);
       }
     } catch (e: unknown) {
+      reportError(e, { operation: 'scheduled billing jobs', tenantId });
       // One failing tenant must not stop billing for the others.
       this.logger.error(
         `scheduled billing jobs failed tenantId=${tenantId}: ${errorMessage(e)}`,
@@ -108,6 +111,7 @@ export class BillingSchedulerService implements OnModuleInit {
     try {
       await billingJobs.runFromSchedule(job);
     } catch (e: unknown) {
+      reportError(e, { operation: job, tenantId });
       // The other jobs do not need this one to succeed.
       this.logger.error(
         `scheduled job ${job} failed tenantId=${tenantId}: ${errorMessage(e)}`,

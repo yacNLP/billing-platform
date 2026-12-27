@@ -1,7 +1,9 @@
 // test/utils/e2e-app.ts
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from '../../src/app.module';
+import { configureApp } from '../../src/configure-app';
 import { Server } from 'http';
 
 export interface TestApp {
@@ -12,26 +14,19 @@ export interface TestApp {
 /**
  * Create a real NestJS application instance for e2e tests.
  * - Uses the real AppModule
- * - Applies same global pipes as in main.ts
+ * - Configured like the real server
  */
 export async function createE2eApp(): Promise<TestApp> {
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
   }).compile();
 
-  const app = moduleRef.createNestApplication();
-
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    }),
-  );
+  const app = moduleRef.createNestApplication<NestExpressApplication>();
+  configureApp(app);
 
   await app.init();
 
-  const server = app.getHttpServer() as Server;
+  const server = app.getHttpServer();
 
   return { app, server };
 }

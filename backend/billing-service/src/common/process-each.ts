@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { JobSummary } from '../admin-jobs/job-summary.type';
+import { reportError } from '../monitoring/error-reporting';
 import { errorMessage } from './error.util';
 
 export type BatchResult = {
@@ -26,6 +27,7 @@ export async function processEach<T extends { id: number }>(
       }
     } catch (e: unknown) {
       result.failed += 1;
+      reportError(e, { operation: label });
       logger.error(`${label} failed id=${item.id}: ${errorMessage(e)}`);
     }
   }
