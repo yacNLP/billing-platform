@@ -50,7 +50,9 @@ export async function assertWithinLimits(
 
     if (limit !== null && added[key] && usage[key] + added[key] > limit) {
       throw new ConflictException(
-        `Your offer includes ${limit} ${key} at most`,
+        key === 'customers'
+          ? `Your offer includes ${limit} customers at most`
+          : `Your offer includes ${limit} members at most`,
       );
     }
   }

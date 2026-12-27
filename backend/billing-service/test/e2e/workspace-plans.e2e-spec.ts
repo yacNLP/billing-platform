@@ -273,10 +273,12 @@ describe('Workspace plans e2e', () => {
     });
 
     it('is asked on the account of RevenueOps, never on that of a company', async () => {
+      // The jobs of another test also ask for other companies.
+      const before = test.stripe.calls.length;
       const { workspace } = await subscribed();
-      const calls = test.stripe.calls.filter(({ path }) =>
-        /^(subscriptions|checkout|customers)/.test(path),
-      );
+      const calls = test.stripe.calls
+        .slice(before)
+        .filter(({ path }) => /^(subscriptions|checkout|customers)/.test(path));
 
       expect(calls.length).toBeGreaterThan(0);
       expect(calls.every(({ account }) => account === undefined)).toBe(true);

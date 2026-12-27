@@ -100,8 +100,8 @@ export class TeamService {
       const member = await this.findMemberOrThrow(tx, id, tenantId);
 
       if (member.role === Role.ADMIN && dto.role !== Role.ADMIN) {
-        assertNotOwner(member);
         await this.ensureAnotherAdminExists(tx, member.id, tenantId);
+        assertNotOwner(member);
       }
 
       const updated = await tx.user.update({
@@ -206,11 +206,11 @@ export class TeamService {
         throw new BadRequestException('You cannot delete yourself');
       }
 
-      assertNotOwner(member);
-
       if (member.role === Role.ADMIN) {
         await this.ensureAnotherAdminExists(tx, member.id, tenantId);
       }
+
+      assertNotOwner(member);
 
       await tx.user.delete({ where: { id: member.id, tenantId } });
       await this.auditLogs.recordIn(tx, [
