@@ -200,13 +200,23 @@ export class CustomerPrivacyService {
       tenantId,
       OR: [{ customerId }, { invoice: { customerId } }],
     };
+    // The provider can quote the address in its error.
+    await tx.emailMessage.updateMany({
+      where: { ...emails, status: 'FAILED' },
+      data: { lastError: null },
+    });
     await tx.emailMessage.updateMany({
       where: { ...emails, status: 'PENDING' },
       data: { status: 'FAILED', lastError: 'The customer was anonymized' },
     });
     await tx.emailMessage.updateMany({
       where: emails,
-      data: { recipient: ERASED, content: Prisma.DbNull },
+      // The company can write the name of the customer in the subject.
+      data: {
+        recipient: ERASED,
+        subject: ERASED,
+        content: Prisma.DbNull,
+      },
     });
   }
 }

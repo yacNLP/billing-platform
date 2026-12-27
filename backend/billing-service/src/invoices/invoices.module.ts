@@ -10,6 +10,8 @@ import { InvoicesService } from './invoices.service';
 import { TenantModule } from 'src/common/tenant/tenant.module';
 import { TenantSettingsModule } from 'src/tenant-settings/tenant-settings.module';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
+import { EmailWordingsController } from './email-wordings.controller';
+import { EmailWordingsService } from './email-wordings.service';
 import { InvoiceEmailCheckService } from './invoice-email-check.service';
 import { InvoiceEmailService } from './invoice-email.service';
 import { InvoiceLinksService } from './invoice-links.service';
@@ -26,11 +28,12 @@ import { InvoicePdfService } from './invoice-pdf.service';
     PaymentsModule,
     StripeClientModule,
   ],
-  controllers: [InvoicesController],
+  controllers: [InvoicesController, EmailWordingsController],
   providers: [
     InvoicesService,
     AutomaticEmailsService,
     CreditNotesService,
+    EmailWordingsService,
     InvoicePdfService,
     InvoiceEmailCheckService,
     InvoiceEmailService,

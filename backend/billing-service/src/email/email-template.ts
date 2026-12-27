@@ -14,6 +14,8 @@ type EmailTemplate = {
   title: string;
   paragraphs: string[];
   action?: { label: string; url: string };
+  /** What the company ends its emails with, under the button. */
+  signature?: string;
   /** Small print, under the button. */
   note?: string;
 };
@@ -33,11 +35,13 @@ const MUTED_COLOR = '#475569';
 export function renderEmail(
   template: EmailTemplate,
 ): Required<Pick<SendEmailInput, 'text' | 'html'>> {
-  const { locale, sender, title, paragraphs, action, note } = template;
+  const { locale, sender, title, paragraphs, action, signature, note } =
+    template;
   const text = [
     title,
     ...paragraphs,
     ...(action ? [`${action.label} : ${action.url}`] : []),
+    ...(signature ? [signature] : []),
     ...(note ? [note] : []),
     sender,
   ].join('\n\n');
@@ -53,8 +57,9 @@ export function renderEmail(
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px"><tr><td style="padding:32px">
 <p style="margin:0 0 16px;font-size:14px;font-weight:600;color:${MUTED_COLOR}">${escapeHtml(sender)}</p>
 <h1 style="margin:0 0 16px;font-size:22px;line-height:30px">${escapeHtml(title)}</h1>
-${paragraphs.map((paragraph) => `<p style="margin:0 0 16px;font-size:15px;line-height:24px">${escapeHtml(paragraph)}</p>`).join('\n')}
+${paragraphs.map(toHtml).join('\n')}
 ${button}
+${signature ? toHtml(signature) : ''}
 ${note ? `<p style="margin:0;font-size:13px;line-height:20px;color:${MUTED_COLOR}">${escapeHtml(note)}</p>` : ''}
 </td></tr></table>
 </td></tr></table>
@@ -62,6 +67,10 @@ ${note ? `<p style="margin:0;font-size:13px;line-height:20px;color:${MUTED_COLOR
 </html>`;
 
   return { text, html };
+}
+
+function toHtml(paragraph: string): string {
+  return `<p style="margin:0 0 16px;font-size:15px;line-height:24px">${escapeHtml(paragraph).replace(/\n/g, '<br>')}</p>`;
 }
 
 function escapeHtml(value: string): string {

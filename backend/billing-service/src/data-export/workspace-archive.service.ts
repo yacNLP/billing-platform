@@ -225,6 +225,7 @@ export class WorkspaceArchiveService {
         }),
       ),
       'mrr-history': read((args) => prisma.mrrSnapshot.findMany(args)),
+      'email-wordings': read((args) => prisma.emailWording.findMany(args)),
       emails: read((args) =>
         prisma.emailMessage.findMany({
           ...args,
