@@ -55,6 +55,13 @@ EMAIL_FROM=RevenueOps <billing@your-domain.com>
 EMAIL_REPLY_TO=support@your-domain.com
 ```
 
+To be told about unexpected errors (see [Monitoring](#monitoring)):
+
+```env
+SENTRY_DSN=<sentry-dsn>
+APP_VERSION=<deployed-commit>
+```
+
 Production startup fails if:
 
 - `DATABASE_URL` is missing
@@ -62,6 +69,23 @@ Production startup fails if:
 - `CORS_ORIGIN` is missing
 - `EMAIL_MODE` is not `noop` or `resend`
 - `EMAIL_MODE=resend` and `RESEND_API_KEY` or `EMAIL_FROM` is missing
+
+## Monitoring
+
+**Logs.** In production, each log line is a JSON object. Each request is logged once answered, refused ones included, with its status, its duration, the tenant and a request id. The query string is never logged. The id is returned in the `x-request-id` header: ask a user for it to find the matching lines.
+
+**Errors.** With `SENTRY_DSN`, the errors that answer `500`, the items that fail in a billing job and the failures of the schedule are sent to Sentry. Only the error, its stack, the operation, the request id and the tenant id are sent: no user, header, cookie, body or address, and no database message, since it can quote a customer. Without `SENTRY_DSN`, nothing leaves the API.
+
+**Alerts to create**, in tools outside this repository:
+
+| Alert | Condition |
+|---|---|
+| The API is down | An external monitor calls `GET /readyz` every minute and fails 3 times in a row |
+| A new error | Sentry rule: a new issue, or an issue that comes back |
+| A billing job failed | Sentry rule: the `operation` tag is present |
+| The database is almost full | Neon usage notification |
+
+A schedule that never runs raises no error: until the runs are recorded, check the `billing jobs` lines in the logs after 02:00 UTC.
 
 ## Migrations
 
@@ -91,6 +115,24 @@ Then verify from the frontend:
 - dashboard loads
 - tenant settings loads
 - invoice PDF download works if invoice data exists
+
+## Backups
+
+Two independent copies are needed: the point-in-time restore of Neon, and a file kept somewhere else, which survives the loss of the Neon account.
+
+```bash
+DATABASE_URL=postgresql://... scripts/backup-database.sh <directory>
+```
+
+It only reads the database, and needs the direct connection string (not the `-pooler` one) and a `pg_dump` at least as recent as the server. The file holds personal data and password hashes: keep it encrypted, with a limited retention.
+
+```bash
+RESTORE_DATABASE_URL=postgresql://... scripts/restore-database.sh <file>
+```
+
+It refuses a database that already holds tables, and restores everything or nothing. Restore into a **new** database, run `prisma/checks/production-check.sql` on it, compare, and only then change `DATABASE_URL`.
+
+A backup that was never restored proves nothing: restore one every quarter, and note how long it takes. This was tried locally (identical content), not on Neon.
 
 ## Neon Backup And Restore
 
