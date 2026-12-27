@@ -13,6 +13,7 @@ export class TenantSettingsResponseDto {
   vatNumber!: string | null;
   defaultCurrency!: string;
   paymentTerms!: number;
+  suspensionDecisionDays!: number;
   invoiceFooter!: string | null;
   createdAt!: Date;
   updatedAt!: Date;

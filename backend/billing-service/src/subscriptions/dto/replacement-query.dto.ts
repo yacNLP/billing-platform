@@ -6,4 +6,9 @@ export class ReplacementQueryDto {
   @IsInt()
   @IsPositive()
   customerId!: number;
+
+  @Type((): NumberConstructor => Number)
+  @IsInt()
+  @IsPositive()
+  productId!: number;
 }

@@ -11,6 +11,7 @@ export const AuditLogAction = {
   SubscriptionCreated: 'subscription.created',
   SubscriptionCanceled: 'subscription.canceled',
   SubscriptionCancellationUndone: 'subscription.cancellation_undone',
+  SubscriptionKept: 'subscription.kept',
   SubscriptionReactivated: 'subscription.reactivated',
   SubscriptionPastDue: 'subscription.past_due',
   SubscriptionExpired: 'subscription.expired',

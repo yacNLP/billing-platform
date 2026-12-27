@@ -2,6 +2,7 @@ import { baseApi, BILLING_TAGS } from "@/store/api/base-api";
 
 import type {
   ConfirmServiceChangeParams,
+  ReplacementParams,
   ReplacementPreview,
   ResumptionPreview,
   ServiceChangeParams,
@@ -40,10 +41,13 @@ export const subscriptionsApi = baseApi
         }),
         providesTags: (_result, _error, id) => [{ type: "Subscriptions", id }],
       }),
-      getReplacementPreview: build.query<ReplacementPreview, number>({
-        query: (customerId) => ({
+      getReplacementPreview: build.query<
+        ReplacementPreview,
+        ReplacementParams
+      >({
+        query: (params) => ({
           url: "/subscriptions/replacement-preview",
-          params: { customerId },
+          params,
         }),
         providesTags: ["Subscriptions"],
       }),
@@ -114,6 +118,13 @@ export const subscriptionsApi = baseApi
         }),
         invalidatesTags: BILLING_TAGS,
       }),
+      keepSubscription: build.mutation<Subscription, number>({
+        query: (id) => ({
+          url: `/subscriptions/${id}/keep`,
+          method: "PATCH",
+        }),
+        invalidatesTags: BILLING_TAGS,
+      }),
       undoCancellation: build.mutation<Subscription, number>({
         query: (id) => ({
           url: `/subscriptions/${id}/undo-cancellation`,
@@ -131,6 +142,7 @@ export const {
   useGetSubscriptionByIdQuery,
   useGetSubscriptionHistoryQuery,
   useGetSubscriptionsQuery,
+  useKeepSubscriptionMutation,
   useLazyGetResumptionPreviewQuery,
   useLazyGetSuspensionPreviewQuery,
   useResumeSubscriptionMutation,

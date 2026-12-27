@@ -157,7 +157,7 @@ Supported intervals:
 
 ```text
 GET   /subscriptions
-GET   /subscriptions/replacement-preview?customerId=
+GET   /subscriptions/replacement-preview?customerId=&productId=
 GET   /subscriptions/:id
 GET   /subscriptions/:id/history
 GET   /subscriptions/:id/suspension-preview?effectiveAt=
@@ -167,6 +167,7 @@ PATCH /subscriptions/:id/suspend
 PATCH /subscriptions/:id/resume
 PATCH /subscriptions/:id/cancel
 PATCH /subscriptions/:id/undo-cancellation
+PATCH /subscriptions/:id/keep
 ```
 
 List filters:
@@ -188,13 +189,13 @@ Statuses:
 
 Rules:
 
-- one customer can have only one `ACTIVE` subscription
+- one customer can have one live subscription (`ACTIVE`, `PAST_DUE`, or `SUSPENDED`) to each product
 - creating a subscription creates an initial invoice, unless it has a trial or starts later
 - subscription snapshots plan price and billing cadence
 - cancellation can be immediate or scheduled at period end. A scheduled one can be undone until the period is over
 - suspending, resuming, or replacing a subscription needs the `confirmation` of its preview, and answers `409` if the consequences changed. See [billing-lifecycle.md](billing-lifecycle.md#11-suspension-and-resumption)
 - write operations and previews are ADMIN-only
-- reads include `isReplaced`: `true` for a `PAST_DUE` or `SUSPENDED` subscription whose customer has a newer one. It is never renewed, billed, or resumed, and can only be canceled
+- reads include `isReplaced`: `true` for a live subscription of older data that waits for a decision. It is not renewed, billed, or resumed until it is canceled or kept. `keep` answers `409` while another subscription to the same product is live
 - reads include `isUpcoming`: `true` until the start date
 
 ## Invoices

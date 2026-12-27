@@ -47,7 +47,7 @@ export class SubscriptionsController {
   @Roles(Role.ADMIN)
   @Get('replacement-preview')
   previewReplacement(@Query() query: ReplacementQueryDto) {
-    return this.replacementService.preview(query.customerId);
+    return this.replacementService.preview(query);
   }
 
   @Get(':id')
@@ -109,5 +109,11 @@ export class SubscriptionsController {
   @Patch(':id/undo-cancellation')
   undoCancellation(@Param('id', ParseIntPipe) id: number) {
     return this.subscriptionsService.undoCancellation(id);
+  }
+
+  @Roles(Role.ADMIN)
+  @Patch(':id/keep')
+  keep(@Param('id', ParseIntPipe) id: number) {
+    return this.subscriptionsService.keep(id);
   }
 }

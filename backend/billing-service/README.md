@@ -26,7 +26,7 @@ Implemented backend domains:
 
 - Each authenticated user belongs to one tenant.
 - All business data is scoped by `tenantId`.
-- A customer can have only one `ACTIVE` subscription at a time.
+- A customer can have only one live subscription (`ACTIVE`, `PAST_DUE`, or `SUSPENDED`) to each product.
 - Creating a subscription creates the initial invoice for the current period.
 - A successful payment marks the linked invoice as `PAID`.
 - Issued invoices past their due date can be marked `OVERDUE`.

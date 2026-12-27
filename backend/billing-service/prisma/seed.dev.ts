@@ -393,6 +393,7 @@ async function main() {
           tenantId: tenant.id,
           customerId: seed.customerId,
           planId: seed.plan.id,
+          productId: seed.plan.productId,
           status: SubscriptionStatus.ACTIVE,
           cancelAtPeriodEnd: seed.cancelAtPeriodEnd,
           canceledAt: null,

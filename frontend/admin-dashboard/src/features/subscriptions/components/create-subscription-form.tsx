@@ -51,10 +51,10 @@ export function CreateSubscriptionForm({
     error: replacementError,
     isFetching: isLoadingReplacement,
     refetch: refetchReplacement,
-  } = useGetReplacementPreviewQuery(customer?.id ?? 0, {
-    skip: !customer,
-    refetchOnMountOrArgChange: true,
-  });
+  } = useGetReplacementPreviewQuery(
+    { customerId: customer?.id ?? 0, productId: product?.id ?? 0 },
+    { skip: !customer || !product, refetchOnMountOrArgChange: true },
+  );
   const replacementConfirmation = replacement?.confirmation ?? null;
   const needsConfirmation =
     replacementConfirmation !== null &&

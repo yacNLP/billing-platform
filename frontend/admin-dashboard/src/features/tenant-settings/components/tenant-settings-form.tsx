@@ -37,6 +37,7 @@ function toFormState(settings: TenantSettings): UpdateTenantSettingsRequest {
     vatNumber: settings.vatNumber ?? "",
     defaultCurrency: settings.defaultCurrency,
     paymentTerms: settings.paymentTerms,
+    suspensionDecisionDays: settings.suspensionDecisionDays,
     invoiceFooter: settings.invoiceFooter ?? "",
   };
 }
@@ -56,6 +57,7 @@ function toPayload(formState: UpdateTenantSettingsRequest) {
     vatNumber: optionalValue(formState.vatNumber ?? ""),
     defaultCurrency: formState.defaultCurrency.trim().toUpperCase(),
     paymentTerms: Number(formState.paymentTerms),
+    suspensionDecisionDays: Number(formState.suspensionDecisionDays),
     invoiceFooter: optionalValue(formState.invoiceFooter ?? ""),
   } satisfies UpdateTenantSettingsRequest;
 }
@@ -125,6 +127,17 @@ export function TenantSettingsForm() {
       payload.paymentTerms > 120
     ) {
       setErrorMessage("Payment terms must be between 0 and 120 days.");
+      return;
+    }
+
+    if (
+      !Number.isInteger(payload.suspensionDecisionDays) ||
+      payload.suspensionDecisionDays < 1 ||
+      payload.suspensionDecisionDays > 365
+    ) {
+      setErrorMessage(
+        "The delay before a suspension decision must be between 1 and 365 days.",
+      );
       return;
     }
 
@@ -379,6 +392,27 @@ export function TenantSettingsForm() {
                 type="number"
                 value={settings.paymentTerms}
               />
+            </Field>
+            <Field label="Days late before a suspension decision" required>
+              <input
+                className={inputClassName}
+                disabled={isFormDisabled}
+                max={365}
+                min={1}
+                onChange={(event) =>
+                  updateField(
+                    "suspensionDecisionDays",
+                    Number(event.target.value),
+                  )
+                }
+                required
+                type="number"
+                value={settings.suspensionDecisionDays}
+              />
+              <span className="block text-sm leading-6 text-slate-500">
+                The action center then asks you to decide. Nothing is suspended
+                automatically.
+              </span>
             </Field>
             <Field label="Invoice footer">
               <textarea

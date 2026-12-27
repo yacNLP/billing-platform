@@ -192,6 +192,7 @@ If the older version was already redeployed, run both scripts at once: only what
 
 While it runs:
 
+- the database keeps the rule of one live subscription per customer and product: a second one gets a `409`, late subscriptions included. Subscriptions to several products are accepted
 - its jobs can be run. They skip what the guard refuses, go on with the other subscriptions, and still count a skipped renewal as `updated`. A refused manual invoice gets a `409`
 - the skipped periods are not lost: the current version bills them afterwards, through a catch-up if there are several
 - it does not bill `PAST_DUE` subscriptions, and does not ask to confirm a replacement
@@ -204,6 +205,10 @@ To come back:
 4. Run `billing-guard-remove.sql`, or keep the guard.
 
 The guard changes nothing for the current version, whose e2e suite passes with it installed. It can therefore be installed as soon as the migrations are applied, so that a rollback done in a hurry is already protected. Remove it, or update it, before a change of the billing rules (proration, for instance).
+
+## Subscriptions To Decide On
+
+The migration `20261227120000_one_live_subscription_per_product` closes no subscription. `production-check.sql` lists, before it, those that it will mark (`replaced subscription, not billed until an admin decides`), and the action center shows them afterwards. Those that were still billed, a `PAST_DUE` one with another live subscription to the same product, stop being billed until an admin cancels or keeps them.
 
 ## Logging
 

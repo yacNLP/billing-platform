@@ -115,7 +115,7 @@ test("replacing a suspended subscription has to be confirmed", async ({
   await pick(page, "Product *", product.name);
   await pick(page, "Plan *", plan.code);
   await expect(
-    page.getByText("This replaces an existing subscription"),
+    page.getByText("This replaces a subscription to the same product"),
   ).toBeVisible();
   const submit = page.locator("form button[type=submit]", {
     hasText: "Create subscription",

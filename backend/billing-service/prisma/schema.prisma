@@ -84,6 +84,7 @@ model Product {
   updatedAt   DateTime @updatedAt
 
   plans       Plan[]
+  subscriptions Subscription[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -138,7 +139,15 @@ model Subscription {
   planId                Int
   plan                  Plan               @relation(fields: [planId], references: [id])
 
+  // Always the product of the plan: a trigger sets it. A customer has one live
+  // subscription per product (Subscription_one_live_per_product_key).
+  productId             Int
+  product               Product            @relation(fields: [productId], references: [id])
+
   status                SubscriptionStatus @default(ACTIVE)
+  // Older data only: live next to a newer subscription. Neither billed,
+  // reactivated nor resumed until an admin cancels it or keeps it.
+  isReplaced            Boolean            @default(false)
   cancelAtPeriodEnd     Boolean            @default(false)
   canceledAt            DateTime?
 
@@ -167,6 +176,7 @@ model Subscription {
   @@index([tenantId])
   @@index([customerId])
   @@index([planId])
+  @@index([productId])
   @@index([status])
   @@index([tenantId, customerId, status])
 }
@@ -358,6 +368,8 @@ model TenantSettings {
 
   defaultCurrency String   @db.VarChar(3)
   paymentTerms    Int      @default(30)
+  // Days of delay after which the action center asks to decide on a suspension.
+  suspensionDecisionDays Int @default(15)
   invoiceFooter   String?  @db.Text
 
   createdAt       DateTime @default(now())

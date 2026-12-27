@@ -5,7 +5,6 @@ import {
   SubscriptionStatus,
 } from '@prisma/client';
 import { LIVE_STATUSES } from '../subscriptions/live-statuses';
-import { findReplacedSubscriptionIds } from '../subscriptions/replaced-subscriptions';
 import { hasStarted, isTrialPeriod } from '../subscriptions/subscription-trial';
 
 export type Mrr = {
@@ -29,7 +28,7 @@ export async function getMrr(
     where: {
       tenantId,
       status: { in: LIVE_STATUSES },
-      NOT: { id: { in: await findReplacedSubscriptionIds(client, tenantId) } },
+      isReplaced: false,
     },
     select: {
       status: true,

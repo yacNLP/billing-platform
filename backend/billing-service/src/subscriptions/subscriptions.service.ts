@@ -29,7 +29,6 @@ import { addDays, firstPeriod } from './billing-period';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { SubscriptionsQueryDto } from './dto/subscriptions-query.dto';
-import { findReplacedSubscriptionIds } from './replaced-subscriptions';
 import {
   BILLED_STATUSES,
   SubscriptionBillingService,
@@ -38,11 +37,9 @@ import { SubscriptionRecoveryService } from './subscription-recovery.service';
 import { SubscriptionReplacementService } from './subscription-replacement.service';
 import { SubscriptionStatusService } from './subscription-status.service';
 import { hasStarted } from './subscription-trial';
-import { LIVE_STATUSES } from './live-statuses';
+import { LIVE_STATUSES, liveContract } from './live-statuses';
 
-/** `isReplaced`: a newer subscription exists, so it is neither billed nor renewed. */
 export type SubscriptionView = LinkedSubscription & {
-  isReplaced: boolean;
   /** Recorded in advance: not billed nor counted until its start date. */
   isUpcoming: boolean;
 };
@@ -126,7 +123,7 @@ export class SubscriptionsService {
         await lockTenant(tx, tenantId);
         const replaced = await this.subscriptionReplacement.confirm(
           tx,
-          customer.id,
+          { customerId: customer.id, productId: plan.productId },
           dto.replacementConfirmation,
         );
 
@@ -135,6 +132,7 @@ export class SubscriptionsService {
             tenantId,
             customerId: customer.id,
             planId: plan.id,
+            productId: plan.productId,
             status: SubscriptionStatus.ACTIVE,
             cancelAtPeriodEnd: dto.cancelAtPeriodEnd ?? false,
             amountSnapshot: plan.amount,
@@ -183,7 +181,7 @@ export class SubscriptionsService {
       if (e instanceof Prisma.PrismaClientKnownRequestError) {
         if (e.code === 'P2002') {
           throw new ConflictException(
-            'Customer already has an active subscription',
+            'Customer already has a live subscription to this product',
           );
         }
 
@@ -230,7 +228,7 @@ export class SubscriptionsService {
     const totalPages = Math.ceil(total / pageSize);
 
     return {
-      data: await this.toViews(data),
+      data: data.map((subscription) => this.toView(subscription)),
       total,
       page,
       pageSize,
@@ -255,25 +253,17 @@ export class SubscriptionsService {
       throw new NotFoundException(`Subscription with id=${id} not found`);
     }
 
-    const [view] = await this.toViews([subscription]);
-    return view;
+    return this.toView(subscription);
   }
 
-  private async toViews(
-    subscriptions: LinkedSubscription[],
-  ): Promise<SubscriptionView[]> {
-    const replacedIds = new Set(
-      await findReplacedSubscriptionIds(
-        this.prisma,
-        this.tenantContext.getTenantId(),
-      ),
-    );
-
-    return subscriptions.map((subscription) => ({
+  private toView(subscription: LinkedSubscription): SubscriptionView {
+    return {
       ...subscription,
-      isReplaced: replacedIds.has(subscription.id),
+      // Nothing is left to decide once it has ended.
+      isReplaced:
+        subscription.isReplaced && LIVE_STATUSES.includes(subscription.status),
       isUpcoming: !hasStarted(subscription),
-    }));
+    };
   }
 
   async cancel(id: number, dto: CancelSubscriptionDto): Promise<Subscription> {
@@ -404,6 +394,63 @@ export class SubscriptionsService {
       await this.auditLogs.recordIn(tx, [
         {
           action: AuditLogAction.SubscriptionCancellationUndone,
+          entityType: AuditLogEntityType.Subscription,
+          entityId: id,
+          metadata: { statusBefore: status, statusAfter: status },
+        },
+      ]);
+    });
+
+    return this.findOne(id);
+  }
+
+  /**
+   * The decision of an admin on a replaced subscription that goes on: it is
+   * billed again. The other one has to be canceled first if it is to the same
+   * product.
+   */
+  async keep(id: number): Promise<SubscriptionView> {
+    const tenantId = this.tenantContext.getTenantId();
+
+    await this.prisma.$transaction(async (tx) => {
+      await lockTenant(tx, tenantId);
+      const existing = await tx.subscription.findFirst({
+        where: { id, tenantId },
+      });
+
+      if (!existing) {
+        throw new NotFoundException(`Subscription with id=${id} not found`);
+      }
+
+      const { status, isReplaced } = existing;
+
+      if (!LIVE_STATUSES.includes(status)) {
+        throw new ConflictException('An ended subscription cannot be kept');
+      }
+
+      // Already kept: the same request sent twice.
+      if (!isReplaced) {
+        return;
+      }
+
+      const other = await tx.subscription.findFirst({
+        where: { ...liveContract(tenantId, existing), isReplaced: false },
+        select: { id: true },
+      });
+
+      if (other) {
+        throw new ConflictException(
+          `Subscription #${other.id} is to the same product. Cancel it immediately first.`,
+        );
+      }
+
+      await tx.subscription.update({
+        where: { id },
+        data: { isReplaced: false },
+      });
+      await this.auditLogs.recordIn(tx, [
+        {
+          action: AuditLogAction.SubscriptionKept,
           entityType: AuditLogEntityType.Subscription,
           entityId: id,
           metadata: { statusBefore: status, statusAfter: status },

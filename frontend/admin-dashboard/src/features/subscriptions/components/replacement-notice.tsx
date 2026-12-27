@@ -17,7 +17,7 @@ export function ReplacementNotice({
   return (
     <section className="rounded-[1.5rem] border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-950">
       <h3 className="text-lg font-semibold tracking-tight">
-        This replaces an existing subscription
+        This replaces a subscription to the same product
       </h3>
       <ul className="mt-3 space-y-3">
         {preview.subscriptions.map((subscription) => (

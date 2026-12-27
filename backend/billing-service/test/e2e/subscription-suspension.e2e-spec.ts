@@ -527,15 +527,14 @@ describe('Subscription suspension e2e', () => {
     it('is replaced only once confirmed', async () => {
       const { id, customerId } = await subscribe(daysAgo(20));
       await suspend(id, daysAgo(2));
-      const planId = await workspace.plan();
+      const planId = await workspace.planToReplace(id);
       await workspace.admin
         .post('/subscriptions', { customerId, planId })
         .expect(409);
 
       await workspace.subscribe(planId, {
         customerId,
-        replacementConfirmation:
-          await workspace.replacementConfirmation(customerId),
+        replacementConfirmation: await workspace.replacementConfirmation(id),
       });
 
       expect(await status(id)).toBe('CANCELED');
@@ -697,9 +696,11 @@ describe('Subscription suspension e2e', () => {
       .get(`/invoices/${invoice.id}/regularizations`)
       .expect(404);
     await member.get('/admin/jobs/renew-due-subscriptions/preview').expect(403);
-    const { customerId } = await workspace.subscription(id);
+    const { customerId, productId } = await workspace.subscription(id);
     const leaked = await other.admin
-      .get(`/subscriptions/replacement-preview?customerId=${customerId}`)
+      .get(
+        `/subscriptions/replacement-preview?customerId=${customerId}&productId=${productId}`,
+      )
       .expect(200);
     expect(leaked.body).toMatchObject({ subscriptions: [] });
     expect(await status(id)).toBe('ACTIVE');

@@ -69,6 +69,13 @@ export class UpdateTenantSettingsDto {
   @Max(120)
   paymentTerms!: number;
 
+  /** Unchanged when absent. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  suspensionDecisionDays?: number;
+
   @IsOptional()
   @IsString()
   @MaxLength(1000)

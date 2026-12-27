@@ -6,7 +6,6 @@ import { BatchResult, processEach } from '../common/process-each';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
-import { findReplacedSubscriptionIds } from './replaced-subscriptions';
 import { SubscriptionStatusService } from './subscription-status.service';
 
 /**
@@ -62,6 +61,9 @@ export class SubscriptionRecoveryService {
           amountPaid: { lt: this.prisma.invoice.fields.amountDue },
         },
       },
+      // A replaced one never comes back on its own, even when the replacement
+      // has ended since.
+      isReplaced: false,
       // One that was set not to renew and whose last period is over is left to
       // the expiration job.
       NOT: { cancelAtPeriodEnd: true, currentPeriodEnd: { lt: new Date() } },
@@ -75,14 +77,6 @@ export class SubscriptionRecoveryService {
       // Subscription creation takes the same lock, so a replacement cannot
       // appear between the check and the update.
       await lockTenant(tx, tenantId);
-
-      // A replaced subscription never comes back, even when the replacement
-      // has ended since.
-      const replacedIds = await findReplacedSubscriptionIds(tx, tenantId);
-
-      if (replacedIds.includes(id)) {
-        return false;
-      }
 
       const changed = await this.subscriptionStatus.change(tx, [id], {
         where: this.settledPastDue(),

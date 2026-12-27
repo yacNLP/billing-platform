@@ -10,6 +10,7 @@ import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
 import { periodsStartedBefore } from './billing-period';
 import { getOutstandingDebts, OutstandingDebt } from './outstanding-debt';
+import { Contract, liveContract } from './live-statuses';
 import { MAX_PERIODS_PER_RUN } from './subscription-billing.service';
 import { SubscriptionStatusService } from './subscription-status.service';
 
@@ -24,8 +25,7 @@ export type ReplacedSubscription = {
   outstanding: OutstandingDebt[];
 };
 
-export type ReplacementPreview = {
-  customerId: number;
+export type ReplacementPreview = Contract & {
   subscriptions: ReplacedSubscription[];
   /** Null when there is nothing to replace, so nothing to confirm. */
   confirmation: string | null;
@@ -37,8 +37,9 @@ const REPLACEABLE_STATUSES: SubscriptionStatus[] = [
 ];
 
 /**
- * A new subscription ends the late or suspended ones of the customer for good,
- * so an admin has to see and confirm it.
+ * A new subscription ends the late or suspended one of the customer to the same
+ * product for good, so an admin has to see and confirm it. Those to other
+ * products go on.
  */
 @Injectable()
 export class SubscriptionReplacementService {
@@ -48,20 +49,22 @@ export class SubscriptionReplacementService {
     private readonly subscriptionStatus: SubscriptionStatusService,
   ) {}
 
-  preview(customerId: number): Promise<ReplacementPreview> {
-    return this.computePreview(this.prisma, customerId);
+  preview(contract: Contract): Promise<ReplacementPreview> {
+    return this.computePreview(this.prisma, contract);
   }
 
-  /** Returns the subscriptions to close, under the lock of the tenant. */
+  /**
+   * Returns the subscriptions to close, under the lock of the tenant. They are
+   * set aside at once: the database refuses the new one next to them.
+   */
   async confirm(
     tx: Prisma.TransactionClient,
-    customerId: number,
+    contract: Contract,
     confirmation: string | undefined,
   ): Promise<ReplacedSubscription[]> {
     const active = await tx.subscription.findFirst({
       where: {
-        tenantId: this.tenantContext.getTenantId(),
-        customerId,
+        ...liveContract(this.tenantContext.getTenantId(), contract),
         status: SubscriptionStatus.ACTIVE,
       },
       select: { id: true },
@@ -69,11 +72,11 @@ export class SubscriptionReplacementService {
 
     if (active) {
       throw new ConflictException(
-        'Customer already has an active subscription',
+        'Customer already has an active subscription to this product',
       );
     }
 
-    const preview = await this.computePreview(tx, customerId);
+    const preview = await this.computePreview(tx, contract);
 
     if (preview.confirmation === null) {
       return [];
@@ -81,11 +84,15 @@ export class SubscriptionReplacementService {
 
     if (confirmation === undefined) {
       throw new ConflictException(
-        'Customer has a past due or suspended subscription. Confirm its replacement first.',
+        'Customer has a past due or suspended subscription to this product. Confirm its replacement first.',
       );
     }
 
     assertConfirmed(preview.confirmation, confirmation);
+    await tx.subscription.updateMany({
+      where: { id: { in: preview.subscriptions.map(({ id }) => id) } },
+      data: { isReplaced: true },
+    });
 
     return preview.subscriptions;
   }
@@ -118,11 +125,14 @@ export class SubscriptionReplacementService {
 
   private async computePreview(
     client: Prisma.TransactionClient,
-    customerId: number,
+    { customerId, productId }: Contract,
   ): Promise<ReplacementPreview> {
     const tenantId = this.tenantContext.getTenantId();
     const existing = await client.subscription.findMany({
-      where: { tenantId, customerId, status: { in: REPLACEABLE_STATUSES } },
+      where: {
+        ...liveContract(tenantId, { customerId, productId }),
+        status: { in: REPLACEABLE_STATUSES },
+      },
       include: { plan: { select: { name: true } } },
       orderBy: { id: 'asc' },
     });
@@ -133,6 +143,7 @@ export class SubscriptionReplacementService {
       const { id, plan, status, currentPeriodEnd } = subscription;
       const isBilled =
         status === SubscriptionStatus.PAST_DUE &&
+        !subscription.isReplaced &&
         !subscription.cancelAtPeriodEnd;
 
       subscriptions.push({
@@ -149,6 +160,7 @@ export class SubscriptionReplacementService {
 
     return {
       customerId,
+      productId,
       subscriptions,
       confirmation:
         subscriptions.length > 0 ? confirmationOf(subscriptions) : null,

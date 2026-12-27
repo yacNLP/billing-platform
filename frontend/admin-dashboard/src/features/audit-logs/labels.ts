@@ -13,6 +13,7 @@ export const auditLogActionLabels: Record<AuditLogAction, string> = {
   "subscription.created": "Subscription created",
   "subscription.past_due": "Subscription past due",
   "subscription.canceled": "Subscription canceled",
+  "subscription.kept": "Replaced subscription kept",
   "subscription.cancellation_undone": "Subscription cancellation undone",
   "subscription.reactivated": "Subscription reactivated",
   "subscription.suspended": "Subscription suspended",

@@ -21,7 +21,8 @@ SET LOCAL statement_timeout = '60s';
 SET LOCAL lock_timeout = '2s';
 
 SELECT
-  to_regclass('"SubscriptionSuspension"') IS NOT NULL AS suspensions_exist
+  to_regclass('"SubscriptionSuspension"') IS NOT NULL AS suspensions_exist,
+  to_regclass('"Subscription_one_live_per_product_key"') IS NOT NULL AS contracts_exist
 \gset
 
 \echo
@@ -72,13 +73,41 @@ FROM "Invoice" GROUP BY 1, 2 ORDER BY 1, 2;
   \set suspended_ids 'SELECT 0 WHERE false'
   \set pending_ids 'SELECT 0 WHERE false'
 \endif
+-- The subscriptions that wait for a decision. Before the migration, those that it
+-- will mark: same rules as 20261227120000_one_live_subscription_per_product.
+\if :contracts_exist
+  \set replaced_ids 'SELECT s."id" FROM "Subscription" s WHERE s."isReplaced"'
+\else
+  SELECT $$
+    WITH late AS (
+      SELECT old."id" FROM "Subscription" old
+      WHERE old."status"::text IN ('PAST_DUE', 'SUSPENDED') AND EXISTS (
+        SELECT 1 FROM "Subscription" newer
+        WHERE newer."tenantId" = old."tenantId"
+          AND newer."customerId" = old."customerId"
+          AND newer."id" > old."id"
+      )
+    )
+    SELECT "id" FROM late
+    UNION
+    SELECT "id" FROM (
+      SELECT s."id", row_number() OVER (
+        PARTITION BY s."tenantId", s."customerId", p."productId"
+        ORDER BY (s."status" = 'ACTIVE') DESC, s."id" DESC
+      ) AS "position"
+      FROM "Subscription" s JOIN "Plan" p ON p."id" = s."planId"
+      WHERE s."status"::text IN ('ACTIVE', 'PAST_DUE', 'SUSPENDED')
+        AND s."id" NOT IN (SELECT "id" FROM late)
+    ) live WHERE "position" > 1
+  $$ AS replaced_ids
+  \gset
+\endif
 -- One row per check. BLOCKING: do not deploy before it is understood.
 -- REVIEW: expected, but somebody has to decide after the deploy.
 WITH
 live AS (
   SELECT
     s.*,
-    p."productId",
     s."intervalCountSnapshot" * CASE s."intervalSnapshot"::text
       WHEN 'DAY' THEN interval '1 day'
       WHEN 'WEEK' THEN interval '7 days'
@@ -89,16 +118,9 @@ live AS (
   JOIN "Plan" p ON p."id" = s."planId"
   WHERE s."status"::text IN ('ACTIVE', 'PAST_DUE', 'SUSPENDED')
 ),
--- Late subscriptions with a newer one: no longer billed by the new version.
+-- Not billed by the new version until an admin decides.
 replaced AS (
-  SELECT old."id" FROM live old
-  WHERE old."status"::text IN ('PAST_DUE', 'SUSPENDED')
-    AND EXISTS (
-      SELECT 1 FROM "Subscription" newer
-      WHERE newer."tenantId" = old."tenantId"
-        AND newer."customerId" = old."customerId"
-        AND newer."id" > old."id"
-    )
+  SELECT "id" FROM live WHERE "id" IN (:replaced_ids)
 ),
 renewable AS (
   SELECT * FROM live
@@ -115,8 +137,9 @@ found ("rank", "severity", "check", "id") AS (
   FROM _prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL
 
   UNION ALL
-  SELECT 2, 'BLOCKING', 'index of the single active subscription is missing', NULL
+  SELECT 2, 'BLOCKING', 'index of the single live subscription is missing', NULL
   WHERE to_regclass('"Subscription_one_active_per_customer_key"') IS NULL
+    AND to_regclass('"Subscription_one_live_per_product_key"') IS NULL
 
   UNION ALL
   SELECT 3, 'BLOCKING', 'tenant without an admin', t."id" FROM "Tenant" t
@@ -173,7 +196,7 @@ found ("rank", "severity", "check", "id") AS (
   WHERE i."status" = 'VOID' AND i."amountPaid" > 0
 
   UNION ALL
-  SELECT 24, 'REVIEW', 'replaced subscription, no longer billed', "id" FROM replaced
+  SELECT 24, 'REVIEW', 'replaced subscription, not billed until an admin decides', "id" FROM replaced
 
   UNION ALL
   SELECT 25, 'REVIEW', 'several missed periods, needs a confirmed catch-up', "id"
@@ -204,10 +227,6 @@ found ("rank", "severity", "check", "id") AS (
   UNION ALL
   SELECT 29, 'REVIEW', 'invoice waiting for a regularization', i."id"
   FROM "Invoice" i WHERE i."id" IN (:pending_ids)
-
-  UNION ALL
-  SELECT 40, 'INFO', 'several live subscriptions, same customer and product', min("id")
-  FROM live GROUP BY "tenantId", "customerId", "productId" HAVING count(*) > 1
 
   UNION ALL
   SELECT 41, 'INFO', 'tenant that bills in several currencies', "tenantId"

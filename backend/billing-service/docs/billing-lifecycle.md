@@ -48,8 +48,8 @@ Rules:
 
 - the customer and plan must belong to the same tenant
 - the plan must be active
-- the customer cannot already have an `ACTIVE` subscription
-- a customer with a `PAST_DUE` or `SUSPENDED` subscription needs a confirmed replacement (see [Replacement](#12-replacement))
+- the customer cannot already have an `ACTIVE` subscription to the same product
+- a customer with a `PAST_DUE` or `SUSPENDED` subscription to the same product needs a confirmed replacement (see [Replacement](#12-replacement))
 
 When the subscription is created:
 
@@ -143,7 +143,7 @@ Behavior:
 - scans `ACTIVE` subscriptions
 - if a subscription has at least one unpaid `OVERDUE` invoice, moves it to `PAST_DUE`
 - moves `PAST_DUE` subscriptions whose overdue invoices are settled back to `ACTIVE`
-- leaves alone a subscription that was replaced by a newer one: the action center asks an admin to decide
+- leaves alone a subscription marked `isReplaced`: the action center asks an admin to decide
 - does not touch `SUSPENDED`
 - does not touch `CANCELED`
 - does not touch `EXPIRED`
@@ -271,20 +271,23 @@ Resumption:
 
 ## 12. Replacement
 
-A new subscription ends the `PAST_DUE` or `SUSPENDED` ones of the customer for good. `GET /subscriptions/replacement-preview?customerId=<id>` shows them with their debts and the periods that would never be billed. Creation then needs its `confirmation` as `replacementConfirmation`. Their invoices stay due.
+A new subscription ends the `PAST_DUE` or `SUSPENDED` one of the customer to the same product for good. `GET /subscriptions/replacement-preview?customerId=<id>&productId=<id>` shows it with its debts and the periods that would never be billed. Creation then needs its `confirmation` as `replacementConfirmation`. Its invoices stay due. Subscriptions to other products go on.
 
-Older data can hold a `PAST_DUE` subscription next to a newer one. Nothing closes it automatically: it is neither billed nor reactivated, and the action center asks an admin to cancel it.
+Older data can break the rule of one live subscription per product, or hold a `PAST_DUE` or `SUSPENDED` subscription next to a newer one. The migration closes nothing: it sets `isReplaced` on them. They are neither billed, reactivated nor resumed, and the action center asks an admin to decide:
+
+- cancel it
+- or keep it, with `PATCH /subscriptions/:id/keep`: it is billed again. If the other one is to the same product, it has to be canceled first
 
 ## 13. Action Center
 
 `GET /revenue-actions` lists what needs an admin:
 
 - `OVERDUE_INVOICE`, `FAILED_PAYMENT`, `PAST_DUE_SUBSCRIPTION`
-- `SUSPENSION_DECISION`: the oldest unpaid invoice is 15 days late or more
+- `SUSPENSION_DECISION`: the oldest unpaid invoice is late by the delay of the tenant settings or more (`suspensionDecisionDays`, 15 by default)
 - `INVOICE_REGULARIZATION`: an invoice of a suspended period waits for a decision
 - `READY_TO_RESUME`: a suspended subscription without overdue debt
 - `BILLING_CATCH_UP`: several periods were missed
-- `REPLACED_SUBSCRIPTION`: an older subscription is still open next to its replacement
+- `REPLACED_SUBSCRIPTION`: a subscription marked `isReplaced` has to be canceled or kept
 
 ## 14. Analytics
 

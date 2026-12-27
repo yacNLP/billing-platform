@@ -27,7 +27,6 @@ import {
 import { ConfirmServiceChangeDto } from './dto/service-change.dto';
 import { getPaymentTermsDays } from '../tenant-settings/payment-terms';
 import { getOutstandingDebts, OutstandingDebt } from './outstanding-debt';
-import { findReplacedSubscriptionIds } from './replaced-subscriptions';
 import {
   BILLED_STATUSES,
   MAX_PERIODS_PER_RUN,
@@ -342,7 +341,7 @@ export class SubscriptionSuspensionService {
       );
     }
 
-    await this.assertNotReplaced(client, id);
+    assertNotReplaced(subscription);
     assertNotEnded(subscription, suspendedAt);
     const last = await this.findLastSuspension(client, id);
 
@@ -399,7 +398,7 @@ export class SubscriptionSuspensionService {
       );
     }
 
-    await this.assertNotReplaced(client, id);
+    assertNotReplaced(subscription);
     assertNotInFuture(resumedAt);
 
     if (resumedAt < suspension.suspendedAt) {
@@ -570,22 +569,6 @@ export class SubscriptionSuspensionService {
     }
   }
 
-  private async assertNotReplaced(
-    client: Prisma.TransactionClient,
-    id: number,
-  ): Promise<void> {
-    const replacedIds = await findReplacedSubscriptionIds(
-      client,
-      this.tenantContext.getTenantId(),
-    );
-
-    if (replacedIds.includes(id)) {
-      throw new ConflictException(
-        'This subscription was replaced by a newer one. Cancel it instead.',
-      );
-    }
-  }
-
   private async find(
     client: Prisma.TransactionClient,
     id: number,
@@ -673,6 +656,14 @@ function assertNotEnded(
   if (cancelAtPeriodEnd && effectiveAt >= currentPeriodEnd) {
     throw new ConflictException(
       'This subscription was set not to renew and ended before this date',
+    );
+  }
+}
+
+function assertNotReplaced({ isReplaced }: Subscription): void {
+  if (isReplaced) {
+    throw new ConflictException(
+      'This subscription was replaced by a newer one. Cancel it or keep it first.',
     );
   }
 }

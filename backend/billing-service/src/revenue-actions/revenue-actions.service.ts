@@ -8,7 +8,8 @@ import {
 import { Paginated } from '../common/dto/paginated.type';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
-import { findReplacedSubscriptionIds } from '../subscriptions/replaced-subscriptions';
+import { LIVE_STATUSES } from '../subscriptions/live-statuses';
+import { getSuspensionDecisionDays } from '../tenant-settings/suspension-decision';
 import { SubscriptionBillingService } from '../subscriptions/subscription-billing.service';
 import { RevenueActionResponseDto } from './dto/revenue-action-response.dto';
 import { RevenueActionsQueryDto } from './dto/revenue-actions-query.dto';
@@ -16,9 +17,6 @@ import { RevenueActionSeverity } from './revenue-action-severity.enum';
 import { RevenueActionType } from './revenue-action-type.enum';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** From this delay, a late payment calls for a decision on the service. */
-const SUSPENSION_DECISION_DAYS = 15;
 
 type ActionBuilder = {
   types: RevenueActionType[];
@@ -169,15 +167,13 @@ export class RevenueActionsService {
   private async buildPastDueSubscriptionActions(
     tenantId: number,
   ): Promise<RevenueActionResponseDto[]> {
-    const replacedIds = new Set(
-      await findReplacedSubscriptionIds(this.prisma, tenantId),
-    );
+    const decisionDays = await getSuspensionDecisionDays(this.prisma, tenantId);
     const subscriptions = await this.prisma.subscription.findMany({
       where: {
         tenantId,
         OR: [
           { status: SubscriptionStatus.PAST_DUE },
-          { id: { in: [...replacedIds] } },
+          { isReplaced: true, status: { in: LIVE_STATUSES } },
         ],
       },
       orderBy: [{ currentPeriodEnd: 'asc' }, { id: 'asc' }],
@@ -185,6 +181,7 @@ export class RevenueActionsService {
         id: true,
         customerId: true,
         planId: true,
+        isReplaced: true,
         currentPeriodEnd: true,
         invoices: {
           where: {
@@ -217,19 +214,19 @@ export class RevenueActionsService {
         },
       };
 
-      if (replacedIds.has(subscription.id)) {
+      if (subscription.isReplaced) {
         return {
           ...action,
           key: `replaced-subscription:subscription:${subscription.id}`,
           type: RevenueActionType.REPLACED_SUBSCRIPTION,
           title: `Subscription #${subscription.id} was replaced`,
-          description: `The customer has a newer subscription. Subscription #${subscription.id} is no longer billed, and its debt stays due.`,
-          suggestedAction: 'Cancel the replaced subscription',
+          description: `The customer has another subscription. Subscription #${subscription.id} is no longer billed until you decide, and its debt stays due.`,
+          suggestedAction: 'Cancel it, or keep it if it still runs',
           createdFromRule: 'replaced-subscription',
         };
       }
 
-      if (daysOverdue >= SUSPENSION_DECISION_DAYS) {
+      if (daysOverdue >= decisionDays) {
         return {
           ...action,
           key: `suspension-decision:subscription:${subscription.id}`,
@@ -299,9 +296,7 @@ export class RevenueActionsService {
       where: {
         tenantId,
         status: SubscriptionStatus.SUSPENDED,
-        NOT: {
-          id: { in: await findReplacedSubscriptionIds(this.prisma, tenantId) },
-        },
+        isReplaced: false,
         // These block the resumption, and have their own action.
         suspensions: {
           none: { regularizations: { some: { resolvedAt: null } } },

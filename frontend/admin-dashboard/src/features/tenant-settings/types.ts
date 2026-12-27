@@ -13,6 +13,8 @@ export type TenantSettings = {
   vatNumber: string | null;
   defaultCurrency: string;
   paymentTerms: number;
+  /** Days of delay before the action center asks to decide on a suspension. */
+  suspensionDecisionDays: number;
   invoiceFooter: string | null;
   createdAt: string;
   updatedAt: string;
@@ -32,5 +34,7 @@ export type UpdateTenantSettingsRequest = {
   vatNumber?: string;
   defaultCurrency: string;
   paymentTerms: number;
+  /** Days of delay before the action center asks to decide on a suspension. */
+  suspensionDecisionDays: number;
   invoiceFooter?: string;
 };

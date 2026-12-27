@@ -45,6 +45,7 @@ export type Subscription = {
   trialEnd: string | null;
   endedAt: string | null;
   /** A newer subscription exists: neither billed nor renewed any more. */
+  /** Waits for a decision: neither billed nor renewed until then. */
   isReplaced: boolean;
   /** Recorded in advance: nothing is billed before its start date. */
   isUpcoming: boolean;
@@ -118,8 +119,12 @@ export type ResumptionPreview = ServiceChangePreview & {
   pendingRegularizations: InvoiceSummary[];
 };
 
-export type ReplacementPreview = {
+export type ReplacementParams = {
   customerId: number;
+  productId: number;
+};
+
+export type ReplacementPreview = ReplacementParams & {
   subscriptions: {
     id: number;
     planName: string;

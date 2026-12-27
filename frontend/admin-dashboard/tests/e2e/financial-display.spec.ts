@@ -85,7 +85,7 @@ test("a replaced subscription never announces a renewal", async ({
   await signIn(page, email, `/subscriptions/${id}`);
 
   await expect(
-    page.getByText(/^Renewal behaviorReplaced, never renews$/),
+    page.getByText(/^Renewal behaviorOn hold until you decide$/),
   ).toBeVisible();
   await expect(
     page.getByText(/^Next renewalNo renewal scheduled$/),

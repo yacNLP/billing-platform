@@ -17,6 +17,7 @@ export interface TestSubscription extends Created {
   trialEnd: string | null;
   endedAt: string | null;
   isReplaced: boolean;
+  productId: number;
 }
 
 export interface TestInvoice extends Created {
@@ -144,9 +145,18 @@ export class TestWorkspace {
     return res.body as { updated: number };
   }
 
-  async replacementConfirmation(customerId: number): Promise<string> {
+  /** A plan of the same product: subscribing to it replaces the subscription. */
+  async planToReplace(subscriptionId: number): Promise<number> {
+    const { productId } = await this.subscription(subscriptionId);
+    return this.plan({ productId });
+  }
+
+  async replacementConfirmation(subscriptionId: number): Promise<string> {
+    const { customerId, productId } = await this.subscription(subscriptionId);
     const res = await this.admin
-      .get(`/subscriptions/replacement-preview?customerId=${customerId}`)
+      .get(
+        `/subscriptions/replacement-preview?customerId=${customerId}&productId=${productId}`,
+      )
       .expect(200);
 
     return (res.body as { confirmation: string }).confirmation;

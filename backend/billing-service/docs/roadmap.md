@@ -65,24 +65,16 @@ The `USER` role exists for authorization and tenant-scoped access, but there is 
 
 High-value next improvements:
 
-- server-side search in the customer, plan and invoice selects, which load 100 items at most
 - add clearer demo credentials documentation
 - add smoke test checklist
 - improve error normalization
 - add confirmation UX for destructive/admin actions if missing
-
-## Decided, In A Separate Pull Request
-
-- one live subscription (`ACTIVE`, `PAST_DUE`, or `SUSPENDED`) per tenant, customer, and product. Today it is one `ACTIVE` subscription per customer. Needs an inventory of the existing duplicates before any database constraint
-- a configurable delay for the suspension decision, 15 days for now
 
 ## Known Limits Of The Billing
 
 - partial payments are refused: a payment has to match the amount due
 - a refund made outside RevenueOps is recorded as a decision with a note, without an amount, so the collected revenue is not reduced. Needs credit notes
 - the analytics add up amounts without converting currencies. The dashboard says so when there are several
-- the totals of a customer page cover the last 100 invoices
-- the audit entries of payments and of invoice changes are written after the change, not in its transaction, except for suspensions, regularizations, and status changes
 - invoices marked as paid by hand have no payment row, so payment counts and collected revenue can differ
 
 ## Before Enabling The Scheduled Jobs

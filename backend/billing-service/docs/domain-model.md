@@ -69,7 +69,7 @@ Important fields:
 Rules:
 
 - email is unique per tenant
-- a customer can have at most one `ACTIVE` subscription at a time
+- a customer can have one live subscription (`ACTIVE`, `PAST_DUE`, or `SUSPENDED`) to each product
 
 ### Product
 
@@ -122,7 +122,9 @@ Important fields:
 
 - `customerId`
 - `planId`
+- `productId`: always the product of the plan, set by a trigger
 - `status`
+- `isReplaced`: older data that waits for a decision, see [Replacement](billing-lifecycle.md#12-replacement)
 - `currentPeriodStart`
 - `currentPeriodEnd`
 - `cancelAtPeriodEnd`
@@ -140,12 +142,12 @@ Statuses:
 
 Rules:
 
-- one customer can have only one `ACTIVE` subscription
+- one customer can have one live subscription to each product. The database enforces it (`Subscription_one_live_per_product_key`). Several contracts for one product would need a contract identifier in that index, and in `liveContract`, the only place of the code that holds the rule
 - plan price, currency, interval, and interval count are snapshotted at creation
 - creating a subscription creates the initial invoice, unless it has a trial or starts later
 - subscriptions can be canceled immediately or scheduled for period end
 - a subscription with a trial has a `trialEnd`; its first period is the trial, which is neither billed nor counted in the MRR
-- a `PAST_DUE` subscription returns to `ACTIVE` once its overdue invoices are settled, unless it was replaced by a newer subscription or was set not to renew and its period is over
+- a `PAST_DUE` subscription returns to `ACTIVE` once its overdue invoices are settled, unless `isReplaced` is set or it was set not to renew and its period is over
 - only an admin suspends or resumes a subscription, after a preview
 - due subscriptions are renewed by the renewal job, ended ones expired by the expiration job
 

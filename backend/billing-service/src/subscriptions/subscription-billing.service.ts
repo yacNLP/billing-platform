@@ -24,7 +24,6 @@ import type {
   BillingPreview,
   BillingPreviewItem,
 } from './billing-preview.type';
-import { findReplacedSubscriptionIds } from './replaced-subscriptions';
 import { hasStarted, isTrialPeriod } from './subscription-trial';
 
 /**
@@ -116,7 +115,7 @@ export class SubscriptionBillingService {
   ): Promise<JobSummary> {
     const now = new Date();
     const scanned = await this.prisma.subscription.count({
-      where: await this.renewableWhere(this.prisma),
+      where: this.renewableWhere(),
     });
 
     const result =
@@ -189,7 +188,7 @@ export class SubscriptionBillingService {
         await lockTenant(tx, tenantId);
         let current: Subscription | null = await tx.subscription.findFirst({
           where: {
-            ...(await this.renewableWhere(tx)),
+            ...this.renewableWhere(),
             id,
             currentPeriodEnd: { lt: now },
           },
@@ -248,7 +247,7 @@ export class SubscriptionBillingService {
           await lockTenant(tx, this.tenantContext.getTenantId());
           // Read again under the lock: it may have been suspended or canceled.
           const subscription = await tx.subscription.findFirst({
-            where: { id, ...(await this.billedWhere(tx)) },
+            where: { id, ...this.billedWhere() },
           });
 
           return subscription
@@ -506,7 +505,7 @@ export class SubscriptionBillingService {
 
   private async findBilled(): Promise<Subscription[]> {
     return this.prisma.subscription.findMany({
-      where: await this.billedWhere(this.prisma),
+      where: this.billedWhere(),
       orderBy: [{ currentPeriodEnd: 'asc' }, { id: 'asc' }],
     });
   }
@@ -514,27 +513,25 @@ export class SubscriptionBillingService {
   private async findRenewable(now: Date): Promise<Subscription[]> {
     return this.prisma.subscription.findMany({
       where: {
-        ...(await this.renewableWhere(this.prisma)),
+        ...this.renewableWhere(),
         currentPeriodEnd: { lt: now },
       },
       orderBy: [{ currentPeriodEnd: 'asc' }, { id: 'asc' }],
     });
   }
 
-  private async renewableWhere(client: Prisma.TransactionClient) {
+  private renewableWhere() {
     return {
-      ...(await this.billedWhere(client)),
+      ...this.billedWhere(),
       cancelAtPeriodEnd: false,
     };
   }
 
-  private async billedWhere(client: Prisma.TransactionClient) {
-    const tenantId = this.tenantContext.getTenantId();
-
+  private billedWhere() {
     return {
-      tenantId,
+      tenantId: this.tenantContext.getTenantId(),
       status: { in: BILLED_STATUSES },
-      NOT: { id: { in: await findReplacedSubscriptionIds(client, tenantId) } },
+      isReplaced: false,
     };
   }
 }

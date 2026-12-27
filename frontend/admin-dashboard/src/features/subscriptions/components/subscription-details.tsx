@@ -17,6 +17,7 @@ import type {
 import {
   useCancelSubscriptionMutation,
   useGetSubscriptionByIdQuery,
+  useKeepSubscriptionMutation,
   useUndoCancellationMutation,
 } from "@/features/subscriptions/subscriptions-api";
 import { isInTrial } from "@/features/subscriptions/trial";
@@ -52,7 +53,7 @@ function getRenewalBehavior({
   }
 
   if (isReplaced) {
-    return "Replaced, never renews";
+    return "On hold until you decide";
   }
 
   if (cancelAtPeriodEnd) {
@@ -73,7 +74,7 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
   const { showToast } = useToast();
   const { data, error, isLoading } = useGetSubscriptionByIdQuery(id);
   const [cancelMode, setCancelMode] = useState<
-    "period_end" | "immediate" | "undo" | null
+    "period_end" | "immediate" | "undo" | "keep" | null
   >(null);
   const [serviceChange, setServiceChange] = useState<
     "suspend" | "resume" | null
@@ -85,6 +86,8 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
     useCancelSubscriptionMutation();
   const [undoCancellation, { isLoading: isUndoing }] =
     useUndoCancellationMutation();
+  const [keepSubscription, { isLoading: isKeeping }] =
+    useKeepSubscriptionMutation();
 
   async function handleConfirm() {
     setErrorMessage(null);
@@ -93,6 +96,9 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
       if (cancelMode === "undo") {
         await undoCancellation(id).unwrap();
         showToast("The subscription renews again.");
+      } else if (cancelMode === "keep") {
+        await keepSubscription(id).unwrap();
+        showToast("The subscription is kept.");
       } else {
         const cancelAtPeriodEnd = cancelMode === "period_end";
         await cancelSubscription({ id, cancelAtPeriodEnd }).unwrap();
@@ -191,11 +197,17 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
       title: "Undo the scheduled cancellation",
       variant: "warning",
     },
+    keep: {
+      message:
+        "The subscription is billed again, periods already started included. If the other one is to the same product, cancel it first.",
+      title: "Keep this subscription",
+      variant: "warning",
+    },
   } as const;
 
   function getRenewalSummary(): string {
     if (data?.isReplaced) {
-      return "The customer has a newer subscription. This one is no longer billed, and its unpaid invoices stay due.";
+      return "The customer has another subscription. This one is no longer billed until you decide, and its unpaid invoices stay due.";
     }
 
     if (data?.isUpcoming && !isEnded) {
@@ -227,7 +239,7 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
     }
 
     if (data?.isReplaced) {
-      return "A newer subscription replaced this one: it can only be canceled.";
+      return "Another subscription of the customer replaced this one. Cancel it, or keep it if the service still runs.";
     }
 
     return isSuspended
@@ -363,7 +375,7 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
                     <ConfirmActionPanel
                       {...confirmations[cancelMode]}
                       confirmLabel="Confirm"
-                      isLoading={isCanceling || isUndoing}
+                      isLoading={isCanceling || isUndoing || isKeeping}
                       onCancel={() => setCancelMode(null)}
                       onConfirm={handleConfirm}
                     />
@@ -401,6 +413,16 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
                         type="button"
                       >
                         Undo cancellation
+                      </button>
+                    ) : null}
+
+                    {data.isReplaced ? (
+                      <button
+                        className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 transition hover:bg-emerald-100"
+                        onClick={() => setCancelMode("keep")}
+                        type="button"
+                      >
+                        Keep
                       </button>
                     ) : null}
 

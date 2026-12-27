@@ -132,6 +132,7 @@ export class TenantSettingsService {
       vatNumber: settings.vatNumber,
       defaultCurrency: settings.defaultCurrency,
       paymentTerms: settings.paymentTerms,
+      suspensionDecisionDays: settings.suspensionDecisionDays,
       invoiceFooter: settings.invoiceFooter,
       createdAt: settings.createdAt,
       updatedAt: settings.updatedAt,

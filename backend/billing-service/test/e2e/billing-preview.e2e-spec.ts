@@ -98,7 +98,9 @@ describe('Billing previews e2e', () => {
   }
 
   it('changes nothing, whatever is previewed', async () => {
-    const { tenantId, customerId, id } = await subscribe(daysAgo(35));
+    const { tenantId, customerId, productId, id } = await subscribe(
+      daysAgo(35),
+    );
     const suspended = await subscribe(daysAgo(15));
     await suspend(suspended.id, daysAgo(12));
     await prisma.subscription.update({
@@ -112,7 +114,7 @@ describe('Billing previews e2e', () => {
       '/admin/jobs/generate-due-invoices/preview',
       `/subscriptions/${id}/suspension-preview?effectiveAt=${daysAgo(1)}`,
       `/subscriptions/${suspended.id}/resumption-preview?effectiveAt=${daysAgo(1)}`,
-      `/subscriptions/replacement-preview?customerId=${customerId}`,
+      `/subscriptions/replacement-preview?customerId=${customerId}&productId=${productId}`,
     ]) {
       await workspace.admin.get(url).expect(200);
       expect({ url, data: await snapshot(tenantId) }).toEqual({
