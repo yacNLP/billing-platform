@@ -288,7 +288,7 @@ Rules:
 - provider fields are metadata only
 - create is ADMIN-only
 
-## Admin Jobs
+## Automatic tasks
 
 ```text
 POST /admin/jobs/mark-overdue-invoices

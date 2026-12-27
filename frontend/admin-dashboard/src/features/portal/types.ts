@@ -82,6 +82,8 @@ export type PortalInvoiceDetails = PortalInvoice & {
   canPay: boolean;
   isPaymentProcessing: boolean;
   isTestMode: boolean;
+  /** Where to send a transfer. Null when it is paid online. */
+  bankAccount: { iban: string; bic: string | null } | null;
   lines: {
     description: string;
     quantity: number;

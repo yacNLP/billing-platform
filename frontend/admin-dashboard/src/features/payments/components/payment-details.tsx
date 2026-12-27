@@ -25,7 +25,7 @@ type PaymentDetailsProps = {
 };
 
 export function PaymentDetails({ id }: PaymentDetailsProps) {
-  const { formatDate, formatMoney, t } = useI18n();
+  const { formatDate, formatPeriod, formatMoney, t } = useI18n();
   const { data, error, isLoading } = useGetPaymentByIdQuery(id);
   const { data: invoice } = useGetInvoiceByIdQuery(data?.invoiceId ?? 0, {
     skip: !data,
@@ -76,7 +76,7 @@ export function PaymentDetails({ id }: PaymentDetailsProps) {
   const { customer } = data.invoice;
   const customerLabel = `${customer.name} · ${customer.email}`;
   const invoicePeriodLabel = invoice
-    ? `${formatDate(invoice.periodStart)} → ${formatDate(invoice.periodEnd)}`
+    ? formatPeriod(invoice.periodStart, invoice.periodEnd)
     : t("Loading invoice...");
 
   return (
@@ -87,7 +87,7 @@ export function PaymentDetails({ id }: PaymentDetailsProps) {
             {t("Payments")}
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
+            <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-950">
               {t("Payment #{id}", { id: data.id })}
             </h2>
             <span className={statusClassNameMap[data.status]}>
@@ -122,7 +122,6 @@ export function PaymentDetails({ id }: PaymentDetailsProps) {
                 }
               />
               <DetailItem label={t("Amount")} value={amountLabel} />
-              <DetailItem label={t("Currency")} value={data.currency} />
             </DetailSection>
 
             <DetailSection
@@ -136,8 +135,8 @@ export function PaymentDetails({ id }: PaymentDetailsProps) {
                 value={invoiceNumberLabel}
               />
               <DetailItem
-                label={t("Invoice status")}
-                value={invoice?.status ?? t("Loading invoice...")}
+                label={t("Status of the invoice")}
+                value={invoice ? t(invoice.status) : t("Loading invoice...")}
               />
               <DetailItem label={t("Customer")} value={customerLabel} />
               <DetailItem
@@ -145,7 +144,7 @@ export function PaymentDetails({ id }: PaymentDetailsProps) {
                 value={invoicePeriodLabel}
               />
               <DetailItem
-                label={t("Invoice amount due")}
+                label={t("Invoice total")}
                 value={
                   invoice
                     ? formatMoney(invoice.amountDue, invoice.currency)
@@ -171,14 +170,12 @@ export function PaymentDetails({ id }: PaymentDetailsProps) {
             </DetailSection>
 
             <DetailSection
-              description={t(
-                "External payment provider metadata, when available.",
-              )}
-              title={t("Provider details")}
+              description={t("How it was paid, and what identifies it.")}
+              title={t("Details of the payment")}
             >
-              <DetailItem label={t("Provider")} value={providerLabel} />
+              <DetailItem label={t("Payment method")} value={providerLabel} />
               <DetailItem
-                label={t("Provider reference")}
+                label={t("Reference of the payment")}
                 value={providerReferenceLabel}
               />
             </DetailSection>
@@ -291,7 +288,7 @@ function StatePanel({ title, message }: StatePanelProps) {
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
             {t("Payments")}
           </p>
-          <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
+          <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-950">
             {title}
           </h2>
           <p className="text-base leading-7 text-slate-600">{message}</p>

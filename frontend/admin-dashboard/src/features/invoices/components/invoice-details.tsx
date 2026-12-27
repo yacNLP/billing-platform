@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 
+import { TextLink } from "@/components/admin/text-link";
 import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
@@ -51,7 +52,7 @@ type InvoiceDetailsProps = {
 
 export function InvoiceDetails({ id }: InvoiceDetailsProps) {
   const i18n = useI18n();
-  const { formatDate, formatMoney, getErrorMessage, t } = i18n;
+  const { formatDate, formatPeriod, formatMoney, getErrorMessage, t } = i18n;
   const can = useCan();
   const canManage = can("invoices.manage");
   const canContact = can("customers.contact");
@@ -188,7 +189,9 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
     canRecordMoney && (data.status === "ISSUED" || data.status === "OVERDUE");
   const canRefund = canRecordMoney && balance < 0;
   const canVoid = canManage && data.status === "ISSUED";
-  const canMarkOverdue = canManage && data.status === "ISSUED";
+  // The jobs do it each day: only for a company that does not run them.
+  const canMarkOverdue =
+    canManage && data.status === "ISSUED" && new Date(data.dueAt) < new Date();
   const showActions =
     canMarkPaid || canVoid || canMarkOverdue || isCreditable || canRefund;
   const { customer, subscription } = data;
@@ -202,9 +205,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
   const amountDueLabel = formatMoney(data.amountDue, data.currency);
   const amountPaidLabel = formatMoney(data.amountPaid, data.currency);
   const remainingAmountLabel = formatMoney(remainingAmount, data.currency);
-  const periodStartLabel = formatDate(data.periodStart);
-  const periodEndLabel = formatDate(data.periodEnd);
-  const billingPeriodLabel = `${periodStartLabel} → ${periodEndLabel}`;
+  const billingPeriodLabel = formatPeriod(data.periodStart, data.periodEnd);
   const dueDateLabel = formatDate(data.dueAt);
 
   return (
@@ -215,7 +216,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
             {t("Invoices")}
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
+            <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-950">
               {data.invoiceNumber}
             </h2>
             <span className={statusClassNameMap[data.status]}>
@@ -237,8 +238,22 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                 label={t("Invoice number")}
                 value={data.invoiceNumber}
               />
-              <DetailItem label={t("Customer")} value={customerLabel} />
-              <DetailItem label={t("Subscription")} value={subscriptionLabel} />
+              <DetailItem
+                label={t("Customer")}
+                value={
+                  <TextLink href={`/customers/${data.customerId}`}>
+                    {customerLabel}
+                  </TextLink>
+                }
+              />
+              <DetailItem
+                label={t("Subscription")}
+                value={
+                  <TextLink href={`/subscriptions/${data.subscriptionId}`}>
+                    {subscriptionLabel}
+                  </TextLink>
+                }
+              />
               <DetailItem
                 label={t("Billing period")}
                 value={billingPeriodLabel}
@@ -253,7 +268,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
               description={t("Collection position for this invoice.")}
               title={t("Payment position")}
             >
-              <DetailItem label={t("Amount due")} value={amountDueLabel} />
+              <DetailItem label={t("Invoice total")} value={amountDueLabel} />
               {data.amountCredited > 0 ? (
                 <DetailItem
                   label={t("Amount credited")}
@@ -610,7 +625,7 @@ function StatePanel({ title, message }: StatePanelProps) {
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
             {t("Invoices")}
           </p>
-          <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
+          <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-950">
             {title}
           </h2>
           <p className="text-base leading-7 text-slate-600">{message}</p>

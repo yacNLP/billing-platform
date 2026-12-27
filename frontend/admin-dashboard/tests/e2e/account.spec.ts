@@ -40,9 +40,7 @@ test("a new workspace verifies its address, then invites a colleague", async ({
   await page.getByRole("button", { name: "Confirm my address" }).click();
   await page.getByRole("link", { name: "Open RevenueOps" }).click();
   await page.waitForURL("**/dashboard");
-  await expect(page.getByRole("link", { name: "My account" })).toContainText(
-    "Atelier Zoé",
-  );
+  await expect(page.getByRole("banner")).toContainText("Atelier Zoé");
   await expect(banner).toHaveCount(0);
 
   await page.getByRole("link", { name: "Team" }).click();

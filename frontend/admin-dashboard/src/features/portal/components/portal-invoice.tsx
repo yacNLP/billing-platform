@@ -72,6 +72,12 @@ export function PortalInvoicePage({ id }: { id: number }) {
 
   const money = (amount: number) => formatMoney(amount, invoice.currency);
   const isConfirming = isBack && invoice.canPay;
+  const { bankAccount } = invoice;
+  const hasTransfer =
+    bankAccount !== null &&
+    invoice.remainingAmount > 0 &&
+    invoice.status !== "VOID" &&
+    !invoice.isPaymentProcessing;
 
   return (
     <>
@@ -80,7 +86,9 @@ export function PortalInvoicePage({ id }: { id: number }) {
         title={t("Invoice {number}", { number: invoice.invoiceNumber })}
       >
         <InvoiceBadge invoice={invoice} />
-        <PaymentStatus invoice={invoice} isConfirming={isConfirming} />
+        {hasTransfer ? null : (
+          <PaymentStatus invoice={invoice} isConfirming={isConfirming} />
+        )}
         <DetailRows>
           <DetailRow label={t("Issued")} value={formatDate(invoice.issuedAt)} />
           <DetailRow label={t("Due date")} value={formatDate(invoice.dueAt)} />
@@ -102,6 +110,30 @@ export function PortalInvoicePage({ id }: { id: number }) {
             value={money(invoice.remainingAmount)}
           />
         </DetailRows>
+        {hasTransfer ? (
+          <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-4">
+            <p className="text-sm font-semibold text-sky-950">
+              {t("To pay by bank transfer")}
+            </p>
+            <DetailRows>
+              <DetailRow
+                label={t("Amount")}
+                value={money(invoice.remainingAmount)}
+              />
+              <DetailRow
+                label="IBAN"
+                value={bankAccount.iban.replace(/(.{4})(?=.)/g, "$1 ")}
+              />
+              {bankAccount.bic ? (
+                <DetailRow label="BIC" value={bankAccount.bic} />
+              ) : null}
+              <DetailRow
+                label={t("Reference to give")}
+                value={invoice.invoiceNumber}
+              />
+            </DetailRows>
+          </div>
+        ) : null}
         {invoice.canPay && !isConfirming ? (
           <div className="mx-auto max-w-lg">
             <PayForm

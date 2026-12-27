@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { IncompleteSellerNotice } from "@/features/tenant-settings/components/incomplete-seller-notice";
 import { useI18n } from "@/i18n/i18n";
 import {
   FormError,
@@ -153,6 +154,7 @@ export function CreateInvoiceForm({ onCreated }: CreateInvoiceFormProps) {
 
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
+      <IncompleteSellerNotice />
       <SubscriptionSelect
         disabled={isLoading}
         id="invoice-subscription"

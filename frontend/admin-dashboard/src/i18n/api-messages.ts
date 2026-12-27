@@ -151,8 +151,8 @@ const messages: Record<string, string> = {
     "Un abonnement suspendu ne peut être résilié qu'immédiatement",
   "A valid VAT number is needed to bill the VAT, like FR40303265045":
     "Un numéro de TVA valide, comme FR40303265045, est nécessaire pour facturer la TVA",
-  "A void invoice already exists for exactly this period. Confirm the resumption with another time.":
-    "Une facture annulée existe déjà pour cette même période. Confirmez la reprise à une autre heure.",
+  "A void invoice already exists for exactly this period. Confirm the resumption at another date.":
+    "Une facture annulée existe déjà pour cette même période. Confirmez la reprise à une autre date.",
   "An email was just sent. Wait a minute before asking for another one.":
     "Un e-mail vient de partir. Attendez une minute avant d'en demander un autre.",
   "An ended subscription cannot be kept":
@@ -325,10 +325,11 @@ const messages: Record<string, string> = {
     "Rétablir le service, puis confirmer la date ici",
   "Give the money back, then record the refund":
     "Rendre l'argent, puis enregistrer le remboursement",
-  "Review the renewal preview in Admin Jobs, then confirm the catch-up":
-    "Vérifier la simulation dans « Traitements », puis confirmer le rattrapage",
+  "Review the renewal preview in Automatic tasks, then confirm the catch-up":
+    "Vérifier la simulation dans « Tâches automatiques », puis confirmer le rattrapage",
   "The job stopped before the end.": "Le traitement s'est arrêté avant la fin.",
-  "Run the job again in Admin Jobs": "Le relancer dans « Traitements »",
+  "Run the job again in Automatic tasks":
+    "Le relancer dans « Tâches automatiques »",
   "Review failed payment and follow up with customer":
     "Vérifier le paiement et contacter le client",
   "Online payments are not available":
@@ -569,6 +570,18 @@ const patterns: [RegExp, string][] = [
     /^(\w+) must be the ISO code of a currency, like EUR$/,
     "« $1 » doit être le code d'une devise, comme EUR",
   ],
+  [
+    /^(\w+) must be a known country$/,
+    "« $1 » : choisissez un pays de la liste",
+  ],
+  [
+    /^(\w+) must be an IBAN, like .*$/,
+    "« $1 » n'est pas valable : vérifiez chaque chiffre",
+  ],
+  [
+    /^(\w+) must be a BIC of 8 or 11 characters$/,
+    "« $1 » n'est pas valable : un BIC a 8 ou 11 caractères",
+  ],
 ];
 
 /** The names of the fields in the rules above. */
@@ -601,7 +614,8 @@ const fields: Record<string, string> = {
   dueAt: "Échéance",
   email: "E-mail",
   issuedAt: "Date d'émission",
-  logoUrl: "Adresse du logo",
+  iban: "IBAN",
+  bic: "BIC",
   name: "Nom",
   newPassword: "Nouveau mot de passe",
   paidAt: "Date de paiement",

@@ -73,7 +73,7 @@ export function JobRuns() {
           </ul>
           <PaginationControls
             currentPage={data.page}
-            displayedResults={data.data.length}
+            total={data.total}
             onPageChange={setPage}
             totalPages={data.totalPages}
           />

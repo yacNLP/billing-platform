@@ -305,7 +305,7 @@ export function RevenueActionsList() {
 
         <PaginationControls
           currentPage={data.page}
-          displayedResults={data.data.length}
+          total={data.total}
           onPageChange={handlePageChange}
           totalPages={data.totalPages}
         />

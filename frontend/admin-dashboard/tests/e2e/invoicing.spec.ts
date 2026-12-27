@@ -55,7 +55,9 @@ test("a company chooses its VAT, completes a customer and bills lines", async ({
   await signIn(page, workspace.email, "/settings");
 
   await page.getByRole("button", { name: "Edit settings" }).click();
-  await page.getByRole("combobox", { name: "VAT", exact: true }).selectOption("STANDARD");
+  await page
+    .getByRole("combobox", { name: "VAT", exact: true })
+    .selectOption("STANDARD");
   await expect(page.getByText(/the VAT is added to them/)).toBeVisible();
   await page.getByRole("button", { name: "Save settings" }).click();
   // The law requires to say who bills it.
@@ -64,7 +66,7 @@ test("a company chooses its VAT, completes a customer and bills lines", async ({
   await page.getByLabel("Address line 1").fill("12 rue de l’Église");
   await page.getByLabel("City", { exact: true }).fill("Besançon");
   await page.getByLabel("Postal code").fill("25000");
-  await page.getByLabel("Country").fill("FR");
+  await page.getByLabel("Country").selectOption("FR");
   await page.getByLabel("VAT number").fill("FR40303265045");
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(page.getByText("Settings saved.").first()).toBeVisible();
@@ -79,12 +81,14 @@ test("a company chooses its VAT, completes a customer and bills lines", async ({
   await form.getByLabel("Address", { exact: true }).fill("1 place Bellecour");
   await form.getByLabel("Postal code").fill("69002");
   await form.getByLabel("City").fill("Lyon");
-  await form.getByLabel("Country code").fill("fr");
+  await form.getByLabel("Country").selectOption("FR");
   await form.getByLabel("SIREN").fill("732 829 320");
   await form.getByRole("button", { name: "Save changes" }).click();
   await expect(form).toHaveCount(0);
   await expect(page.getByText(/^To complete before the next/)).toHaveCount(0);
-  await expect(page.getByText("1 place Bellecour, 69002 Lyon, France")).toBeVisible();
+  await expect(
+    page.getByText("1 place Bellecour, 69002 Lyon, France"),
+  ).toBeVisible();
 
   await page.getByRole("link", { name: "Invoices" }).click();
   await page.getByRole("button", { name: "Create invoice" }).first().click();
@@ -213,7 +217,7 @@ test("a wrong invoice is credited, then replaced for the same period", async ({
   await pick(page, "Subscription *", `#${invoice.subscriptionId}`);
   await form.getByLabel("Unit price excl. VAT *").fill("20");
   await form.getByRole("button", { name: "Create invoice" }).click();
-  await expect(page.getByText("Due 24.00 EUR")).toBeVisible();
+  await expect(page.getByText("Remaining 24.00 EUR")).toBeVisible();
 });
 
 test("a form that was filled is not lost by accident", async ({
@@ -225,7 +229,7 @@ test("a form that was filled is not lost by accident", async ({
   const form = drawer(page);
 
   await page.getByRole("button", { name: "Create customer" }).first().click();
-  await form.getByLabel("Name").fill("Typed");
+  await form.getByRole("textbox", { name: "Name" }).fill("Typed");
   await page.keyboard.press("Escape");
   await expect(form.getByRole("alert")).toContainText("will be lost");
   await form.getByRole("button", { name: "Keep editing" }).click();

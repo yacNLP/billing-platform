@@ -15,10 +15,12 @@ export type I18n = ReturnType<typeof createI18n>;
 export function createI18n(locale: Locale) {
   const intlLocale = INTL_LOCALES[locale];
   const plurals = new Intl.PluralRules(intlLocale);
+  // The days of the documents and of the periods, the same as in the PDF.
   const dates = new Intl.DateTimeFormat(intlLocale, {
     year: "numeric",
     month: "short",
     day: "numeric",
+    timeZone: "UTC",
   });
   const dateTimes = new Intl.DateTimeFormat(intlLocale, {
     dateStyle: "medium",
@@ -66,6 +68,18 @@ export function createI18n(locale: Locale) {
     tApi,
     countryName: (code: string) => regions.of(code) ?? code,
     formatDate: (value: string | Date) => dates.format(new Date(value)),
+    /** The first and the last day of a period, which ends where the next starts. */
+    formatPeriod(start: string | Date, end: string | Date): string {
+      const lastDay = new Date(end);
+      lastDay.setUTCHours(0, 0, 0, 0);
+      lastDay.setTime(
+        Math.max(lastDay.getTime() - 1, new Date(start).getTime()),
+      );
+
+      return [new Date(start), lastDay]
+        .map((day) => dates.format(day))
+        .join(" → ");
+    },
     formatDateTime: (value: string | Date) => dateTimes.format(new Date(value)),
     /** From a month such as "2027-01". */
     formatMonth: (month: string) => months.format(new Date(`${month}-01`)),

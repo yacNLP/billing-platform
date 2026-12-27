@@ -49,7 +49,7 @@ export function PortalSubscriptions() {
 
 function Subscription({ subscription }: { subscription: PortalSubscription }) {
   const i18n = useI18n();
-  const { formatDate, getErrorMessage, t } = i18n;
+  const { formatDate, formatPeriod, getErrorMessage, t } = i18n;
   const { company } = usePortal();
   const { showToast } = useToast();
   const [isConfirming, setIsConfirming] = useState(false);
@@ -111,7 +111,7 @@ function Subscription({ subscription }: { subscription: PortalSubscription }) {
           <>
             <DetailRow
               label={t("Current period")}
-              value={`${formatDate(currentPeriodStart)} – ${formatDate(currentPeriodEnd)}`}
+              value={formatPeriod(currentPeriodStart, currentPeriodEnd)}
             />
             {nextPrice ? (
               <DetailRow

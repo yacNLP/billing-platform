@@ -10,58 +10,36 @@ import { useGetAccountQuery } from "@/features/account/account-api";
 import { selectAuthSession } from "@/features/auth/selectors";
 import { useAppSelector } from "@/store/hooks";
 
+import { AccountActions } from "@/components/navigation/account-actions";
+import { NavigationIcon } from "@/components/navigation/navigation-icon";
 import { getNavigation, isNavigationItemActive } from "@/lib/navigation";
 
 const navigationGroups: { label: MessageKey; itemIds: string[] }[] = [
   {
     label: "Overview",
-    itemIds: ["dashboard"],
-  },
-  {
-    label: "Catalog",
-    itemIds: ["customers", "products", "plans"],
+    itemIds: ["dashboard", "revenue-actions"],
   },
   {
     label: "Billing operations",
-    itemIds: ["subscriptions", "invoices", "payments"],
+    itemIds: ["customers", "subscriptions", "invoices", "payments"],
+  },
+  {
+    label: "Catalog",
+    itemIds: ["products", "plans"],
   },
   {
     label: "Analysis",
     itemIds: ["reports", "accounting"],
   },
   {
-    label: "Automation",
-    itemIds: ["revenue-actions", "admin-jobs"],
-  },
-  {
     label: "Workspace",
-    itemIds: ["team", "audit-logs", "settings"],
+    itemIds: ["team", "settings", "admin-jobs", "audit-logs"],
   },
   {
     label: "Internal administration",
     itemIds: ["platform-workspaces", "platform-offers", "platform-actions"],
   },
 ];
-
-const navigationIconMap: Record<string, string> = {
-  accounting: "CP",
-  "admin-jobs": "AJ",
-  "audit-logs": "AL",
-  customers: "CU",
-  dashboard: "DB",
-  invoices: "IN",
-  payments: "PA",
-  plans: "PL",
-  "platform-actions": "JO",
-  "platform-offers": "OF",
-  "platform-workspaces": "CO",
-  products: "PR",
-  reports: "RP",
-  "revenue-actions": "AC",
-  settings: "SE",
-  subscriptions: "SU",
-  team: "TE",
-};
 
 export function Sidebar() {
   const { t } = useI18n();
@@ -86,8 +64,8 @@ export function Sidebar() {
             <p className="text-sm font-semibold tracking-tight text-white">
               {t("RevenueOps")}
             </p>
-            <p className="text-xs font-medium uppercase tracking-[0.18em] text-slate-400">
-              {t("Admin console")}
+            <p className="text-xs text-slate-400">
+              {t("Billing of your subscriptions")}
             </p>
           </div>
         </div>
@@ -104,7 +82,7 @@ export function Sidebar() {
 
       <nav
         aria-label={t("Admin navigation")}
-        className={`mt-5 space-y-5 lg:block ${isOpen ? "block" : "hidden"}`}
+        className={`mt-5 space-y-4 lg:block ${isOpen ? "block" : "hidden"}`}
         id="admin-navigation"
       >
         {navigationGroups.map((group) => {
@@ -121,7 +99,7 @@ export function Sidebar() {
               <p className="px-2 text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
                 {t(group.label)}
               </p>
-              <ul className="mt-2 space-y-1">
+              <ul className="mt-1.5 space-y-0.5">
                 {items.map((item) => {
                   const isActive = isNavigationItemActive(pathname, item.path);
 
@@ -130,7 +108,7 @@ export function Sidebar() {
                       <Link
                         aria-current={isActive ? "page" : undefined}
                         className={[
-                          "flex items-center gap-3 rounded-2xl border px-3 py-2.5 text-sm font-medium transition",
+                          "flex items-center gap-3 rounded-2xl border px-3 py-1.5 text-sm font-medium transition",
                           isActive
                             ? "border-blue-400/30 bg-white text-slate-950 shadow-[0_14px_34px_rgba(15,23,42,0.18)]"
                             : "border-transparent text-slate-300 hover:border-white/10 hover:bg-white/[0.06] hover:text-white",
@@ -146,7 +124,7 @@ export function Sidebar() {
                               : "bg-white/[0.06] text-slate-400",
                           ].join(" ")}
                         >
-                          {navigationIconMap[item.id]}
+                          <NavigationIcon id={item.id} />
                         </span>
                         <span>{t(item.label)}</span>
                       </Link>
@@ -157,6 +135,9 @@ export function Sidebar() {
             </div>
           );
         })}
+        <div className="flex flex-wrap gap-3 pt-2 sm:hidden">
+          <AccountActions />
+        </div>
       </nav>
     </aside>
   );

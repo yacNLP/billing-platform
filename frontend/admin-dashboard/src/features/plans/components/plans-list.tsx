@@ -5,6 +5,7 @@ import { FormEvent, ReactNode, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { useI18n } from "@/i18n/i18n";
+import { FilterBar } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { StatePanel } from "@/components/admin/state-panel";
@@ -17,6 +18,14 @@ import { parsePositiveInteger } from "@/lib/query-params";
 type PlansListProps = {
   action?: ReactNode;
 };
+
+const sortLabels = {
+  id: "Default",
+  code: "Code",
+  name: "Name",
+  amount: "Amount",
+  createdAt: "Created date",
+} as const;
 
 function getQueryParams(searchParams: URLSearchParams): PlansQueryParams {
   const page = parsePositiveInteger(searchParams.get("page")) ?? 1;
@@ -74,7 +83,6 @@ export function PlansList({ action }: PlansListProps) {
 
     const nextParams = new URLSearchParams(searchParams.toString());
     const formData = new FormData(event.currentTarget);
-    const normalizedSearch = String(formData.get("search") ?? "").trim();
     const normalizedActive = String(formData.get("active") ?? "").trim();
     const normalizedCurrency = String(formData.get("currency") ?? "")
       .trim()
@@ -82,12 +90,6 @@ export function PlansList({ action }: PlansListProps) {
     const normalizedSort = String(formData.get("sort") ?? "").trim();
     const normalizedOrder = String(formData.get("order") ?? "").trim();
     const normalizedPageSize = String(formData.get("pageSize") ?? "").trim();
-
-    if (normalizedSearch) {
-      nextParams.set("search", normalizedSearch);
-    } else {
-      nextParams.delete("search");
-    }
 
     if (normalizedActive) {
       nextParams.set("active", normalizedActive);
@@ -160,18 +162,7 @@ export function PlansList({ action }: PlansListProps) {
   const hasFilters = hasActiveFilters(queryParams);
   const isEmptyDataset = data?.total === 0;
   const isEmptyCurrentPage = plans.length === 0;
-  const activeFilterCount = [
-    queryParams.search,
-    queryParams.active,
-    queryParams.currency,
-    queryParams.sort,
-    queryParams.order,
-  ].filter(Boolean).length;
-  const filterSummaryItems = [
-    {
-      label: t("Search"),
-      value: queryParams.search || t("Any plan"),
-    },
+  const filters = [
     {
       label: t("Status"),
       value:
@@ -179,23 +170,21 @@ export function PlansList({ action }: PlansListProps) {
           ? t("Active")
           : queryParams.active === "false"
             ? t("Inactive")
-            : t("All statuses"),
+            : undefined,
     },
     {
       label: t("Currency"),
-      value: queryParams.currency ?? t("Any currency"),
+      value: queryParams.currency,
     },
     {
       label: t("Sort"),
-      value: queryParams.sort ?? t("Default"),
+      value: queryParams.sort && t(sortLabels[queryParams.sort]),
     },
     {
       label: t("Order"),
-      value: queryParams.order ?? t("Default"),
-    },
-    {
-      label: t("Page size"),
-      value: `${queryParams.pageSize ?? 20} / page`,
+      value:
+        queryParams.order &&
+        t(queryParams.order === "asc" ? "Ascending" : "Descending"),
     },
   ];
 
@@ -216,10 +205,8 @@ export function PlansList({ action }: PlansListProps) {
         <PageHeader
           action={action}
           eyebrow={t("Plans")}
-          title={t("Listing")}
-          description={t(
-            "Paginated plans listing with backend search, status, currency filters, and URL state.",
-          )}
+          title={t("Plans")}
+          description={t("Your plans and their prices.")}
         />
 
         {isFetching ? (
@@ -228,78 +215,20 @@ export function PlansList({ action }: PlansListProps) {
           </p>
         ) : null}
 
-        <section className="mt-6 overflow-hidden rounded-[1.25rem] border border-[var(--color-border)] bg-white shadow-[0_14px_38px_rgba(15,23,42,0.04)]">
-          <div className="flex flex-col gap-3 px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <p className="text-sm font-semibold text-slate-950">
-                  {t("Plan filters")}
-                </p>
-                <span className="hidden h-4 w-px bg-[var(--color-border)] sm:inline-block" />
-                {activeFilterCount > 0 ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-accent)]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]" />
-                    {t("{activeFilterCount} active", { activeFilterCount })}
-                  </span>
-                ) : (
-                  <span className="text-xs font-medium text-slate-600">
-                    {t("No active filters")}
-                  </span>
-                )}
-              </div>
+        <FilterBar
+          filters={filters}
+          isOpen={areFiltersOpen}
+          onToggle={() => setAreFiltersOpen((value) => !value)}
+          searchLabel={t("Search")}
 
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
-                {filterSummaryItems.map((item, index) => (
-                  <span
-                    className="inline-flex items-center gap-x-2"
-                    key={item.label}
-                  >
-                    {index > 0 ? (
-                      <span className="text-slate-300">·</span>
-                    ) : null}
-                    <span>
-                      <span className="font-medium text-slate-800">
-                        {t("{label}:", { label: item.label })}
-                      </span>{" "}
-                      {item.value}
-                    </span>
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <button
-              className="self-start rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 lg:self-center"
-              onClick={() => setAreFiltersOpen((value) => !value)}
-              type="button"
-            >
-              {areFiltersOpen ? t("Hide filters") : t("Adjust filters")}
-            </button>
-          </div>
-
+          searchPlaceholder={t("Code or name")}
+        >
           {areFiltersOpen ? (
             <form
               key={searchParams.toString()}
               className="grid grid-cols-1 gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-6"
               onSubmit={handleFiltersSubmit}
             >
-              <div className="space-y-2 xl:col-span-2">
-                <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
-                  htmlFor="filter-plan-search"
-                >
-                  {t("Search")}
-                </label>
-                <input
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-                  defaultValue={queryParams.search ?? ""}
-                  id="filter-plan-search"
-                  name="search"
-                  placeholder={t("Code or name")}
-                  type="search"
-                />
-              </div>
-
               <div className="space-y-2">
                 <label
                   className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
@@ -422,7 +351,7 @@ export function PlansList({ action }: PlansListProps) {
               </div>
             </form>
           ) : null}
-        </section>
+        </FilterBar>
 
         {isEmptyCurrentPage ? (
           <p className="mt-8 rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4 text-sm text-slate-600">
@@ -509,7 +438,7 @@ export function PlansList({ action }: PlansListProps) {
         <PaginationControls
           currentPage={data?.page ?? 1}
           totalPages={data?.totalPages ?? 1}
-          displayedResults={plans.length}
+          total={data?.total ?? 0}
           onPageChange={handlePageChange}
         />
       </section>

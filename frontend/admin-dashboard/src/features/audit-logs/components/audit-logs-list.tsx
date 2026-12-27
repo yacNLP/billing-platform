@@ -27,7 +27,7 @@ const auditLogEntityTypes: [AuditLogEntityType, MessageKey][] = [
   ["payment", "Payment"],
   ["e_invoicing", "Electronic invoicing"],
   ["admin_job", "Admin job"],
-  ["tenant_settings", "Tenant settings"],
+  ["tenant_settings", "Settings of the company"],
   ["team_member", "Team member"],
   ["credit_note", "Credit note"],
   ["refund", "Refund"],
@@ -87,7 +87,7 @@ function formatEntityType(entityType: string, { t }: I18n) {
 
 function formatMetadata(metadata: unknown, { t }: I18n): string {
   if (metadata === null || metadata === undefined) {
-    return t("No metadata");
+    return t("No details");
   }
 
   if (typeof metadata === "string") {
@@ -136,12 +136,11 @@ function AuditLogRow({ log }: { log: AuditLog }) {
           <p className="mt-1 break-words text-base font-semibold text-slate-950">
             {formatAction(log.action, i18n)}
           </p>
-          <p className="mt-1 truncate text-xs text-slate-600">{log.action}</p>
         </div>
 
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
-            {t("Entity")}
+            {t("Item")}
           </p>
           <p className="mt-1 text-sm font-medium text-slate-800">
             {formatEntityType(log.entityType, i18n)}
@@ -149,7 +148,7 @@ function AuditLogRow({ log }: { log: AuditLog }) {
           <p className="mt-1 text-xs text-slate-600">
             {log.entityId
               ? t("ID #{entityId}", { entityId: log.entityId })
-              : t("No entity ID")}
+              : t("No number")}
           </p>
         </div>
 
@@ -315,7 +314,7 @@ export function AuditLogsList() {
 
           <label className="space-y-1.5">
             <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
-              {t("Entity")}
+              {t("Item")}
             </span>
             <select
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-[var(--color-accent)] focus:ring-4 focus:ring-[var(--color-accent-soft)]"
@@ -333,7 +332,7 @@ export function AuditLogsList() {
 
           <label className="space-y-1.5">
             <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
-              {t("Entity ID")}
+              {t("Item number")}
             </span>
             <input
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-[var(--color-accent)] focus:ring-4 focus:ring-[var(--color-accent-soft)]"
@@ -441,7 +440,7 @@ export function AuditLogsList() {
 
         <PaginationControls
           currentPage={data.page}
-          displayedResults={data.data.length}
+          total={data.total}
           onPageChange={handlePageChange}
           totalPages={data.totalPages}
         />

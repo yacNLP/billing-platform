@@ -5,6 +5,7 @@ import { FormEvent, ReactNode, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { useI18n } from "@/i18n/i18n";
+import { FilterBar } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { StatePanel } from "@/components/admin/state-panel";
@@ -87,7 +88,6 @@ export function PaymentsList({ action }: PaymentsListProps) {
 
     replaceSearchParams(
       withFilters(searchParams, event.currentTarget, [
-        "search",
         "status",
         "invoiceId",
         "customerId",
@@ -145,19 +145,10 @@ export function PaymentsList({ action }: PaymentsListProps) {
   const hasFilters = hasActiveFilters(queryParams);
   const isEmptyDataset = data.total === 0;
   const isEmptyCurrentPage = data.data.length === 0;
-  const activeFilterCount = [
-    queryParams.search,
-    queryParams.status,
-    queryParams.invoiceId,
-    queryParams.customerId,
-  ].filter(Boolean).length;
-  const filterSummaryItems = [
-    ...(queryParams.search
-      ? [{ label: t("Search"), value: queryParams.search }]
-      : []),
+  const filters = [
     {
       label: t("Status"),
-      value: queryParams.status ?? t("All statuses"),
+      value: queryParams.status && t(queryParams.status),
     },
     {
       label: t("Invoice"),
@@ -165,7 +156,7 @@ export function PaymentsList({ action }: PaymentsListProps) {
         ? `${selectedInvoice.invoiceNumber} · ${selectedInvoice.customer.name}`
         : queryParams.invoiceId
           ? t("Invoice ID {invoiceId}", { invoiceId: queryParams.invoiceId })
-          : t("All invoices"),
+          : undefined,
     },
     {
       label: t("Customer"),
@@ -175,11 +166,7 @@ export function PaymentsList({ action }: PaymentsListProps) {
           ? t("Customer ID {customerId}", {
               customerId: queryParams.customerId,
             })
-          : t("All customers")),
-    },
-    {
-      label: t("Page size"),
-      value: `${queryParams.pageSize ?? 20} / page`,
+          : undefined),
     },
   ];
 
@@ -200,7 +187,7 @@ export function PaymentsList({ action }: PaymentsListProps) {
         <PageHeader
           action={action}
           eyebrow={t("Payments")}
-          title={t("Listing")}
+          title={t("Payments")}
           description={t("Every payment attempt recorded on an invoice.")}
         />
 
@@ -210,79 +197,20 @@ export function PaymentsList({ action }: PaymentsListProps) {
           </p>
         ) : null}
 
-        <section className="mt-6 rounded-[1.25rem] border border-[var(--color-border)] bg-white shadow-[0_14px_38px_rgba(15,23,42,0.04)]">
-          <div className="flex flex-col gap-3 px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <p className="text-sm font-semibold text-slate-950">
-                  {t("Payment filters")}
-                </p>
-                <span className="hidden h-4 w-px bg-[var(--color-border)] sm:inline-block" />
-                {activeFilterCount > 0 ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-accent)]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]" />
-                    {t("{activeFilterCount} active", { activeFilterCount })}
-                  </span>
-                ) : (
-                  <span className="text-xs font-medium text-slate-600">
-                    {t("No active filters")}
-                  </span>
-                )}
-              </div>
+        <FilterBar
+          filters={filters}
+          isOpen={areFiltersOpen}
+          onToggle={() => setAreFiltersOpen((value) => !value)}
+          searchLabel={t("Search")}
 
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
-                {filterSummaryItems.map((item, index) => (
-                  <span
-                    className="inline-flex items-center gap-x-2"
-                    key={item.label}
-                  >
-                    {index > 0 ? (
-                      <span className="text-slate-300">·</span>
-                    ) : null}
-                    <span>
-                      <span className="font-medium text-slate-800">
-                        {t("{label}:", { label: item.label })}
-                      </span>{" "}
-                      {item.value}
-                    </span>
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <button
-              className="self-start rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 lg:self-center"
-              onClick={() => setAreFiltersOpen((value) => !value)}
-              type="button"
-            >
-              {areFiltersOpen ? t("Hide filters") : t("Adjust filters")}
-            </button>
-          </div>
-
+          searchPlaceholder={t("Invoice, customer or reference")}
+        >
           {areFiltersOpen ? (
             <form
               key={searchParams.toString()}
               className="grid grid-cols-1 gap-3 rounded-b-[1.25rem] border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-3"
               onSubmit={handleFiltersSubmit}
             >
-              <div className="space-y-1.5">
-                <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
-                  htmlFor="filter-payment-search"
-                >
-                  {t("Search")}
-                </label>
-                <input
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-                  defaultValue={queryParams.search ?? ""}
-                  id="filter-payment-search"
-                  maxLength={100}
-                  name="search"
-                  placeholder={t("Invoice, customer or reference")}
-                  type="search"
-                />
-              </div>
-
               <div className="space-y-1.5">
                 <label
                   className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
@@ -365,7 +293,7 @@ export function PaymentsList({ action }: PaymentsListProps) {
               </div>
             </form>
           ) : null}
-        </section>
+        </FilterBar>
 
         {isEmptyCurrentPage ? (
           <p className="mt-8 rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4 text-sm text-slate-600">
@@ -380,7 +308,7 @@ export function PaymentsList({ action }: PaymentsListProps) {
             <span>{t("Payment")}</span>
             <span>{t("Invoice")}</span>
             <span>{t("Amount")}</span>
-            <span>{t("Provider")}</span>
+            <span>{t("Payment method")}</span>
             <span>{t("Status")}</span>
             <span className="text-right">{t("Action")}</span>
           </div>
@@ -458,7 +386,7 @@ export function PaymentsList({ action }: PaymentsListProps) {
         <PaginationControls
           currentPage={data.page}
           totalPages={data.totalPages}
-          displayedResults={data.data.length}
+          total={data.total}
           onPageChange={handlePageChange}
         />
       </section>

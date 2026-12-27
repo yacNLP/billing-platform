@@ -505,7 +505,7 @@ export class RevenueActionsService {
         amount: invoices.reduce((sum, { amount }) => sum + amount, 0),
         currency: invoices[0]?.currency,
         suggestedAction:
-          'Review the renewal preview in Admin Jobs, then confirm the catch-up',
+          'Review the renewal preview in Automatic tasks, then confirm the catch-up',
         createdFromRule: 'billing-catch-up',
         metadata: { customerId, invoices: invoices.length },
       }),
@@ -542,7 +542,7 @@ export class RevenueActionsService {
             : 'The job stopped before the end.',
         entityType: 'admin_job',
         entityId: id,
-        suggestedAction: 'Run the job again in Admin Jobs',
+        suggestedAction: 'Run the job again in Automatic tasks',
         createdFromRule: 'failed-job',
         metadata: { job },
       }));

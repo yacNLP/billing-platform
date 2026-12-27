@@ -85,7 +85,7 @@ async function createTestCustomer(
   const suffix = uniqueSuffix();
   const res = await client
     .post('/customers', {
-      name: `Admin Jobs Customer ${suffix}`,
+      name: `Automatic tasks Customer ${suffix}`,
       email: `admin_jobs_customer_${suffix}@example.com`,
     })
     .expect(201);
@@ -97,7 +97,7 @@ async function createTestProduct(client: E2EClient): Promise<ProductResponse> {
   const suffix = uniqueSuffix();
   const res = await client
     .post('/products', {
-      name: `Admin Jobs Product ${suffix}`,
+      name: `Automatic tasks Product ${suffix}`,
       description: `Admin jobs product ${suffix}`,
       isActive: true,
     })
@@ -121,7 +121,7 @@ async function createTestPlan(
   const res = await client
     .post('/plans', {
       code: `ADMIN_JOBS_PLAN_${suffix}`,
-      name: `Admin Jobs Plan ${suffix}`,
+      name: `Automatic tasks Plan ${suffix}`,
       description: 'Admin jobs test plan',
       amount: overrides?.amount ?? 4900,
       currency: overrides?.currency ?? 'EUR',
@@ -293,7 +293,7 @@ async function endBilledPeriod(
   });
 }
 
-describe('Admin Jobs e2e', () => {
+describe('Automatic tasks e2e', () => {
   let app: INestApplication;
   let server: Server;
   let adminClient: E2EClient;

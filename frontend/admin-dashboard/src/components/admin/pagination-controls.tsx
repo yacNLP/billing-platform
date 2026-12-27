@@ -5,14 +5,14 @@ import { useI18n } from "@/i18n/i18n";
 type PaginationControlsProps = {
   currentPage: number;
   totalPages: number;
-  displayedResults: number;
+  total: number;
   onPageChange: (page: number) => void;
 };
 
 export function PaginationControls({
   currentPage,
   totalPages,
-  displayedResults,
+  total,
   onPageChange,
 }: PaginationControlsProps) {
   const { t } = useI18n();
@@ -22,11 +22,11 @@ export function PaginationControls({
   return (
     <div className="mt-8 flex flex-col gap-3 border-t border-[var(--color-border)] pt-6 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-sm text-slate-600">
-        {t("Showing page {currentPage} with {displayedResults} result", {
-          currentPage,
-          displayedResults,
+        {t("Page {page} of {pages}, {total} in all", {
+          page: currentPage,
+          pages: Math.max(totalPages, 1),
+          total,
         })}
-        {displayedResults > 1 ? "s" : ""}.
       </p>
       <div className="flex items-center gap-3">
         <button

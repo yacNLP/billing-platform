@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 
 import type { MessageKey } from "@/i18n/create-i18n";
+import { TextLink } from "@/components/admin/text-link";
 import { useI18n } from "@/i18n/i18n";
 import { ConfirmActionPanel } from "@/components/admin/confirm-action-panel";
 import { useToast } from "@/components/admin/toast-provider";
@@ -66,7 +67,7 @@ type SubscriptionDetailsProps = {
 
 export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
   const i18n = useI18n();
-  const { formatDate, getErrorMessage, t } = i18n;
+  const { formatDate, formatPeriod, getErrorMessage, t } = i18n;
   const canMutateBilling = useCan()("subscriptions.manage");
   const { showToast } = useToast();
   const { data, error, isLoading } = useGetSubscriptionByIdQuery(id);
@@ -162,9 +163,11 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
   const planLabel = `${plan.name} · ${plan.code}`;
   const pricingSnapshotLabel = formatSubscriptionPricing(data, i18n);
   const startDateLabel = formatDate(data.startDate);
-  const currentPeriodStartLabel = formatDate(data.currentPeriodStart);
   const currentPeriodEndLabel = formatDate(data.currentPeriodEnd);
-  const currentPeriodLabel = `${currentPeriodStartLabel} → ${currentPeriodEndLabel}`;
+  const currentPeriodLabel = formatPeriod(
+    data.currentPeriodStart,
+    data.currentPeriodEnd,
+  );
   // While the trial runs, the current period is the trial itself.
   const isTrial = isInTrial(data) && !data.isUpcoming;
   const willRenew =
@@ -275,7 +278,7 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
             {t("Subscriptions")}
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
+            <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-950">
               {t("Subscription #{id}", { id: data.id })}
             </h2>
             <span className={statusClassNameMap[data.status]}>
@@ -317,7 +320,14 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
               )}
               title={t("Subscription overview")}
             >
-              <DetailItem label={t("Customer")} value={customerLabel} />
+              <DetailItem
+                label={t("Customer")}
+                value={
+                  <TextLink href={`/customers/${data.customerId}`}>
+                    {customerLabel}
+                  </TextLink>
+                }
+              />
               <DetailItem label={t("Plan")} value={planLabel} />
               <DetailItem
                 label={t("Pricing snapshot")}
@@ -545,7 +555,7 @@ function StatePanel({ title, message }: StatePanelProps) {
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
             {t("Subscriptions")}
           </p>
-          <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
+          <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-950">
             {title}
           </h2>
           <p className="text-base leading-7 text-slate-600">{message}</p>

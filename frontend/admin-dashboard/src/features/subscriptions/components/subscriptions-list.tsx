@@ -5,6 +5,7 @@ import { FormEvent, ReactNode, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { useI18n } from "@/i18n/i18n";
+import { FilterBar } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { StatePanel } from "@/components/admin/state-panel";
@@ -74,7 +75,7 @@ function hasActiveFilters(queryParams: SubscriptionsQueryParams): boolean {
 
 export function SubscriptionsList({ action }: SubscriptionsListProps) {
   const i18n = useI18n();
-  const { formatDate, t } = i18n;
+  const { formatPeriod, t } = i18n;
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -103,7 +104,6 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
 
     replaceSearchParams(
       withFilters(searchParams, event.currentTarget, [
-        "search",
         "status",
         "customerId",
         "planId",
@@ -161,19 +161,13 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
   const hasFilters = hasActiveFilters(queryParams);
   const isEmptyDataset = data.total === 0;
   const isEmptyCurrentPage = data.data.length === 0;
-  const activeFilterCount = [
-    queryParams.search,
-    queryParams.status,
-    queryParams.customerId,
-    queryParams.planId,
-  ].filter(Boolean).length;
-  const filterSummaryItems = [
-    ...(queryParams.search
-      ? [{ label: t("Search"), value: queryParams.search }]
-      : []),
+  const filters = [
     {
       label: t("Status"),
-      value: queryParams.status ?? t("All statuses"),
+      value: queryParams.status
+        ?.split(",")
+        .map((status) => t(status as SubscriptionStatus))
+        .join(", "),
     },
     {
       label: t("Customer"),
@@ -183,7 +177,7 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
           ? t("Customer ID {customerId}", {
               customerId: queryParams.customerId,
             })
-          : t("All customers")),
+          : undefined),
     },
     {
       label: t("Plan"),
@@ -191,11 +185,7 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
         selectedPlan?.name ??
         (queryParams.planId
           ? t("Plan ID {planId}", { planId: queryParams.planId })
-          : t("All plans")),
-    },
-    {
-      label: t("Page size"),
-      value: `${queryParams.pageSize ?? 20} / page`,
+          : undefined),
     },
   ];
 
@@ -216,7 +206,7 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
         <PageHeader
           action={action}
           eyebrow={t("Subscriptions")}
-          title={t("Listing")}
+          title={t("Subscriptions")}
           description={t("Track active, canceled and past due subscriptions.")}
         />
 
@@ -226,79 +216,20 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
           </p>
         ) : null}
 
-        <section className="mt-6 rounded-[1.25rem] border border-[var(--color-border)] bg-white shadow-[0_14px_38px_rgba(15,23,42,0.04)]">
-          <div className="flex flex-col gap-3 px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <p className="text-sm font-semibold text-slate-950">
-                  {t("Subscription filters")}
-                </p>
-                <span className="hidden h-4 w-px bg-[var(--color-border)] sm:inline-block" />
-                {activeFilterCount > 0 ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-accent)]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]" />
-                    {t("{activeFilterCount} active", { activeFilterCount })}
-                  </span>
-                ) : (
-                  <span className="text-xs font-medium text-slate-600">
-                    {t("No active filters")}
-                  </span>
-                )}
-              </div>
+        <FilterBar
+          filters={filters}
+          isOpen={areFiltersOpen}
+          onToggle={() => setAreFiltersOpen((value) => !value)}
+          searchLabel={t("Search")}
 
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
-                {filterSummaryItems.map((item, index) => (
-                  <span
-                    className="inline-flex items-center gap-x-2"
-                    key={item.label}
-                  >
-                    {index > 0 ? (
-                      <span className="text-slate-300">·</span>
-                    ) : null}
-                    <span>
-                      <span className="font-medium text-slate-800">
-                        {t("{label}:", { label: item.label })}
-                      </span>{" "}
-                      {item.value}
-                    </span>
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <button
-              className="self-start rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 lg:self-center"
-              onClick={() => setAreFiltersOpen((value) => !value)}
-              type="button"
-            >
-              {areFiltersOpen ? t("Hide filters") : t("Adjust filters")}
-            </button>
-          </div>
-
+          searchPlaceholder={t("Customer, plan or number")}
+        >
           {areFiltersOpen ? (
             <form
               key={searchParams.toString()}
               className="grid grid-cols-1 gap-3 rounded-b-[1.25rem] border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-3"
               onSubmit={handleFiltersSubmit}
             >
-              <div className="space-y-1.5">
-                <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
-                  htmlFor="filter-subscription-search"
-                >
-                  {t("Search")}
-                </label>
-                <input
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-                  defaultValue={queryParams.search ?? ""}
-                  id="filter-subscription-search"
-                  maxLength={100}
-                  name="search"
-                  placeholder={t("Customer, plan or number")}
-                  type="search"
-                />
-              </div>
-
               <div className="space-y-1.5">
                 <label
                   className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
@@ -387,7 +318,7 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
               </div>
             </form>
           ) : null}
-        </section>
+        </FilterBar>
 
         {isEmptyCurrentPage ? (
           <p className="mt-8 rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4 text-sm text-slate-600">
@@ -416,9 +347,10 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
                 subscription,
                 i18n,
               );
-              const currentPeriod = `${formatDate(
+              const currentPeriod = formatPeriod(
                 subscription.currentPeriodStart,
-              )} → ${formatDate(subscription.currentPeriodEnd)}`;
+                subscription.currentPeriodEnd,
+              );
 
               return (
                 <li
@@ -492,7 +424,7 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
         <PaginationControls
           currentPage={data.page}
           totalPages={data.totalPages}
-          displayedResults={data.data.length}
+          total={data.total}
           onPageChange={handlePageChange}
         />
       </section>
