@@ -145,6 +145,10 @@ describe('Accounting exports e2e', () => {
       Debit: '12,00',
     });
 
+    // A new name does not change the entries already given.
+    await workspace.admin
+      .patch(`/customers/${paid.customerId}`, { name: 'Renamed' })
+      .expect(200);
     expect((await preview()).lastExport).toMatchObject({
       id: created.id,
       isIdentical: true,

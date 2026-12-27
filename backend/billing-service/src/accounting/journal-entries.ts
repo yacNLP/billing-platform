@@ -45,13 +45,17 @@ export type JournalEntry = {
 /** Debited when positive, credited when negative. */
 type Movement = [role: AccountRole, amount: number];
 
-type Buyer = { customerId: number; customer: { name: string } };
+type Buyer = {
+  customerId: number;
+  customer: { name: string };
+  /** The one of the invoice. Null for an older one. */
+  snapshot: unknown;
+};
 type Line = { amount: number; vatRate: number | null };
 type SoldInvoice = Buyer & {
   invoiceNumber: string;
   issuedAt: Date;
   amountDue: number;
-  snapshot: unknown;
   lines: Line[];
 };
 type Correction = Pick<
@@ -61,7 +65,7 @@ type Correction = Pick<
   lines: Pick<CreditNoteLine, 'amount' | 'vatRate'>[];
   /** Those of the credit notes made before on the same invoice. */
   earlierLines: Pick<CreditNoteLine, 'amount' | 'vatRate'>[];
-  invoice: Buyer & { invoiceNumber: string; snapshot: unknown };
+  invoice: Buyer & { invoiceNumber: string };
 };
 type Money = {
   id: number;
@@ -85,7 +89,6 @@ export class JournalEntryFactory {
   invoice(invoice: SoldInvoice): JournalEntry {
     return this.sale(
       invoice,
-      invoice.snapshot,
       totalsOf(
         invoice.lines.length > 0
           ? invoice.lines
@@ -123,17 +126,11 @@ export class JournalEntryFactory {
         ? creditNote.lines
         : [{ amount: creditNote.amount, vatRate: null }];
 
-    return this.sale(
-      invoice,
-      invoice.snapshot,
-      creditTotals(earlierLines, lines),
-      -1,
-      {
-        date: issuedAt,
-        piece: creditNoteNumber,
-        label: `Avoir ${creditNoteNumber} sur ${invoice.invoiceNumber}`,
-      },
-    );
+    return this.sale(invoice, creditTotals(earlierLines, lines), -1, {
+      date: issuedAt,
+      piece: creditNoteNumber,
+      label: `Avoir ${creditNoteNumber} sur ${invoice.invoiceNumber}`,
+    });
   }
 
   payment(payment: ReceivedPayment): JournalEntry {
@@ -199,12 +196,11 @@ export class JournalEntryFactory {
 
   private sale(
     buyer: Buyer,
-    snapshot: unknown,
     totals: InvoiceTotals,
     sign: 1 | -1,
     header: Header,
   ): JournalEntry {
-    const treatment = (snapshot as DocumentSnapshot | null)?.vatTreatment;
+    const treatment = snapshotOf(buyer)?.vatTreatment;
     const sales =
       treatment && treatment !== 'DOMESTIC' ? 'salesAbroad' : 'sales';
     // Without a VAT regime, the whole amount is a sale.
@@ -225,13 +221,16 @@ export class JournalEntryFactory {
   private entry(
     journal: JournalEntry['journal'],
     header: Header,
-    { customer, customerId }: Buyer,
+    buyer: Buyer,
     movements: Movement[],
   ): JournalEntry {
+    // As on the invoice: a new name must not change the entries already given.
+    const name = snapshotOf(buyer)?.buyer?.name ?? buyer.customer.name;
+
     return {
       journal,
       ...header,
-      label: `${header.label} ${customer.name}`,
+      label: `${header.label} ${name}`,
       pieceDate: header.date,
       lines: movements
         .filter(([, amount]) => amount !== 0)
@@ -239,9 +238,7 @@ export class JournalEntryFactory {
           account: this.settings[`${role}Account`],
           accountLabel: LABELS[role],
           customer:
-            role === 'customers'
-              ? { id: customerId, name: customer.name }
-              : null,
+            role === 'customers' ? { id: buyer.customerId, name } : null,
           debit: Math.max(amount, 0),
           credit: Math.max(-amount, 0),
         })),
@@ -250,6 +247,10 @@ export class JournalEntryFactory {
 }
 
 type Header = { date: Date; piece: string; label: string };
+
+function snapshotOf({ snapshot }: Buyer): Partial<DocumentSnapshot> | null {
+  return snapshot as Partial<DocumentSnapshot> | null;
+}
 
 function accountOfMoney(isOnline: boolean): AccountRole {
   return isOnline ? 'onlinePayments' : 'bank';

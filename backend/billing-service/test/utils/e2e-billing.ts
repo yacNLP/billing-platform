@@ -21,6 +21,7 @@ export interface TestSubscription extends Created {
 }
 
 export interface TestInvoice extends Created {
+  customerId: number;
   status: 'ISSUED' | 'PAID' | 'VOID' | 'OVERDUE';
   invoiceNumber: string;
   amountDue: number;

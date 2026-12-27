@@ -20,6 +20,7 @@ type Period = { gte: Date; lt: Date };
 const BUYER = {
   customerId: true,
   customer: { select: { name: true } },
+  snapshot: true,
 } satisfies Prisma.InvoiceSelect;
 const SOLD = {
   ...BUYER,
@@ -29,7 +30,6 @@ const SOLD = {
   voidedAt: true,
   updatedAt: true,
   amountDue: true,
-  snapshot: true,
   lines: {
     select: { amount: true, vatRate: true },
     orderBy: { position: 'asc' },
@@ -91,7 +91,6 @@ export class JournalReader {
             select: {
               ...BUYER,
               invoiceNumber: true,
-              snapshot: true,
               creditNotes: { select: { id: true, lines: true } },
             },
           },

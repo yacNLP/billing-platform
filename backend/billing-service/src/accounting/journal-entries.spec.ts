@@ -3,7 +3,11 @@ import { type JournalEntry, JournalEntryFactory } from './journal-entries';
 import { writeJournal } from './journal-file';
 
 const DAY = new Date('2027-02-28T23:59:59.000Z');
-const buyer = { customerId: 7, customer: { name: 'Café\t"Zoé"' } };
+const buyer = {
+  customerId: 7,
+  customer: { name: 'Café\t"Zoé"' },
+  snapshot: null,
+};
 const factory = new JournalEntryFactory({
   ...DEFAULT_ACCOUNTS,
   salesAbroadAccount: '706900',
