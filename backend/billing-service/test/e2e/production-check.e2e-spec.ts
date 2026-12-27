@@ -427,6 +427,15 @@ describe('Production check e2e', () => {
           severity: 'REVIEW',
           ids: '1',
         },
+        // Nobody asked for these details before: told, without blocking.
+        'company to complete before its next invoice': {
+          severity: 'REVIEW',
+          ids: '1',
+        },
+        'customer to complete before their next invoice': {
+          severity: 'REVIEW',
+          ids: '1, 2, 3, 4',
+        },
       });
       expect(result.status).toBe(0);
     });

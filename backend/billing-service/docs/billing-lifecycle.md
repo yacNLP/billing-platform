@@ -80,7 +80,8 @@ Rules:
 - an invoice has a period start/end
 - overlapping invoices for the same subscription are rejected
 - the system must not create duplicate invoices for the same subscription period. Once voided or credited in full, an invoice can be replaced by hand for the same period; the jobs never do it
-- once the company chose a VAT regime, the plan prices are without VAT, and it is added to each invoice. See [invoicing.md](invoicing.md)
+- with the `STANDARD` VAT regime, the plan prices are without VAT, and it is added to each invoice. See [invoicing.md](invoicing.md)
+- a renewal whose invoice would lack a mandatory detail waits, unchanged, until it is completed. See [invoicing.md](invoicing.md#mandatory-details)
 - a period that starts while the service is suspended is not billed, even by hand
 - an invoice is in the currency of its subscription
 - numbers follow each other without a gap in each tenant (`Tenant.lastInvoiceNumber`), whatever happens at the same time
