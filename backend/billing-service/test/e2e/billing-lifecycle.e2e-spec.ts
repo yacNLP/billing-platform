@@ -336,7 +336,10 @@ describe('Billing lifecycle e2e', () => {
         data: { status: 'PAID', amountPaid: invoice.amountDue },
       });
 
-      expect(await workspace.runJob('update-past-due-subscriptions')).toEqual({
+      expect(
+        await workspace.runJob('update-past-due-subscriptions'),
+      ).toMatchObject({
+        status: 'SUCCEEDED',
         scanned: 1,
         updated: 1,
         skipped: 0,
@@ -511,7 +514,8 @@ describe('Billing lifecycle e2e', () => {
       data: { intervalCountSnapshot: 2_147_483_647 },
     });
 
-    expect(await workspace.runJob('renew-due-subscriptions')).toEqual({
+    expect(await workspace.runJob('renew-due-subscriptions')).toMatchObject({
+      status: 'FAILED',
       scanned: 2,
       updated: 1,
       skipped: 0,

@@ -94,6 +94,8 @@ Take the first line that fits. A rollback of the code never needs to undo the mi
 | The API is wrong | Roll the dashboard back **first**, because it needs the new API. Then follow [Rollback Of The Suspensions](operations.md#rollback-of-the-suspensions): stop the API, guard, `suspended-subscriptions-down.sql`, then Render, Rollback |
 | Data was damaged | Stop the API. Restore from the Neon branch of step 2 into a **new** branch, compare with `production-check.sql`, then change `DATABASE_URL`. Everything written since the backup is lost, so list it before |
 
+An older version does not know that a workspace is closed: its members can sign in again, and its jobs run, until the newer version is back. Before starting it, list the closed workspaces (`SELECT id, "closedAt" FROM "Tenant" WHERE "closedAt" IS NOT NULL`) and decide with their owners. Keep the scheduled jobs disabled meanwhile.
+
 Afterwards, check that Auto-Deploy is still off on Render, and revert the merge on `production`. Do not delete migration files from the repository.
 
 ## Rehearsal On Neon
