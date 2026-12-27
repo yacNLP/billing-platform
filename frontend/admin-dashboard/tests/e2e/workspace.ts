@@ -1,3 +1,7 @@
+import { execFile } from "node:child_process";
+import { join } from "node:path";
+import { promisify } from "node:util";
+
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 
 const apiUrl = process.env.E2E_API_URL ?? "http://localhost:3000";
@@ -65,6 +69,14 @@ export async function createWorkspace(
     });
 
   return { create, customer, email, get, patch, plan, product, put, subscribe };
+}
+
+/** Works at RevenueOps: only a script on the server gives this right. */
+export async function makeStaff(email: string) {
+  await promisify(execFile)("npm", ["run", "db:set-staff"], {
+    cwd: join(__dirname, "../../../../backend/billing-service"),
+    env: { ...process.env, STAFF_EMAIL: email },
+  });
 }
 
 /** The accounts of the development data are in French. */

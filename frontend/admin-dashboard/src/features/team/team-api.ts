@@ -10,7 +10,7 @@ import type {
 
 export const teamApi = baseApi
   .enhanceEndpoints({
-    addTagTypes: ["Invitations", "TeamMembers"],
+    addTagTypes: ["Account", "Invitations", "TeamMembers", "WorkspacePlan"],
   })
   .injectEndpoints({
     endpoints: (build) => ({
@@ -24,14 +24,16 @@ export const teamApi = baseApi
         query: () => "/team/invitations",
         providesTags: ["Invitations"],
       }),
-      createInvitation: build.mutation<SentInvitation, CreateInvitationRequest>({
-        query: (body) => ({
-          url: "/team/invitations",
-          method: "POST",
-          body,
-        }),
-        invalidatesTags: ["Invitations"],
-      }),
+      createInvitation: build.mutation<SentInvitation, CreateInvitationRequest>(
+        {
+          query: (body) => ({
+            url: "/team/invitations",
+            method: "POST",
+            body,
+          }),
+          invalidatesTags: ["Invitations"],
+        },
+      ),
       resendInvitation: build.mutation<SentInvitation, number>({
         query: (id) => ({
           url: `/team/invitations/${id}/resend`,
@@ -60,6 +62,17 @@ export const teamApi = baseApi
           { type: "TeamMembers", id },
         ],
       }),
+      transferOwnership: build.mutation<
+        void,
+        { id: number; currentPassword: string }
+      >({
+        query: ({ id, currentPassword }) => ({
+          url: `/team/members/${id}/ownership`,
+          method: "POST",
+          body: { currentPassword },
+        }),
+        invalidatesTags: ["Account", "TeamMembers", "WorkspacePlan"],
+      }),
       deleteTeamMember: build.mutation<void, number>({
         query: (id) => ({
           url: `/team/members/${id}`,
@@ -80,5 +93,6 @@ export const {
   useGetTeamMembersQuery,
   useResendInvitationMutation,
   useRevokeInvitationMutation,
+  useTransferOwnershipMutation,
   useUpdateTeamMemberRoleMutation,
 } = teamApi;

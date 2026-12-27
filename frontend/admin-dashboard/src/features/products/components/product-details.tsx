@@ -21,7 +21,7 @@ type ProductDetailsProps = {
 };
 
 export function ProductDetails({ id }: ProductDetailsProps) {
-  const { formatDate, formatMoney, t } = useI18n();
+  const { formatDate, formatMoney, getErrorMessage, t } = useI18n();
   const router = useRouter();
   const canMutateBilling = useAppSelector(selectCanMutateBilling);
   const { showToast } = useToast();
@@ -50,8 +50,8 @@ export function ProductDetails({ id }: ProductDetailsProps) {
       await deleteProduct(id).unwrap();
       showToast(t("Product deleted."));
       router.push("/products");
-    } catch {
-      setErrorMessage(t("Unable to delete product."));
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error, t("Unable to delete product.")));
     }
   }
 

@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import type { MessageKey } from "@/i18n/create-i18n";
 import { useI18n } from "@/i18n/i18n";
+import { useGetAccountQuery } from "@/features/account/account-api";
 import { selectAuthSession } from "@/features/auth/selectors";
 import { useAppSelector } from "@/store/hooks";
 
@@ -32,6 +33,10 @@ const navigationGroups: { label: MessageKey; itemIds: string[] }[] = [
     label: "Workspace",
     itemIds: ["team", "audit-logs", "settings"],
   },
+  {
+    label: "Internal administration",
+    itemIds: ["platform-workspaces", "platform-offers", "platform-actions"],
+  },
 ];
 
 const navigationIconMap: Record<string, string> = {
@@ -42,6 +47,9 @@ const navigationIconMap: Record<string, string> = {
   invoices: "IN",
   payments: "PA",
   plans: "PL",
+  "platform-actions": "JO",
+  "platform-offers": "OF",
+  "platform-workspaces": "CO",
   products: "PR",
   "revenue-actions": "AC",
   settings: "SE",
@@ -53,7 +61,11 @@ export function Sidebar() {
   const { t } = useI18n();
   const pathname = usePathname();
   const session = useAppSelector(selectAuthSession);
-  const navigationItems = getNavigationForRole(session?.role);
+  const { data: account } = useGetAccountQuery();
+  const navigationItems = getNavigationForRole(
+    session?.role,
+    account?.isStaff && !account.supportUntil,
+  );
   // On a small screen, the menu is folded above the page.
   const [isOpen, setIsOpen] = useState(false);
 
@@ -93,6 +105,10 @@ export function Sidebar() {
           const items = group.itemIds
             .map((itemId) => navigationItems.find((item) => item.id === itemId))
             .filter((item) => item !== undefined);
+
+          if (items.length === 0) {
+            return null;
+          }
 
           return (
             <div key={group.label}>

@@ -41,6 +41,8 @@ export type ResetPasswordRequest = {
 
 export type SignupRequest = {
   billingEmail?: string;
+  /** The code of the offer to try. */
+  offer?: string;
   companyName: string;
   defaultCurrency?: string;
   /** Of their emails, then of the dashboard. */

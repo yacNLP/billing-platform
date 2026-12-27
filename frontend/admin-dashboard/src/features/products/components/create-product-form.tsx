@@ -14,7 +14,7 @@ export function CreateProductForm({
   isEmbedded = false,
   onCreated,
 }: CreateProductFormProps) {
-  const { t } = useI18n();
+  const { getErrorMessage, t } = useI18n();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [isActive, setIsActive] = useState(true);
@@ -36,8 +36,8 @@ export function CreateProductForm({
       setDescription("");
       setIsActive(true);
       onCreated?.();
-    } catch {
-      setErrorMessage(t("Unable to create product."));
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error, t("Unable to create product.")));
     }
   }
 

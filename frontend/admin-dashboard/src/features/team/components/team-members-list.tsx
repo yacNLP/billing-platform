@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n/i18n";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatePanel } from "@/components/admin/state-panel";
 import { useToast } from "@/components/admin/toast-provider";
+import { useGetAccountQuery } from "@/features/account/account-api";
 import { selectAuthSession } from "@/features/auth/selectors";
 import type { AuthRole } from "@/features/auth/types";
 import {
@@ -19,6 +20,7 @@ import { useAppSelector } from "@/store/hooks";
 
 type TeamMembersListProps = {
   action?: ReactNode;
+  onTransfer: (member: TeamMember) => void;
 };
 
 function getRoleBadgeClass(role: AuthRole) {
@@ -27,10 +29,7 @@ function getRoleBadgeClass(role: AuthRole) {
     : "border-slate-200 bg-slate-50 text-slate-700";
 }
 
-function getTeamActionErrorMessage(
-  error: unknown,
-  fallback: MessageKey,
-): MessageKey {
+function getTeamActionErrorMessage(error: unknown): MessageKey | null {
   if (typeof error === "object" && error !== null && "status" in error) {
     const status = (error as { status?: number | string }).status;
     const data = (error as { data?: { message?: unknown } }).data;
@@ -54,16 +53,23 @@ function getTeamActionErrorMessage(
     }
   }
 
-  return fallback;
+  return null;
 }
 
 type TeamMemberRowProps = {
+  canTransfer: boolean;
   currentUserId?: number;
   member: TeamMember;
+  onTransfer: (member: TeamMember) => void;
 };
 
-function TeamMemberRow({ currentUserId, member }: TeamMemberRowProps) {
-  const { formatDate, t } = useI18n();
+function TeamMemberRow({
+  canTransfer,
+  currentUserId,
+  member,
+  onTransfer,
+}: TeamMemberRowProps) {
+  const { formatDate, getErrorMessage, t } = useI18n();
   const { showToast } = useToast();
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [pendingRole, setPendingRole] = useState<AuthRole | null>(null);
@@ -74,6 +80,12 @@ function TeamMemberRow({ currentUserId, member }: TeamMemberRowProps) {
     useDeleteTeamMemberMutation();
 
   const isCurrentUser = currentUserId === member.id;
+
+  function explain(error: unknown, fallback: string) {
+    const known = getTeamActionErrorMessage(error);
+
+    return known ? t(known) : getErrorMessage(error, fallback);
+  }
 
   async function handleConfirmRoleChange() {
     if (!pendingRole || pendingRole === member.role) {
@@ -88,14 +100,7 @@ function TeamMemberRow({ currentUserId, member }: TeamMemberRowProps) {
       setPendingRole(null);
       showToast(t("Team member role updated."));
     } catch (error) {
-      setRowError(
-        t(
-          getTeamActionErrorMessage(
-            error,
-            "Unable to update team member role.",
-          ),
-        ),
-      );
+      setRowError(explain(error, t("Unable to update team member role.")));
     }
   }
 
@@ -107,9 +112,7 @@ function TeamMemberRow({ currentUserId, member }: TeamMemberRowProps) {
       setIsConfirmingDelete(false);
       showToast(t("Team member deleted."));
     } catch (error) {
-      setRowError(
-        t(getTeamActionErrorMessage(error, "Unable to delete team member.")),
-      );
+      setRowError(explain(error, t("Unable to delete team member.")));
     }
   }
 
@@ -129,6 +132,11 @@ function TeamMemberRow({ currentUserId, member }: TeamMemberRowProps) {
             >
               {t(member.role)}
             </span>
+            {member.isOwner ? (
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                {t("Owner")}
+              </span>
+            ) : null}
           </div>
           <p className="mt-1 text-sm text-slate-600">
             {member.name ? `${member.email} · ` : ""}
@@ -147,7 +155,9 @@ function TeamMemberRow({ currentUserId, member }: TeamMemberRowProps) {
           </label>
           <select
             className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-medium text-slate-800 outline-none transition focus:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={isUpdatingRole || isDeleting || isCurrentUser}
+            disabled={
+              isUpdatingRole || isDeleting || isCurrentUser || member.isOwner
+            }
             id={`team-role-${member.id}`}
             onChange={(event) => setPendingRole(event.target.value as AuthRole)}
             value={pendingRole ?? member.role}
@@ -187,11 +197,20 @@ function TeamMemberRow({ currentUserId, member }: TeamMemberRowProps) {
         </div>
 
         <div className="flex flex-col gap-2 lg:items-end">
+          {canTransfer && member.role === "ADMIN" && !member.isOwner ? (
+            <button
+              className="w-fit rounded-xl border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+              onClick={() => onTransfer(member)}
+              type="button"
+            >
+              {t("Make owner")}
+            </button>
+          ) : null}
           {isCurrentUser ? (
             <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-medium text-slate-600">
               {t("Current user")}
             </p>
-          ) : !isConfirmingDelete ? (
+          ) : member.isOwner ? null : !isConfirmingDelete ? (
             <button
               className="w-fit rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
               disabled={isUpdatingRole || isDeleting}
@@ -236,9 +255,10 @@ function TeamMemberRow({ currentUserId, member }: TeamMemberRowProps) {
   );
 }
 
-export function TeamMembersList({ action }: TeamMembersListProps) {
+export function TeamMembersList({ action, onTransfer }: TeamMembersListProps) {
   const { t } = useI18n();
   const session = useAppSelector(selectAuthSession);
+  const { data: account } = useGetAccountQuery();
   const { data, isError, isLoading } = useGetTeamMembersQuery();
 
   if (isLoading) {
@@ -264,7 +284,7 @@ export function TeamMembersList({ action }: TeamMembersListProps) {
   const members = data ?? [];
 
   return (
-    <section className="space-y-6">
+    <main className="space-y-6">
       <PageHeader
         action={action}
         eyebrow={t("Workspace")}
@@ -283,13 +303,15 @@ export function TeamMembersList({ action }: TeamMembersListProps) {
         <div className="space-y-3">
           {members.map((member) => (
             <TeamMemberRow
+              canTransfer={account?.isOwner ?? false}
               key={member.id}
+              onTransfer={onTransfer}
               currentUserId={session?.userId}
               member={member}
             />
           ))}
         </div>
       )}
-    </section>
+    </main>
   );
 }

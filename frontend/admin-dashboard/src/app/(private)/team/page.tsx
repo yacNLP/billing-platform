@@ -11,12 +11,14 @@ import { InvitationLink } from "@/features/team/components/invitation-link";
 import { InvitationsList } from "@/features/team/components/invitations-list";
 import { InviteMemberForm } from "@/features/team/components/invite-member-form";
 import { TeamMembersList } from "@/features/team/components/team-members-list";
-import type { SentInvitation } from "@/features/team/types";
+import { TransferOwnershipForm } from "@/features/team/components/transfer-ownership-form";
+import type { SentInvitation, TeamMember } from "@/features/team/types";
 import { useAppSelector } from "@/store/hooks";
 
 export default function TeamPage() {
   const { t } = useI18n();
   const [drawer, setDrawer] = useState<"invite" | SentInvitation | null>(null);
+  const [nextOwner, setNextOwner] = useState<TeamMember | null>(null);
   const { showToast } = useToast();
   const isAdmin = useAppSelector(selectIsAdmin);
 
@@ -43,6 +45,7 @@ export default function TeamPage() {
   return (
     <>
       <TeamMembersList
+        onTransfer={setNextOwner}
         action={
           <button
             className="rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800"
@@ -67,6 +70,22 @@ export default function TeamPage() {
           <InviteMemberForm onInvited={handleSent} />
         ) : drawer ? (
           <InvitationLink invitation={drawer} />
+        ) : null}
+      </AdminDrawer>
+
+      <AdminDrawer
+        isOpen={nextOwner !== null}
+        onClose={() => setNextOwner(null)}
+        title={t("Transfer the ownership")}
+      >
+        {nextOwner ? (
+          <TransferOwnershipForm
+            member={nextOwner}
+            onTransferred={(message) => {
+              setNextOwner(null);
+              showToast(message);
+            }}
+          />
         ) : null}
       </AdminDrawer>
     </>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import type { MessageKey } from "@/i18n/create-i18n";
@@ -9,6 +9,7 @@ import { useI18n } from "@/i18n/i18n";
 import { applyAuthenticatedSession } from "@/features/auth/auth-actions";
 import { useSignupMutation } from "@/features/auth/auth-api";
 import { buildSessionFromToken } from "@/features/auth/session";
+import { useGetPublicOffersQuery } from "@/features/workspace-plan/workspace-plan-api";
 import { useAppDispatch } from "@/store/hooks";
 
 function getSignupErrorMessage(error: unknown): MessageKey {
@@ -28,6 +29,10 @@ export function SignupForm() {
   const { locale, t } = useI18n();
   const dispatch = useAppDispatch();
   const router = useRouter();
+  const code = useSearchParams().get("offer");
+  const { data: offers = [] } = useGetPublicOffersQuery();
+  // The API chooses in the same way.
+  const offer = offers.find((each) => each.code === code) ?? offers[0];
   const [signup, { isLoading }] = useSignupMutation();
 
   const [companyName, setCompanyName] = useState("");
@@ -58,6 +63,7 @@ export function SignupForm() {
         email: email.trim().toLowerCase(),
         password,
         locale,
+        ...(offer ? { offer: offer.code } : {}),
         ...(billingEmail.trim()
           ? { billingEmail: billingEmail.trim().toLowerCase() }
           : {}),
@@ -92,6 +98,20 @@ export function SignupForm() {
             "Set up your company workspace and first admin account. You can refine billing settings later from Settings.",
           )}
         </p>
+        {offer ? (
+          <p className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-900">
+            {t(
+              "{name}: {count} day free, without a payment card.|{name}: {count} days free, without a payment card.",
+              { name: offer.name, count: offer.trialDays },
+            )}{" "}
+            <Link
+              className="font-medium underline underline-offset-4"
+              href="/pricing"
+            >
+              {t("See the offers")}
+            </Link>
+          </p>
+        ) : null}
       </div>
 
       <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
@@ -214,6 +234,15 @@ export function SignupForm() {
           href="/login"
         >
           {t("Sign in")}
+        </Link>
+      </p>
+      <p className="mt-3 text-center text-sm text-slate-600">
+        <Link className="hover:underline" href="/legal/terms">
+          {t("Terms of service")}
+        </Link>{" "}
+        ·{" "}
+        <Link className="hover:underline" href="/legal/privacy">
+          {t("Privacy")}
         </Link>
       </p>
     </div>

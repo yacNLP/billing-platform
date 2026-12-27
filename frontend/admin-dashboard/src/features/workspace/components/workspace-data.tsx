@@ -10,6 +10,7 @@ import {
   SubmitButton,
 } from "@/components/admin/form-field";
 import { useFormSubmit } from "@/components/admin/use-form-submit";
+import { useGetAccountQuery } from "@/features/account/account-api";
 import { clearSession } from "@/features/auth/auth-slice";
 import { useExport } from "@/features/data-export/use-export";
 import { useCloseWorkspaceMutation } from "@/features/workspace/workspace-api";
@@ -21,6 +22,7 @@ export function WorkspaceData({ companyName }: { companyName: string }) {
   const { t } = useI18n();
   const [isClosing, setIsClosing] = useState(false);
   const { isLoading, save } = useExport();
+  const { data: account } = useGetAccountQuery();
 
   return (
     <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 shadow-[0_24px_80px_rgba(15,23,42,0.08)] sm:p-8">
@@ -57,13 +59,19 @@ export function WorkspaceData({ companyName }: { companyName: string }) {
               "Nobody can sign in any more, and nothing is billed nor sent. The data is kept, not deleted. Export it first.",
             )}
           </p>
-          <button
-            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 transition hover:bg-red-100"
-            onClick={() => setIsClosing(true)}
-            type="button"
-          >
-            {t("Close the workspace")}
-          </button>
+          {account?.isOwner ? (
+            <button
+              className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 transition hover:bg-red-100"
+              onClick={() => setIsClosing(true)}
+              type="button"
+            >
+              {t("Close the workspace")}
+            </button>
+          ) : (
+            <p className="text-sm font-medium text-slate-700">
+              {t("Only the owner of the workspace can close it.")}
+            </p>
+          )}
         </div>
       </div>
 

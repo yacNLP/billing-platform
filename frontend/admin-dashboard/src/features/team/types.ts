@@ -5,6 +5,7 @@ export type TeamMember = {
   name: string | null;
   email: string;
   role: AuthRole;
+  isOwner: boolean;
   createdAt: string;
 };
 

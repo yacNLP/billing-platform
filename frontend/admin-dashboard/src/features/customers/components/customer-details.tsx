@@ -54,8 +54,10 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
       await deleteCustomer(id).unwrap();
       showToast(t("Customer deleted."));
       router.push("/customers");
-    } catch {
-      setErrorMessage(t("Unable to delete customer."));
+    } catch (error) {
+      setErrorMessage(
+        i18n.getErrorMessage(error, t("Unable to delete customer.")),
+      );
     }
   }
 

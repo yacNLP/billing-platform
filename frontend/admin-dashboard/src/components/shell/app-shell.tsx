@@ -6,6 +6,8 @@ import { useI18n } from "@/i18n/i18n";
 import { Sidebar } from "@/components/navigation/sidebar";
 import { Topbar } from "@/components/navigation/topbar";
 import { AccountLocale } from "@/features/account/components/account-locale";
+import { SupportBanner } from "@/features/platform/components/support-banner";
+import { PlanBanner } from "@/features/workspace-plan/components/plan-banner";
 import { EmailVerificationBanner } from "@/features/account/components/email-verification-banner";
 
 export function AppShell({ children }: PropsWithChildren) {
@@ -25,6 +27,8 @@ export function AppShell({ children }: PropsWithChildren) {
         <div className="min-w-0 flex-1 space-y-4" id="content" tabIndex={-1}>
           <AccountLocale />
           <Topbar />
+          <SupportBanner />
+          <PlanBanner />
           <EmailVerificationBanner />
           {children}
         </div>

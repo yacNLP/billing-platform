@@ -34,10 +34,10 @@ export function Topbar() {
         <div className="flex flex-wrap items-center gap-3">
           {session ? (
             <Link
-              aria-label={t("My account")}
               className="max-w-72 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 transition hover:border-slate-300"
               href="/account"
             >
+              <span className="sr-only">{t("My account")}</span>
               <p className="truncate text-xs font-medium text-[var(--color-text-subtle)]">
                 {account?.workspace.name ?? t("Workspace")} · {t(session.role)}
               </p>

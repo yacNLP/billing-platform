@@ -13,6 +13,12 @@ export type Account = {
   pendingEmail: string | null;
   workspace: { id: number; name: string };
   areEmailsEnabled: boolean;
+  /** Pays for RevenueOps, and is the only one who can close the workspace. */
+  isOwner: boolean;
+  /** Works at RevenueOps. */
+  isStaff: boolean;
+  /** Set during a visit of the support in this workspace. */
+  supportUntil: string | null;
 };
 
 export type UserSession = {

@@ -47,8 +47,8 @@ export function PlanDetails({ id }: PlanDetailsProps) {
       await deletePlan(id).unwrap();
       showToast(t("Plan deleted."));
       router.push("/plans");
-    } catch {
-      setErrorMessage(t("Unable to delete plan."));
+    } catch (error) {
+      setErrorMessage(i18n.getErrorMessage(error, t("Unable to delete plan.")));
     }
   }
 

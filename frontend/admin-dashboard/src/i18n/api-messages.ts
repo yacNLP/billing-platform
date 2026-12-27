@@ -3,6 +3,33 @@
  * shown in English: a test reads the sources of the API to find those.
  */
 const messages: Record<string, string> = {
+  "Only the owner of the workspace can do it":
+    "Seul le propriétaire de l'espace peut le faire",
+  "The support can only read this workspace":
+    "Le support peut seulement lire cet espace",
+  "The support cannot read this": "Le support ne peut pas lire ceci",
+  "The trial must end in the future, within a year":
+    "L'essai doit se terminer dans le futur, d'ici un an",
+  "This company did not give access to the support":
+    "Cette entreprise n'a pas donné accès au support",
+  "This workspace already has a subscription: change it instead":
+    "Cet espace a déjà un abonnement\u00a0: modifiez-le plutôt",
+  "This workspace pays with Stripe: change its subscription there":
+    "Cet espace paie par Stripe\u00a0: modifiez son abonnement là-bas",
+  "Companies pay for this offer: create another one for a new price":
+    "Des entreprises paient cette offre\u00a0: créez-en une autre pour un nouveau prix",
+  "The Stripe price must be active, fixed, and monthly or yearly":
+    "Le prix Stripe doit être actif, fixe, et mensuel ou annuel",
+  "This workspace is read-only until its subscription is paid":
+    "Cet espace est en lecture seule tant que son abonnement n'est pas payé",
+  "This person owns the workspace: transfer the ownership first":
+    "Cette personne est propriétaire de l'espace\u00a0: transférez d'abord la propriété",
+  "The owner must be an admin": "Le propriétaire doit être administrateur",
+  "This offer is not available any more": "Cette offre n'est plus disponible",
+  "This workspace has no subscription": "Cet espace n'a pas d'abonnement",
+  "This workspace is not closed": "Cet espace n'est pas fermé",
+  "You are not in the workspace of a company":
+    "Vous n'êtes pas dans l'espace d'une entreprise",
   "A CSV file is required": "Un fichier CSV est nécessaire",
   "A confirmed period could not be billed":
     "Une période confirmée n'a pas pu être facturée",
@@ -228,6 +255,16 @@ const messages: Record<string, string> = {
 
 /** $1 and $2 are the parts that vary. */
 const patterns: [RegExp, string][] = [
+  [
+    /^Your offer includes (\d+) customers at most$/,
+    "Votre offre comprend $1 clients au maximum",
+  ],
+  [
+    /^Your offer includes (\d+) members at most$/,
+    "Votre offre comprend $1 membres au maximum",
+  ],
+  [/^Offer with id=(\d+) not found$/, "Offre n°\u00a0$1 introuvable"],
+  [/^Workspace with id=(\d+) not found$/, "Espace n°\u00a0$1 introuvable"],
   [
     /^A file can have (\d+) customers at most$/,
     "Un fichier contient $1 clients au plus",

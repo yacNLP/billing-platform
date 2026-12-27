@@ -6,6 +6,8 @@ export type AdminNavigationItem = {
   label: MessageKey;
   path: string;
   roles?: AuthRole[];
+  /** Internal to RevenueOps. */
+  isStaffOnly?: boolean;
 };
 
 // Single source of truth for admin navigation.
@@ -31,9 +33,33 @@ export const adminNavigation: AdminNavigationItem[] = [
     path: "/audit-logs",
     roles: ["ADMIN"],
   },
+  // Opened from the settings.
+  {
+    id: "workspace-plan",
+    label: "RevenueOps subscription",
+    path: "/settings/plan",
+  },
   { id: "settings", label: "Settings", path: "/settings" },
   // Opened from the top bar.
   { id: "account", label: "My account", path: "/account" },
+  {
+    id: "platform-workspaces",
+    label: "Companies",
+    path: "/platform/workspaces",
+    isStaffOnly: true,
+  },
+  {
+    id: "platform-offers",
+    label: "RevenueOps offers",
+    path: "/platform/offers",
+    isStaffOnly: true,
+  },
+  {
+    id: "platform-actions",
+    label: "Journal",
+    path: "/platform/actions",
+    isStaffOnly: true,
+  },
 ];
 
 export function isNavigationItemActive(
@@ -66,6 +92,9 @@ export function canAccessNavigationItem(
   return role ? item.roles.includes(role) : false;
 }
 
-export function getNavigationForRole(role?: AuthRole) {
-  return adminNavigation.filter((item) => canAccessNavigationItem(item, role));
+export function getNavigationForRole(role?: AuthRole, isStaff = false) {
+  return adminNavigation.filter(
+    (item) =>
+      canAccessNavigationItem(item, role) && (isStaff || !item.isStaffOnly),
+  );
 }

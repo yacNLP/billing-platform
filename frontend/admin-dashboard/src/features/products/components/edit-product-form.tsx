@@ -17,7 +17,7 @@ export function EditProductForm({
   isEmbedded = false,
   onUpdated,
 }: EditProductFormProps) {
-  const { t } = useI18n();
+  const { getErrorMessage, t } = useI18n();
   const [name, setName] = useState(product.name);
   const [description, setDescription] = useState(product.description || "");
   const [isActive, setIsActive] = useState(product.isActive);
@@ -40,8 +40,8 @@ export function EditProductForm({
 
       setSuccessMessage(t("Product updated."));
       onUpdated?.();
-    } catch {
-      setErrorMessage(t("Unable to update product."));
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error, t("Unable to update product.")));
     }
   }
 
