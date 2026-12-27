@@ -44,6 +44,8 @@ Do not rely on these alone:
 - [ ] Nobody runs a billing job during the release. `BILLING_JOBS_ENABLED` is absent or `false`
 - [ ] `JWT_SECRET` is unchanged, otherwise every session ends
 - [ ] `TRUST_PROXY_HOPS`, `FRONTEND_URL`, `CORS_ORIGIN` and `EMAIL_MODE` are set. See [operations.md](operations.md#required-production-environment)
+- [ ] The dashboard and the API are on the same site for the browser. See [Sessions And Cookies](operations.md#sessions-and-cookies). Without it, users are signed out at each reload
+- [ ] The users know that they will have to sign in again once
 - [ ] The person who releases has access to Neon, Render, and Vercel, and `psql`
 
 ## Release
@@ -67,7 +69,7 @@ Use the **direct** connection string of Neon for `psql`, not the pooled one.
    diff before.txt after.txt
    ```
 
-   Only the time, the size, the migrations, and what users did in between may differ. The dashboard in production is still the old one: check that it signs in and lists the invoices.
+   Only the time, the size, the migrations, and what users did in between may differ. The dashboard in production is still the old one: check that it signs in and lists the invoices. It signs its users out every 15 minutes until step 6.
 5. **Install the rollback guard.** It refuses the wrong writes of the older version, and changes nothing for this one:
 
    ```bash

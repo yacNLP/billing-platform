@@ -68,7 +68,31 @@ Production startup fails if:
 - `JWT_SECRET` is missing or still set to `dev-secret`
 - `CORS_ORIGIN` is missing
 - `EMAIL_MODE` is not `noop` or `resend`
+- `EMAIL_MODE=resend` and `FRONTEND_URL` is missing
 - `EMAIL_MODE=resend` and `RESEND_API_KEY` or `EMAIL_FROM` is missing
+
+## Sessions And Cookies
+
+A sign in opens a session: a row that can be revoked, renewed by an `HttpOnly` cookie. The dashboard only keeps a 15-minute access token, in memory. A session ends after 7 days without use, and after 30 days in any case.
+
+**The browser must see the dashboard and the API on the same site**, otherwise it refuses the cookie and each reload signs the user out. With the dashboard on `vercel.app` and the API on `onrender.com`, choose one:
+
+- the dashboard serves the API under `/api`. In the dashboard, set `API_PROXY_URL=https://<api-domain>` and `NEXT_PUBLIC_API_BASE_URL=/api`, then build it again. In the API, add the new proxy to `TRUST_PROXY_HOPS`, and check that the limits still count each visitor
+- both use the same domain, such as `app.example.com` and `api.example.com`
+
+The limits on requests are counted in the memory of each API instance.
+
+## Emails
+
+An email is stored, sent, then retried after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours. An address that the provider refuses is not retried. Its content is erased once sent or given up. The invoice page shows the status of its emails.
+
+| `EMAIL_MODE` | Effect |
+|---|---|
+| `noop` | Nothing is sent. An admin receives the invitation links, to hand over. Password resets reach nobody |
+| `file` | Development only: writes each email in `EMAIL_FILE_DIRECTORY` (`tmp/emails`) |
+| `resend` | Sends with Resend. New accounts must verify their address before they invite people or email invoices |
+
+With `resend`, the API retries by itself every 30 seconds. It only sends emails that somebody asked for. Sending with Resend was tested with a simulated provider, not with a real account. An address that bounces later is not reported yet.
 
 ## Monitoring
 

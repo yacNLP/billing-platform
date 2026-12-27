@@ -133,6 +133,8 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/revenueops_browser
       E2E_API_URL: http://localhost:3000
+      # The API writes its emails there, and the tests read them.
+      EMAIL_FILE_DIRECTORY: ${{ github.workspace }}/emails
       NEXT_PUBLIC_API_BASE_URL: http://localhost:3000
 
     steps:
@@ -169,6 +171,8 @@ jobs:
           JWT_SECRET: ci-only-secret
           CORS_ORIGIN: http://localhost:3001
           AUTH_THROTTLE_DISABLED: true
+          EMAIL_MODE: file
+          FRONTEND_URL: http://localhost:3001
         working-directory: backend/billing-service
 
       - name: Install dashboard dependencies

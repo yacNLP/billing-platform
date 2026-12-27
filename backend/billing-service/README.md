@@ -10,7 +10,9 @@ The service is built as a **modular monolith** with **NestJS**, **Prisma**, and 
 
 Implemented backend domains:
 
-- **auth** — JWT login, token validation, ADMIN / USER roles
+- **auth** — sign in, revocable sessions, email verification, invitations, ADMIN / USER roles
+- **account** — profile, password, email and sessions of the signed in user
+- **email** — templates, and an outbox that retries
 - **tenant** — request-scoped tenant resolution and data isolation
 - **customers** — customer CRUD, search, pagination
 - **products** — product CRUD, active/inactive state, search, pagination
