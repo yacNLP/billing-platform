@@ -42,7 +42,7 @@ OPEN ──► PROCESSING ──► SUCCEEDED
 
 ## Automatic payments
 
-The customer accepts them on the page of an invoice, with a box that is not ticked in advance. They, or an admin, can stop them at any time. The agreement and its end are in the audit log.
+The customer accepts them on the page of an invoice or in their [portal](customer-portal.md), where they can also change their payment method, with a box that is not ticked in advance. They, or an admin, can stop them at any time. The agreement and its end are in the audit log.
 
 An invoice is charged on its due date by `collect-payments`. After a refusal, it is tried again after 3 days, then 5 more. There is no new attempt when the refusal is final (expired or stolen card, withdrawn mandate, authentication needed). Each failure is emailed to the customer with the link of the invoice, and shown in the action center. A new payment method starts again from zero. An invoice that was refunded or contested is never charged again automatically.
 
@@ -73,12 +73,13 @@ STRIPE_SECRET_KEY=sk_test_simulator STRIPE_WEBHOOK_SECRET=whsec_simulator \
 
 Needs a Stripe account with Connect enabled in test mode. No real money moves.
 
-1. Create a webhook endpoint for `https://<api>/stripe/webhook` that listens to **connected accounts**, with these events: `account.updated`, `account.application.deauthorized`, `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `payment_intent.processing`, `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.canceled`, `charge.refunded`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`, `charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated`. Use the API version of the installed `stripe` package.
+1. Create a webhook endpoint for `https://<api>/stripe/webhook` that listens to **connected accounts**, with these events: `account.updated`, `account.application.deauthorized`, `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `setup_intent.succeeded`, `payment_intent.processing`, `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.canceled`, `charge.refunded`, `refund.created`, `refund.updated`, `refund.failed`, `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`, `charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated`. Use the API version of the installed `stripe` package.
 2. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, connect a company from the settings, and complete the account with the test data of Stripe.
 3. Pay an invoice with `4242 4242 4242 4242`, then one with a card that asks for an authentication, and one with a SEPA test account.
 4. Accept the automatic payments, set the due date in the past in the test database, and run `collect-payments`. Do it again with a card that is refused later.
-5. Refund from RevenueOps, then from the Stripe dashboard.
-6. Open a dispute with the test card made for it, and lose it.
-7. Send an event again from the Stripe dashboard: nothing changes.
+5. Save a payment method from the customer portal, without paying, then change it.
+6. Refund from RevenueOps, then from the Stripe dashboard.
+7. Open a dispute with the test card made for it, and lose it.
+8. Send an event again from the Stripe dashboard: nothing changes.
 
 Before real payments: enable the payment methods in Stripe, have the text of the agreement and the terms of sale checked, and have an accountant confirm how the fees, the refunds and the disputes are booked.

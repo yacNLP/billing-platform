@@ -65,7 +65,7 @@ It supports:
 
 Online payments and the subscriptions to RevenueOps use Stripe. They were only tested against a simulator: see [online-payments.md](online-payments.md) and [selling-revenueops.md](selling-revenueops.md).
 
-The `USER` role exists for authorization and tenant-scoped access, but there is no customer/user portal implemented yet. The current frontend is an admin dashboard.
+The `USER` role exists for a read-only, tenant-scoped access. The customers of a company have their own pages: see [customer-portal.md](customer-portal.md).
 
 ## Short-Term Engineering Improvements
 
@@ -94,7 +94,6 @@ High-value next improvements:
 
 Potential product improvements:
 
-- customer/user portal for viewing subscriptions, invoices, and payments
 - coupon codes that a customer enters
 
 ## DevOps Next Steps

@@ -28,7 +28,7 @@ Implemented modules:
 - Admin frontend dashboard
 - Offers, free trials and subscriptions to RevenueOps itself, with an internal administration
 
-`ADMIN` users manage the workspace. `USER` accounts have read-only access. A customer portal is not implemented yet.
+`ADMIN` users manage the workspace. `USER` accounts have read-only access. The customers of a company have their own portal: invoices, payments, subscriptions.
 
 Main business flows:
 

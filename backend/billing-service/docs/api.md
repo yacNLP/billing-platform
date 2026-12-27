@@ -437,6 +437,23 @@ See `docs/online-payments.md`. The changes are for admins.
 | `POST /public/invoice`, `/pdf`, `/checkout`, `/stop-auto-pay` | for the holder of the link, with its `token` in the body |
 | `POST /stripe/webhook` | events signed by Stripe |
 
+## Customer Portal
+
+See `docs/customer-portal.md`. The routes `/portal` are for the customers, with their own session.
+
+| Route | What it does |
+|---|---|
+| `GET /portal/companies/:key` | name of the company, without a session |
+| `POST /portal/links` | sends a link: `company`, `email`. Always `204` |
+| `POST /portal/session`, `DELETE /portal/session`, `DELETE /portal/sessions` | opens a session with the `token` of a link, closes it, closes them all |
+| `GET /portal/me`, `PATCH /portal/me` | customer, company, what remains to pay, payment method. Changes the address and the language |
+| `POST /portal/payment-method`, `DELETE /portal/payment-method` | address of the Stripe page that saves one, stops the automatic payments |
+| `GET /portal/invoices`, `/:id`, `/:id/pdf`, `/:id/credit-notes/:creditNoteId/pdf` | 20 invoices a page |
+| `POST /portal/invoices/:id/checkout` | address of the Stripe page that pays it: `savesMethod` |
+| `GET /portal/payments` | payments and refunds, 20 a page |
+| `GET /portal/subscriptions`, `POST .../:id/cancel`, `.../:id/undo-cancellation` | subscriptions, and their end |
+| `GET`, `POST`, `DELETE /customers/:id/portal-access` | for the company: state, sends a link, removes the access |
+
 ## Electronic Invoicing
 
 See `docs/e-invoicing.md`. The changes are for admins, and stay possible when the plan of the company has ended.

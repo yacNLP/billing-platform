@@ -71,6 +71,10 @@ Rules:
 - email is unique per tenant
 - a customer can have one live subscription (`ACTIVE`, `PAST_DUE`, or `SUSPENDED`) to each product
 
+### PortalLink, PortalSession, PaymentMethodSetup
+
+The access of a customer to the portal of the company, see [customer-portal.md](customer-portal.md): a link that works once, a signed in browser, both by their hash only, and a page of Stripe where the customer saves a payment method, one open at a time. `Customer.portalBlockedAt` is set when an admin removed the access.
+
 ### Product
 
 Represents a sellable product family or service category.

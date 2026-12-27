@@ -28,8 +28,8 @@ These are files for a person. For the accountant, see [accounting.md](accounting
 
 ## Personal data
 
-- `GET /customers/:id/personal-data` gathers what is known about a customer, to hand over to them
-- `POST /customers/:id/anonymize` erases their name, email, address and identifiers from the customer, the audit log and the sent emails. It cannot be undone, so the email has to be typed again. It is refused while a subscription is live or while there is something to pay or to give back
+- `GET /customers/:id/personal-data` gathers what is known about a customer, to hand over to them, the emails and the sessions of the portal included
+- `POST /customers/:id/anonymize` erases their name, email, address and identifiers from the customer, the audit log and the sent emails, and ends their access to the portal. It cannot be undone, so the email has to be typed again. It is refused while a subscription is live or while there is something to pay or to give back
 - `GET /account/personal-data` gives a user what is stored about them
 
 The issued invoices and credit notes, and their PDF, keep the identity they were issued with: they are accounting documents, which a company has to store unchanged. So do the accounting entries and their exported files. Backups keep the erased data until they expire. The free texts (reasons, notes, references of payments) are not searched for names.
