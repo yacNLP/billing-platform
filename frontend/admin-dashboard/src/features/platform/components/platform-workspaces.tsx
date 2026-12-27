@@ -7,6 +7,7 @@ import type { FormEvent } from "react";
 import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { useGetPlatformWorkspacesQuery } from "@/features/platform/platform-api";
+import { PlatformOverview } from "@/features/platform/components/platform-overview";
 import { PlanBadge } from "@/features/platform/components/plan-badge";
 import type { WorkspaceStatusFilter } from "@/features/platform/types";
 import { planStatusLabels } from "@/features/workspace-plan/labels";
@@ -54,6 +55,8 @@ export function PlatformWorkspaces() {
           eyebrow={t("Internal administration")}
           title={t("Companies")}
         />
+
+        <PlatformOverview />
 
         <form
           className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end"
@@ -129,7 +132,7 @@ export function PlatformWorkspaces() {
             </ul>
             <PaginationControls
               currentPage={data.page}
-              displayedResults={data.data.length}
+              total={data.total}
               onPageChange={(next) => {
                 const params = new URLSearchParams(searchParams);
                 params.set("page", String(next));

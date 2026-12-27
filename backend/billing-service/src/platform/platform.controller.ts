@@ -41,6 +41,11 @@ export class PlatformController {
     private readonly support: SupportSessionsService,
   ) {}
 
+  @Get('overview')
+  getOverview() {
+    return this.workspaces.getOverview();
+  }
+
   @Get('workspaces')
   findWorkspaces(@Query() query: WorkspacesQueryDto) {
     return this.workspaces.findAll(query);

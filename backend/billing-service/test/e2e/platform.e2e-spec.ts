@@ -117,6 +117,89 @@ describe('Internal administration e2e', () => {
       .expect(400);
   });
 
+  it('counts the open companies, and what they pay each month', async () => {
+    type Overview = Record<string, number> & {
+      monthlyRevenue: { currency: string; amount: number }[];
+    };
+    const read = async () =>
+      (await staff.get('/platform/overview').expect(200)).body as Overview;
+    const monthly = await createOffer(staff, {
+      amount: 4900,
+      currency: 'CHF',
+      isPublic: false,
+    });
+    const yearly = await createOffer(staff, {
+      amount: 120000,
+      currency: 'CHF',
+      interval: 'YEAR',
+      isPublic: false,
+    });
+    const before = await read();
+    const plans = [
+      { status: 'ACTIVE', offerId: monthly.id, stripeSubscriptionId: 'a' },
+      { status: 'PAST_DUE', offerId: yearly.id, stripeSubscriptionId: 'b' },
+      // Free: nothing is paid for it.
+      { status: 'PILOT', offerId: monthly.id },
+      { status: 'TRIALING', trialEndsAt: new Date(Date.now() + 3 * DAY_MS) },
+      { status: 'TRIALING', trialEndsAt: new Date(Date.now() + 20 * DAY_MS) },
+    ] as const;
+    const ids: number[] = [];
+
+    for (const plan of plans) {
+      const { id } = await company();
+      const data = {
+        stripeSubscriptionId: null,
+        ...plan,
+        ...('stripeSubscriptionId' in plan && {
+          stripeSubscriptionId: `sub_overview_${id}`,
+        }),
+      };
+      await prisma.workspacePlan.upsert({
+        where: { tenantId: id },
+        create: { tenantId: id, ...data },
+        update: data,
+      });
+      ids.push(id);
+    }
+
+    const after = await read();
+    const more = (key: string) => after[key] - before[key];
+    expect({
+      companies: more('companies'),
+      pilots: more('pilots'),
+      trials: more('trials'),
+      trialsEnding: more('trialsEnding'),
+      paying: more('paying'),
+      pastDue: more('pastDue'),
+    }).toEqual({
+      companies: 5,
+      pilots: 1,
+      trials: 2,
+      trialsEnding: 1,
+      paying: 1,
+      pastDue: 1,
+    });
+    expect(after.monthlyRevenue).toContainEqual({
+      currency: 'CHF',
+      amount: 14900,
+    });
+
+    // A closed company pays nothing.
+    await prisma.tenant.update({
+      where: { id: ids[0] },
+      data: { closedAt: new Date() },
+    });
+    expect((await read()).monthlyRevenue).toContainEqual({
+      currency: 'CHF',
+      amount: 10000,
+    });
+    await (
+      await company()
+    ).workspace.admin
+      .get('/platform/overview')
+      .expect(403);
+  });
+
   it('finds a company, without showing its customers', async () => {
     const { id, workspace } = await company();
     const customerId = await workspace.customer();

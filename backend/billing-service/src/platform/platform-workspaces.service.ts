@@ -16,7 +16,10 @@ import { countUsage } from '../workspace-plan/workspace-limits';
 import { SetWorkspacePlanDto, WorkspacesQueryDto } from './dto/platform.dto';
 import { PlatformJournal } from './platform-journal.service';
 
-const LONGEST_TRIAL_MS = 366 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const LONGEST_TRIAL_MS = 366 * DAY_MS;
+/** A trial that ends within these days is worth a call. */
+const TRIAL_ENDING_DAYS = 7;
 
 const SUMMARY = {
   id: true,
@@ -86,6 +89,84 @@ export class PlatformWorkspacesService {
       page,
       pageSize,
       totalPages: Math.ceil(total / pageSize),
+    };
+  }
+
+  /** How the business goes: the open companies, and what they pay each month. */
+  async getOverview(now = new Date()) {
+    const open = {
+      tenant: { closedAt: null },
+    } satisfies Prisma.WorkspacePlanWhereInput;
+    const monthStart = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+    );
+    const [companies, newCompanies, byStatus, trialsEnding, leaving, paying] =
+      await this.prisma.$transaction([
+        this.prisma.tenant.count({ where: { closedAt: null } }),
+        this.prisma.tenant.count({
+          where: { closedAt: null, createdAt: { gte: monthStart } },
+        }),
+        this.prisma.workspacePlan.findMany({
+          where: open,
+          select: { status: true },
+        }),
+        this.prisma.workspacePlan.count({
+          where: {
+            ...open,
+            status: 'TRIALING',
+            trialEndsAt: {
+              gt: now,
+              lte: new Date(now.getTime() + TRIAL_ENDING_DAYS * DAY_MS),
+            },
+          },
+        }),
+        this.prisma.workspacePlan.count({
+          where: {
+            ...open,
+            status: { in: ['ACTIVE', 'PAST_DUE'] },
+            endsAt: { not: null },
+          },
+        }),
+        this.prisma.workspacePlan.findMany({
+          where: {
+            ...open,
+            status: { in: ['ACTIVE', 'PAST_DUE'] },
+            stripeSubscriptionId: { not: null },
+          },
+          select: {
+            offer: { select: { amount: true, currency: true, interval: true } },
+          },
+        }),
+      ]);
+    const count = (status: string) =>
+      byStatus.filter((plan) => plan.status === status).length;
+    const revenue = new Map<string, number>();
+
+    for (const { offer } of paying) {
+      if (offer?.amount) {
+        const months = offer.interval === 'YEAR' ? 12 : 1;
+        revenue.set(
+          offer.currency,
+          (revenue.get(offer.currency) ?? 0) + offer.amount / months,
+        );
+      }
+    }
+
+    return {
+      companies,
+      newCompanies,
+      // Without a plan, a company is a pilot.
+      pilots: companies - byStatus.length + count('PILOT'),
+      trials: count('TRIALING'),
+      trialsEnding,
+      paying: count('ACTIVE'),
+      pastDue: count('PAST_DUE'),
+      ended: count('ENDED'),
+      leaving,
+      monthlyRevenue: [...revenue].map(([currency, amount]) => ({
+        currency,
+        amount: Math.round(amount),
+      })),
     };
   }
 
