@@ -96,6 +96,8 @@ export const LABELS = {
     latePayment:
       'Pas d’escompte pour paiement anticipé. En cas de retard, des pénalités sont dues au taux de la Banque centrale européenne majoré de 10 points, ainsi qu’une indemnité forfaitaire de 40 € pour frais de recouvrement.',
     // The same, as the separate mentions of an electronic invoice.
+    transfer: (number: string, iban: string, bic: string | null) =>
+      `Règlement par virement, avec la référence ${number} : IBAN ${iban}${bic ? `, BIC ${bic}` : ''}.`,
     noDiscount: 'Pas d’escompte pour paiement anticipé.',
     latePenalties:
       'En cas de retard, des pénalités sont dues au taux de la Banque centrale européenne majoré de 10 points.',
@@ -144,6 +146,8 @@ export const LABELS = {
     onDebits: 'VAT payable on issue of the invoice.',
     latePayment:
       'No discount for early payment. Late payments bear interest at the rate of the European Central Bank plus 10 points, and a fixed recovery charge of €40.',
+    transfer: (number: string, iban: string, bic: string | null) =>
+      `Payment by bank transfer, quoting ${number}: IBAN ${iban}${bic ? `, BIC ${bic}` : ''}.`,
     noDiscount: 'No discount for early payment.',
     latePenalties:
       'Late payments bear interest at the rate of the European Central Bank plus 10 points.',
@@ -198,6 +202,7 @@ class DocumentWriter {
     this.writeParties();
     this.writeLines();
     this.writeTotals();
+    this.writeBankAccount();
     this.writeMentions();
     this.writePageNumbers();
   }
@@ -425,6 +430,28 @@ class DocumentWriter {
       right: true,
     });
     this.pdf.y = y + 18;
+  }
+
+  private writeBankAccount(): void {
+    const { document, labels, snapshot } = this;
+
+    if (document.kind !== 'invoice' || !snapshot.bankAccount) {
+      return;
+    }
+
+    const { iban, bic } = snapshot.bankAccount;
+    const text = labels.transfer(
+      document.number,
+      iban.replace(/(.{4})(?=.)/g, '$1 '),
+      bic,
+    );
+    this.pdf.y += 14;
+    this.keepTogether(
+      this.pdf.font('regular').fontSize(9).heightOfString(text, {
+        width: WIDTH,
+      }),
+    );
+    this.text(text, MARGIN, this.pdf.y, { size: 9 });
   }
 
   private writeMentions(): void {

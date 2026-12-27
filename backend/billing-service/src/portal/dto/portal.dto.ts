@@ -155,6 +155,8 @@ export class PortalInvoiceDetailsDto extends PortalInvoiceDto {
   canPay!: boolean;
   isPaymentProcessing!: boolean;
   isTestMode!: boolean;
+  /** Where to send a transfer, as printed on the invoice. */
+  bankAccount!: { iban: string; bic: string | null } | null;
   lines!: {
     description: string;
     quantity: number;

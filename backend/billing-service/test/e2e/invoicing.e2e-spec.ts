@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import type { Server } from 'http';
+import { periodText } from '../../src/invoices/issue-invoice';
 import { PrismaService } from '../../src/prisma.service';
 import { createE2eApp } from '../utils/e2e-app';
 import { DAY_MS, TestInvoice, TestWorkspace } from '../utils/e2e-billing';
@@ -328,6 +329,43 @@ describe('Professional invoicing e2e', () => {
       expect(after.lines).toEqual(invoice.lines);
       expect(after.amountDue).toBe(1200);
       expect(await pdf(`/invoices/${invoice.id}/pdf`)).toEqual(file);
+    });
+
+    it('covers whole days, and never the same day twice', async () => {
+      const { currentPeriodEnd, currentPeriodStart } =
+        await workspace.subscribe(await workspace.plan());
+
+      expect(currentPeriodStart).toMatch(/T00:00:00\.000Z$/);
+      expect(currentPeriodEnd).toMatch(/T00:00:00\.000Z$/);
+    });
+
+    it('prints the last day of an older period that ends within a day', () => {
+      const text = periodText(
+        {
+          periodStart: new Date('2026-10-05T12:30:00Z'),
+          periodEnd: new Date('2026-11-05T12:30:00Z'),
+        },
+        'fr',
+      );
+
+      expect(text).toBe('du 05/10/2026 au 04/11/2026');
+    });
+
+    it('keeps the bank account and the code of the country of the day', async () => {
+      const iban = 'FR76 3000 6000 0112 3456 7890 189';
+      await chooseVat(workspace, { country: 'France', iban, bic: 'agrifrpp' });
+      const invoice = await bill();
+
+      expect(invoice.snapshot).toMatchObject({
+        seller: { country: 'FR' },
+        bankAccount: { iban: iban.replaceAll(' ', ''), bic: 'AGRIFRPP' },
+      });
+      await workspace.admin
+        .put('/tenant-settings', { ...SELLER, iban: 'FR7612345' })
+        .expect(400);
+      await workspace.admin
+        .put('/tenant-settings', { ...SELLER, country: 'Atlantis' })
+        .expect(400);
     });
 
     it('stores one file when it is downloaded several times at once', async () => {

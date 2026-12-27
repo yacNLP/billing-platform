@@ -15,6 +15,34 @@ const COUNTRIES = new Set(
   UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW`.split(/\s+/),
 );
 
+/** The names of the countries in the two languages of the product. */
+const COUNTRY_CODES = new Map(
+  ['fr', 'en'].flatMap((locale) => {
+    const names = new Intl.DisplayNames([locale], { type: 'region' });
+
+    return [...COUNTRIES].map((code): [string, string] => [
+      plainText(names.of(code) ?? code),
+      code,
+    ]);
+  }),
+);
+
+/** The code of a country given by its code or its name, null when unknown. */
+export function toCountryCode(value: string): string | null {
+  const text = plainText(value);
+  const code = text.toUpperCase();
+
+  return COUNTRIES.has(code) ? code : (COUNTRY_CODES.get(text) ?? null);
+}
+
+/** Without accents nor punctuation. */
+function plainText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[^\p{L}]/gu, '')
+    .toLowerCase();
+}
+
 /** Nine digits, the last one being a check digit. Spaces are removed. */
 export function IsSiren() {
   return applyDecorators(
@@ -37,11 +65,38 @@ export function IsVatNumber() {
 
 export function IsCountryCode() {
   return applyDecorators(
-    withoutSeparators(),
+    Transform(({ value }: { value: unknown }) =>
+      typeof value === 'string'
+        ? (toCountryCode(value) ?? (value.trim() || null))
+        : value,
+    ),
     isValid(
       'isCountryCode',
       (value) => COUNTRIES.has(value),
       '$property must be the ISO code of a country, like FR',
+    ),
+  );
+}
+
+/** Checked with its key. Spaces are removed. */
+export function IsIban() {
+  return applyDecorators(
+    withoutSeparators(),
+    isValid(
+      'isIban',
+      isIban,
+      '$property must be an IBAN, like FR76 3000 6000 0112 3456 7890 189',
+    ),
+  );
+}
+
+export function IsBic() {
+  return applyDecorators(
+    withoutSeparators(),
+    isValid(
+      'isBic',
+      (value) => /^[A-Z]{6}[0-9A-Z]{2}([0-9A-Z]{3})?$/.test(value),
+      '$property must be a BIC of 8 or 11 characters',
     ),
   );
 }
@@ -73,6 +128,22 @@ export function isSiren(value: string): boolean {
   }, 0);
 
   return sum % 10 === 0;
+}
+
+export function isIban(value: string): boolean {
+  if (
+    !/^[A-Z]{2}\d{2}[0-9A-Z]{11,30}$/.test(value) ||
+    (value.startsWith('FR') && value.length !== 27)
+  ) {
+    return false;
+  }
+
+  // Letters count from 10 to 35, and the key makes the rest 1.
+  const digits = [...value.slice(4), ...value.slice(0, 4)]
+    .map((character) => parseInt(character, 36))
+    .join('');
+
+  return BigInt(digits) % 97n === 1n;
 }
 
 export function isVatNumber(value: string): boolean {

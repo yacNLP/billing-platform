@@ -17,6 +17,12 @@ It can be changed, not removed. Invoices already issued do not change.
 
 The customer decides too, with `vatTreatment`: `DOMESTIC` has the VAT of the company, `REVERSE_CHARGE` (needs a VAT number of another EU country) and `OUTSIDE_EU` have none, with the matching mention.
 
+## Bank Details
+
+The IBAN and the BIC of the settings are printed on each new invoice with its number as the reference to give, written in its electronic file, and shown to the customer in the portal when the invoice cannot be paid online. They are part of the frozen data: a new IBAN changes the next invoices only. The key of the IBAN is checked, not its owner.
+
+A company that has not chosen its VAT regime can still issue invoices. The forms that issue one warn that it will have neither SIREN nor VAT.
+
 ## Computing
 
 - Amounts are integers, in the smallest unit of the currency. Rates are in basis points: 2000 is 20%.
