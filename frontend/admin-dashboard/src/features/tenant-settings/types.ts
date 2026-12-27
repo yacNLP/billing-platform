@@ -37,6 +37,11 @@ export type TenantSettings = {
   /** False when this server sends no email, or runs no job by itself. */
   areEmailsEnabled: boolean;
   areJobsScheduled: boolean;
+  /** The customers see their invoices, payments and subscriptions there. */
+  isPortalEnabled: boolean;
+  portalUrl: string | null;
+  /** At the end of the period, from the portal. */
+  canCustomersCancel: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -71,4 +76,6 @@ export type UpdateTenantSettingsRequest = {
   latePaymentTerms: string | null;
   isAutoSendEnabled: boolean;
   reminderDays: number[];
+  isPortalEnabled: boolean;
+  canCustomersCancel: boolean;
 };

@@ -83,3 +83,18 @@ export type CustomersListResponse = {
   pageSize: number;
   totalPages: number;
 };
+
+/** To the customer portal of the company. */
+export type PortalAccess = {
+  isPortalEnabled: boolean;
+  /** An admin removed it: sending a link gives it back. */
+  isBlocked: boolean;
+  /** Of the browsers that are signed in now. */
+  sessions: { createdAt: string; expiresAt: string }[];
+};
+
+export type SentPortalAccess = {
+  recipient: string;
+  /** Only when the server sends no email: to hand over another way. */
+  url: string | null;
+};

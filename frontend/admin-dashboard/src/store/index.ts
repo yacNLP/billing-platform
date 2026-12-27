@@ -1,6 +1,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 
 import { authReducer } from "@/features/auth/auth-slice";
+import { portalApi } from "@/features/portal/portal-api";
 import { baseApi } from "@/store/api/base-api";
 
 export const makeStore = () => {
@@ -8,9 +9,10 @@ export const makeStore = () => {
     reducer: {
       auth: authReducer,
       [baseApi.reducerPath]: baseApi.reducer,
+      [portalApi.reducerPath]: portalApi.reducer,
     },
     middleware: (getDefaultMiddleware) =>
-      getDefaultMiddleware().concat(baseApi.middleware),
+      getDefaultMiddleware().concat(baseApi.middleware, portalApi.middleware),
   });
 };
 

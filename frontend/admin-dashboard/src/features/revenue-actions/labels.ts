@@ -13,5 +13,6 @@ export const revenueActionTypeLabels: Record<RevenueActionType, MessageKey> = {
   PAYMENT_DISPUTE: "Contested payment",
   E_INVOICE: "Electronic invoice",
   FAILED_JOB: "Failed job",
+  CUSTOMER_CANCELLATION: "Ended by the customer",
   FAILED_PAYMENT: "Failed payment",
 };

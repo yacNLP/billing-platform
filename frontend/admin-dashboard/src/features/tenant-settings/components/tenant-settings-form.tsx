@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 
 import { useI18n } from "@/i18n/i18n";
+import { CopyField } from "@/components/admin/copy-field";
 import { CheckboxField } from "@/components/admin/form-field";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatePanel } from "@/components/admin/state-panel";
@@ -58,6 +59,8 @@ function toFormState(settings: TenantSettings): UpdateTenantSettingsRequest {
     latePaymentTerms: settings.latePaymentTerms ?? "",
     isAutoSendEnabled: settings.isAutoSendEnabled,
     reminderDays: settings.reminderDays,
+    isPortalEnabled: settings.isPortalEnabled,
+    canCustomersCancel: settings.canCustomersCancel,
   };
 }
 
@@ -89,6 +92,8 @@ function toPayload(formState: UpdateTenantSettingsRequest) {
     latePaymentTerms: formState.latePaymentTerms?.trim() || null,
     isAutoSendEnabled: formState.isAutoSendEnabled,
     reminderDays: formState.reminderDays,
+    isPortalEnabled: formState.isPortalEnabled,
+    canCustomersCancel: formState.canCustomersCancel,
   } satisfies UpdateTenantSettingsRequest;
 }
 
@@ -664,6 +669,45 @@ export function TenantSettingsForm() {
               isDisabled={isFormDisabled}
               onChange={(value) => updateField("reminderDays", value)}
             />
+          </SettingsSection>
+
+          <SettingsSection
+            description={t(
+              "A page where your customers find their invoices, payments and subscriptions. They sign in with a link sent by email.",
+            )}
+            title={t("Customer portal")}
+          >
+            <CheckboxField
+              checked={settings.isPortalEnabled}
+              disabled={isFormDisabled}
+              hint={t("Closing it signs all the customers out at once.")}
+              label={t("Open the portal to the customers")}
+              onChange={(value) => updateField("isPortalEnabled", value)}
+            />
+            <CheckboxField
+              checked={settings.canCustomersCancel}
+              disabled={isFormDisabled || !settings.isPortalEnabled}
+              hint={t(
+                "At the end of the period. The action center tells you each time.",
+              )}
+              label={t("Let the customers end their subscriptions")}
+              onChange={(value) => updateField("canCustomersCancel", value)}
+            />
+            {data?.isPortalEnabled && data.portalUrl ? (
+              <div className="space-y-3 md:col-span-2">
+                {data.areEmailsEnabled ? null : (
+                  <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
+                    {t(
+                      "The emails are off on this server: hand each customer their link from their page.",
+                    )}
+                  </p>
+                )}
+                <CopyField
+                  label={t("Address of the portal")}
+                  value={data.portalUrl}
+                />
+              </div>
+            ) : null}
           </SettingsSection>
 
           {errorMessage ? (

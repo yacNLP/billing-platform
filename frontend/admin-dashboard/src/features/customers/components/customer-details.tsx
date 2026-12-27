@@ -10,6 +10,7 @@ import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
 import { selectCanMutateBilling } from "@/features/auth/selectors";
 import { CustomerForm } from "@/features/customers/components/customer-form";
+import { CustomerPortalAccess } from "@/features/customers/components/customer-portal-access";
 import { CustomerPrivacy } from "@/features/customers/components/customer-privacy";
 import {
   useDeleteCustomerMutation,
@@ -259,6 +260,9 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
             </DetailSection>
 
             <CustomerAutoPay customerId={id} />
+            {canMutateBilling && settings?.isPortalEnabled ? (
+              <CustomerPortalAccess customer={data} />
+            ) : null}
 
             {canMutateBilling ? (
               <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">

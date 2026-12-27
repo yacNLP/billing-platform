@@ -7,11 +7,19 @@ import type {
   CustomersImportReport,
   CustomersListResponse,
   CustomersQueryParams,
+  PortalAccess,
+  SentPortalAccess,
 } from "@/features/customers/types";
 
 export const customersApi = baseApi
   .enhanceEndpoints({
-    addTagTypes: ["Analytics", "Customers", "Invoices", "Subscriptions"],
+    addTagTypes: [
+      "Analytics",
+      "Customers",
+      "PortalAccess",
+      "Invoices",
+      "Subscriptions",
+    ],
   })
   .injectEndpoints({
     endpoints: (build) => ({
@@ -49,10 +57,7 @@ export const customersApi = baseApi
           { type: "Customers", id: "LIST" },
         ],
       }),
-      updateCustomer: build.mutation<
-        Customer,
-        CustomerInput & { id: number }
-      >({
+      updateCustomer: build.mutation<Customer, CustomerInput & { id: number }>({
         query: ({ id, ...body }) => ({
           url: `/customers/${id}`,
           method: "PATCH",
@@ -99,6 +104,24 @@ export const customersApi = baseApi
         // Their name is shown next to the invoices too.
         invalidatesTags: ["Customers", ...BILLING_TAGS],
       }),
+      getPortalAccess: build.query<PortalAccess, number>({
+        query: (id) => ({ url: `/customers/${id}/portal-access` }),
+        providesTags: ["PortalAccess"],
+      }),
+      sendPortalAccess: build.mutation<SentPortalAccess, number>({
+        query: (id) => ({
+          url: `/customers/${id}/portal-access`,
+          method: "POST",
+        }),
+        invalidatesTags: ["PortalAccess"],
+      }),
+      removePortalAccess: build.mutation<void, number>({
+        query: (id) => ({
+          url: `/customers/${id}/portal-access`,
+          method: "DELETE",
+        }),
+        invalidatesTags: ["PortalAccess"],
+      }),
       deleteCustomer: build.mutation<void, number>({
         query: (id) => ({
           url: `/customers/${id}`,
@@ -121,6 +144,9 @@ export const {
   useGetCustomerActivityQuery,
   useGetCustomerByIdQuery,
   useGetCustomersQuery,
+  useGetPortalAccessQuery,
   useImportCustomersMutation,
+  useRemovePortalAccessMutation,
+  useSendPortalAccessMutation,
   useUpdateCustomerMutation,
 } = customersApi;

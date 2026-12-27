@@ -133,7 +133,9 @@ function AuditLogRow({ log }: { log: AuditLog }) {
           <p className="mt-1 text-sm font-medium text-slate-800">
             {log.actorUserId
               ? t("User #{actorUserId}", { actorUserId: log.actorUserId })
-              : t("System")}
+              : isByCustomer(log.metadata)
+                ? t("Customer")
+                : t("System")}
           </p>
         </div>
 
@@ -398,5 +400,15 @@ export function AuditLogsList() {
         />
       </section>
     </main>
+  );
+}
+
+/** Done from the portal, where nobody has an account. */
+function isByCustomer(metadata: unknown): boolean {
+  return (
+    typeof metadata === "object" &&
+    metadata !== null &&
+    "by" in metadata &&
+    metadata.by === "customer"
   );
 }

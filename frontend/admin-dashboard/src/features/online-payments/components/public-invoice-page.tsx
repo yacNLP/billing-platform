@@ -1,9 +1,16 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useState } from "react";
 
 import { FormError } from "@/components/admin/form-field";
+import { PublicCard } from "@/components/public/public-card";
+import { useHashToken } from "@/components/public/use-hash-token";
+import {
+  PayForm,
+  PaymentStatus,
+  TestModeNotice,
+} from "@/features/online-payments/components/pay-form";
 import {
   useDownloadPublicInvoiceMutation,
   useGetPublicInvoiceQuery,
@@ -12,31 +19,16 @@ import {
 } from "@/features/online-payments/online-payments-api";
 import type { PublicInvoice } from "@/features/online-payments/types";
 import { I18nProvider, useI18n } from "@/i18n/i18n";
-import { LocaleSwitch } from "@/i18n/locale-switch";
 import { saveFile } from "@/store/api/file-response";
 
 const CONFIRMATION_REFRESH_MS = 3_000;
 const linkClassName =
   "text-sm font-medium text-[var(--color-accent)] underline underline-offset-4 disabled:opacity-60";
 
-function subscribeToHash(onChange: () => void) {
-  window.addEventListener("hashchange", onChange);
-  return () => window.removeEventListener("hashchange", onChange);
-}
-
-/** The secret is after the #: no server, and so no log, ever receives it. */
-function useToken(): string | null {
-  return useSyncExternalStore(
-    subscribeToHash,
-    () => window.location.hash.slice(1),
-    () => null,
-  );
-}
-
 /** What a customer sees of an invoice, without an account. */
 export function PublicInvoicePage() {
   const { t } = useI18n();
-  const token = useToken();
+  const token = useHashToken();
   const isBack = useSearchParams().get("result") === "success";
   const [isConfirmed, setIsConfirmed] = useState(false);
   const { data, error, isLoading } = useGetPublicInvoiceQuery(token ?? "", {
@@ -50,7 +42,7 @@ export function PublicInvoicePage() {
   }
 
   if (token === null || isLoading) {
-    return <Card title={t("Loading invoice...")} />;
+    return <PublicCard title={t("Loading invoice...")} />;
   }
 
   if (!data) {
@@ -59,7 +51,7 @@ export function PublicInvoicePage() {
       (error && "status" in error && [400, 404].includes(Number(error.status)));
 
     return (
-      <Card
+      <PublicCard
         title={
           isGone ? t("This link does not work") : t("Unable to load invoice.")
         }
@@ -71,7 +63,7 @@ export function PublicInvoicePage() {
               )
             : t("Try again in a moment.")}
         </p>
-      </Card>
+      </PublicCard>
     );
   }
 
@@ -98,9 +90,7 @@ function Invoice({
 }) {
   const { formatDate, formatMoney, getErrorMessage, t } = useI18n();
   const { autoPay, companyName, currency, remainingAmount } = invoice;
-  const [savesMethod, setSavesMethod] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isLeaving, setIsLeaving] = useState(false);
   const [startCheckout] = useStartCheckoutMutation();
   const [downloadPdf, { isLoading: isDownloading }] =
     useDownloadPublicInvoiceMutation();
@@ -118,26 +108,13 @@ function Invoice({
     }
   }
 
-  async function pay() {
-    setIsLeaving(true);
-    await run(async () => {
-      const { url } = await startCheckout({ savesMethod, token }).unwrap();
-      window.location.assign(url);
-    });
-    setIsLeaving(false);
-  }
-
   return (
-    <Card
+    <PublicCard
       eyebrow={companyName}
       title={t("Invoice {number}", { number: invoice.invoiceNumber })}
     >
-      {invoice.isTestMode ? (
-        <p className="rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-900">
-          {t("Test mode: no real money")}
-        </p>
-      ) : null}
-      <Status invoice={invoice} isConfirming={isConfirming} />
+      {invoice.isTestMode ? <TestModeNotice /> : null}
+      <PaymentStatus invoice={invoice} isConfirming={isConfirming} />
 
       <dl className="divide-y divide-[var(--color-border)] rounded-[1.25rem] border border-[var(--color-border)]">
         <Row label={t("Customer")} value={invoice.customerName} />
@@ -163,40 +140,15 @@ function Invoice({
       </dl>
 
       {invoice.canPay && !isConfirming ? (
-        <div className="space-y-4">
-          {autoPay.isEnabled ? null : (
-            <label className="flex items-start gap-3 text-sm leading-6 text-slate-700">
-              <input
-                checked={savesMethod}
-                className="mt-1 h-4 w-4 shrink-0"
-                onChange={(event) => setSavesMethod(event.target.checked)}
-                type="checkbox"
-              />
-              <span>
-                {t(
-                  "Pay my next invoices automatically. I allow {company} to charge this payment method for the amount of each invoice, on its due date. I can stop it at any time from the page of an invoice.",
-                  { company: companyName },
-                )}
-              </span>
-            </label>
-          )}
-          <button
-            className="w-full rounded-2xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={isLeaving}
-            onClick={pay}
-            type="button"
-          >
-            {isLeaving
-              ? t("Opening the payment page...")
-              : t("Pay {amount}", { amount })}
-          </button>
-          <p className="text-center text-xs leading-5 text-slate-600">
-            {t(
-              "The payment page is run by Stripe. Neither RevenueOps nor {company} sees your card number.",
-              { company: companyName },
-            )}
-          </p>
-        </div>
+        <PayForm
+          amount={amount}
+          companyName={companyName}
+          consentText="Pay my next invoices automatically. I allow {company} to charge this payment method for the amount of each invoice, on its due date. I can stop it at any time from the page of an invoice."
+          isAutoPayEnabled={autoPay.isEnabled}
+          start={(savesMethod) =>
+            startCheckout({ savesMethod, token }).unwrap()
+          }
+        />
       ) : null}
       <FormError message={errorMessage} />
 
@@ -243,75 +195,13 @@ function Invoice({
             {t("Contact {company}", { company: companyName })}
           </a>
         ) : null}
+        {invoice.portalUrl ? (
+          <a className={linkClassName} href={invoice.portalUrl}>
+            {t("See all my invoices")}
+          </a>
+        ) : null}
       </div>
-    </Card>
-  );
-}
-
-function Status({
-  invoice: { canPay, isPaymentProcessing, remainingAmount, status },
-  isConfirming,
-}: {
-  invoice: PublicInvoice;
-  isConfirming: boolean;
-}) {
-  const { t } = useI18n();
-  const isPaid = status === "PAID";
-  const message = isPaid
-    ? t("This invoice is paid. Thank you.")
-    : isPaymentProcessing
-      ? t(
-          "Your payment is on its way. The bank confirms it within a few days: there is nothing more to do.",
-        )
-      : isConfirming
-        ? t("Your payment is being confirmed...")
-        : status === "VOID" || remainingAmount === 0
-          ? t("Nothing remains to pay on this invoice.")
-          : canPay
-            ? null
-            : t(
-                "This invoice cannot be paid online. Contact the company to pay it.",
-              );
-
-  return (
-    <div aria-live="polite">
-      {message ? (
-        <p
-          className={`rounded-xl border px-4 py-3 text-sm leading-6 ${
-            isPaid
-              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-              : "border-sky-200 bg-sky-50 text-sky-900"
-          }`}
-        >
-          {message}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function Card({
-  children,
-  eyebrow = "RevenueOps",
-  title,
-}: {
-  children?: ReactNode;
-  eyebrow?: string;
-  title: string;
-}) {
-  return (
-    <main className="flex min-h-screen items-center justify-center px-4 py-16 sm:px-6">
-      <LocaleSwitch />
-      <div className="w-full max-w-lg rounded-3xl border border-[var(--color-border)] bg-white p-6 shadow-[0_24px_80px_rgba(15,23,42,0.08)] sm:p-8">
-        <p className="break-words text-sm font-medium text-[var(--color-accent)]">
-          {eyebrow}
-        </p>
-        <h1 className="mt-2 break-words text-2xl font-semibold tracking-tight text-slate-950">
-          {title}
-        </h1>
-        <div className="mt-6 space-y-5">{children}</div>
-      </div>
-    </main>
+    </PublicCard>
   );
 }
 

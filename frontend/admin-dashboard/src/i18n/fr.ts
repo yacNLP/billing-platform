@@ -23,10 +23,13 @@ export const fr = {
     "Un client est perdu quand il n’a plus aucun abonnement payant. Une suspension n’est pas une perte. La rétention du revenu mesure ce que rapportent encore les clients du début du mois, augmentations comprises.",
   "a month, excluding VAT": "par mois, hors TVA",
   "a number of 35 characters at most": "un numéro de 35 caractères maximum",
+  "A page where your customers find their invoices, payments and subscriptions. They sign in with a link sent by email.":
+    "Une page où vos clients retrouvent leurs factures, leurs paiements et leurs abonnements. Ils se connectent avec un lien reçu par email.",
   "A part of it": "Une partie",
   "A payment is late. The service is maintained and billing continues.":
     "Un paiement est en retard. Le service est maintenu et la facturation continue.",
   "a price above zero": "un prix supérieur à zéro",
+  "A question? Write to": "Une question\u00a0? Écrivez à",
   "A reminder says what remains to pay, with the invoice attached. Each one is sent once.":
     "Une relance indique ce qu'il reste à payer, avec la facture en pièce jointe. Chacune n'est envoyée qu'une fois.",
   "a saved method": "un moyen de paiement enregistré",
@@ -43,6 +46,9 @@ export const fr = {
   "Access of the support ended": "Accès du support retiré",
   "Access remains active until {currentPeriodEndLabel}.":
     "L'accès reste ouvert jusqu'au {currentPeriodEndLabel}.",
+  "Access removed.": "Accès retiré.",
+  "Access to the portal removed": "Accès à l’espace client retiré",
+  "Access to the portal sent": "Accès à l’espace client envoyé",
   "Account number": "Numéro de compte",
   Accounting: "Comptabilité",
   "Accounting entries exported": "Écritures comptables exportées",
@@ -80,6 +86,7 @@ export const fr = {
   "Address confirmed": "Adresse confirmée",
   "Address line 1": "Adresse",
   "Address line 2": "Complément d'adresse",
+  "Address of the portal": "Adresse de l’espace client",
   "Address, second line": "Complément d'adresse",
   "Adjust filters": "Modifier les filtres",
   ADMIN: "Administrateur",
@@ -104,6 +111,7 @@ export const fr = {
   "All customers": "Tous les clients",
   "All entities": "Tous les éléments",
   "All invoices": "Toutes les factures",
+  "All my invoices": "Toutes mes factures",
   "All plans": "Toutes les offres",
   "All severities": "Toutes les priorités",
   "All statuses": "Tous les états",
@@ -123,6 +131,7 @@ export const fr = {
   "Amount at risk": "Montant à risque",
   "Amount credited": "Montant des avoirs",
   "Amount due": "Montant dû",
+  "Amount excl. VAT": "Montant HT",
   "Amount excl. VAT ({currency}) *": "Montant HT ({currency}) *",
   "Amount excl. VAT *": "Montant HT *",
   "Amount in {currency}": "Montant en {currency}",
@@ -159,15 +168,20 @@ export const fr = {
   Approved: "Approuvée",
   "Approved internally": "Visée",
   Ascending: "Croissant",
+  "Ask for another link": "Demander un autre lien",
   "Ask the person who invited you to send the invitation again.":
     "Demandez à la personne qui vous a invité de renvoyer l'invitation.",
   "Ask your accountant for these numbers: they must exist in the accounting software.":
     "Demandez ces numéros à votre comptable\u00a0: ils doivent exister dans son logiciel.",
+  "Ask {company} to change your name, email, SIREN or VAT number.":
+    "Demandez à {company} de changer votre nom, votre email, votre SIREN ou votre numéro de TVA.",
   "At least 8 characters.": "8 caractères au moins.",
   "At least 8 characters. Your other sessions will be closed.":
     "8 caractères au moins. Vos autres sessions seront fermées.",
   "At least one admin must remain in the workspace.":
     "L'espace doit garder au moins un administrateur.",
+  "At the end of the period. The action center tells you each time.":
+    "À la fin de la période. La page «\u00a0À traiter\u00a0» vous prévient à chaque fois.",
   "At the next period, on {date}": "À la prochaine période, le {date}",
   "Audit Logs": "Journal d'activité",
   "Audit logs contain security-sensitive workspace activity and are only available to admins.":
@@ -249,6 +263,7 @@ export const fr = {
     "Changement programmé pour la prochaine période.",
   "Change the connection": "Modifier la connexion",
   "Change the offer or the trial": "Changer l'offre ou l'essai",
+  "Change the payment method": "Changer de moyen de paiement",
   "Changes affect future subscriptions only, not existing subscription snapshots.":
     "Les changements ne concernent que les futurs abonnements.",
   "Changes apply to the plan catalog. Existing subscriptions keep their original price and billing interval.":
@@ -256,7 +271,10 @@ export const fr = {
   "Changes of plan or quantity": "Changements d'offre ou de quantité",
   "Charge the due invoices of the customers who accepted automatic payments, and check with Stripe the payments and refunds in progress.":
     "Débite les factures échues des clients qui ont accepté les paiements automatiques, et vérifie auprès de Stripe les paiements et remboursements en cours.",
+  "Check the address, or ask the company that gave it to you.":
+    "Vérifiez l’adresse, ou demandez à l’entreprise qui vous l’a donnée.",
   "Check the status": "Vérifier l'état",
+  "Check your emails": "Consultez vos emails",
   "Checking session...": "Vérification de la session...",
   "Checking...": "Vérification...",
   "Choose a new password": "Choisissez un nouveau mot de passe",
@@ -280,6 +298,8 @@ export const fr = {
   "Close without saving? What you typed will be lost.":
     "Fermer sans enregistrer\u00a0? Votre saisie sera perdue.",
   Closed: "Fermé",
+  "Closing it signs all the customers out at once.":
+    "Le fermer déconnecte aussitôt tous les clients.",
   Code: "Code",
   "Code *": "Code *",
   "Code or name": "Code ou nom",
@@ -419,6 +439,7 @@ export const fr = {
   "Customer ID {customerId}": "Client n°\u00a0{customerId}",
   "Customer not found.": "Client introuvable.",
   "Customer overview": "Aperçu du client",
+  "Customer portal": "Espace client",
   "Customer retention": "Rétention des clients",
   "Customer updated": "Client modifié",
   "Customer updated.": "Client modifié.",
@@ -474,6 +495,9 @@ export const fr = {
   "Description in French": "Description en français",
   "Description of line {index} *": "Description de la ligne {index} *",
   Details: "Détails",
+  "Details saved.": "Informations enregistrées.",
+  "Did you leave your customer area open on another device? Close it everywhere, this browser included.":
+    "Votre espace client est resté ouvert sur un autre appareil\u00a0? Fermez-le partout, y compris sur ce navigateur.",
   Disconnect: "Déconnecter",
   "Disconnect Stripe": "Déconnecter Stripe",
   "Disconnect Stripe?": "Déconnecter Stripe\u00a0?",
@@ -506,6 +530,7 @@ export const fr = {
   "Download XML": "Télécharger le XML",
   "Download {creditNoteNumber}": "Télécharger {creditNoteNumber}",
   "Download {name}": "Télécharger {name}",
+  "Download {number}": "Télécharger {number}",
   "Downloading...": "Téléchargement...",
   "Draft: this text has no legal value yet. It must be completed and validated by a professional.":
     "Brouillon\u00a0: ce texte n'a pas encore de valeur juridique. Il doit être complété et validé par un professionnel.",
@@ -529,6 +554,7 @@ export const fr = {
   "Each period billed once": "Chaque période facturée une seule fois",
   Edit: "Modifier",
   "Edit customer": "Modifier le client",
+  "Edit my address": "Modifier mon adresse",
   "Edit plan": "Modifier l'offre",
   "Edit product": "Modifier le produit",
   "Edit profile": "Modifier le profil",
@@ -565,13 +591,18 @@ export const fr = {
   "Empty: no limit.": "Vide\u00a0: sans limite.",
   "Empty: on request.": "Vide\u00a0: sur demande.",
   "End it from the next invoice": "L'arrêter dès la prochaine facture",
+  "End my subscription": "Résilier mon abonnement",
   "End of month": "Fin du mois",
   "End of the trial": "Fin de l'essai",
   "End the access now": "Retirer l'accès maintenant",
   "End the subscriptions that were set to cancel at period end and whose last period is over.":
     "Met fin aux abonnements résiliés en fin de période dont la dernière période est terminée.",
+  "End this subscription?": "Résilier cet abonnement\u00a0?",
   Ended: "Terminé",
+  "Ended by the customer": "Résilié par le client",
+  "Ended on": "Terminé le",
   "Ended, never renews": "Terminé, sans renouvellement",
+  "Ends on {date}": "Se termine le {date}",
   English: "English",
   "Enter a percentage between 0 and 100 or an amount, and at most 120 periods.":
     "Saisissez un pourcentage entre 0 et 100 ou un montant, et 120 périodes au plus.",
@@ -589,6 +620,7 @@ export const fr = {
   "Every payment attempt recorded on an invoice.":
     "Tous les paiements enregistrés sur les factures, réussis ou non.",
   "Every {interval}": "Par {interval}",
+  "Everything is paid. Thank you.": "Tout est réglé. Merci.",
   "Everything that the staff of RevenueOps did here. It cannot be changed.":
     "Tout ce que l'équipe de RevenueOps a fait ici. Rien ne peut y être modifié.",
   "Exchange electronic invoices": "Échanger les factures électroniques",
@@ -683,10 +715,14 @@ export const fr = {
     "L’évolution du revenu récurrent, des clients et des impayés. Chaque chiffre est calculé à partir de vos abonnements, de vos factures et de vos paiements.",
   "How your invoices mention the VAT. The invoices already issued do not change.":
     "La TVA sur vos factures. Les factures déjà émises ne changent pas.",
+  "I allow {company} to charge this payment method for the amount of each invoice, on its due date, including the invoices that are already due. I can stop it at any time on this page.":
+    "J’autorise {company} à débiter ce moyen de paiement du montant de chaque facture, à son échéance, y compris les factures déjà échues. Je peux y mettre fin à tout moment sur cette page.",
   "I confirm this replacement": "Je confirme ce remplacement",
   "ID #{entityId}": "N°\u00a0{entityId}",
   "If an account exists for this email, we sent a reset link.":
     "Si un compte existe pour cet e-mail, nous avons envoyé un lien de réinitialisation.",
+  "If {email} is the address that {company} has for you, a link has just left. It is valid for 30 minutes and works once.":
+    "Si {email} est l’adresse que {company} a pour vous, un lien vient de partir. Il est valable 30 minutes et ne sert qu’une fois.",
   "Ignored columns: {columns}": "Colonnes ignorées\u00a0: {columns}",
   Import: "Importer",
   "Import customers": "Importer des clients",
@@ -694,6 +730,7 @@ export const fr = {
     "Importez vos clients depuis un fichier, exportez tout à tout moment, et voyez dans le journal qui a fait quoi.",
   "Import {count} customer|Import {count} customers":
     "Importer {count} client|Importer {count} clients",
+  "In progress": "En cours",
   "in progress": "en cours",
   "In the link of the sign up. Lowercase letters, digits, hyphens.":
     "Dans le lien d'inscription. Lettres minuscules, chiffres, tirets.",
@@ -781,6 +818,8 @@ export const fr = {
     "Il ne peut pas partir en facture électronique. Ce qui manque ou l’empêche\u00a0:",
   "It counts from the next invoice, on {date}. The invoices already issued do not change: credit them to correct them.":
     "Elle s'applique dès la prochaine facture, le {date}. Les factures déjà émises ne changent pas\u00a0: créez un avoir pour les corriger.",
+  "It goes on until {date}, then stops. {company} is told. The invoices already issued remain due.":
+    "Il continue jusqu’au {date}, puis s’arrête. {company} en est informée. Les factures déjà émises restent dues.",
   "It is incomplete, or it was replaced. Ask the company that sent it for a new one.":
     "Il est incomplet, ou il a été remplacé. Demandez-en un nouveau à l'entreprise qui vous l'a envoyé.",
   "it is not in euros": "il n’est pas en euros",
@@ -803,11 +842,13 @@ export const fr = {
   "Keep editing": "Continuer la saisie",
   "Keep it: the period stays due in full":
     "La conserver\u00a0: la période reste due en entier",
+  "Keep my subscription": "Garder mon abonnement",
   "Keep the plan and its agreed price": "Garder l'offre et son prix convenu",
   "Keep this subscription": "Conserver cet abonnement",
   "Kept, due in full": "Conservées, dues en entier",
   "Kind of access": "Type d'accès",
   Language: "Langue",
+  "Language of my documents and emails": "Langue de mes documents et emails",
   "Language of the emails you receive":
     "Langue de l'interface et de vos e-mails",
   "Language of their invoices and emails": "Langue de ses factures et e-mails",
@@ -815,9 +856,11 @@ export const fr = {
   "Last exchange: {date}.": "Dernier échange\u00a0: {date}.",
   "Last used {lastUsedAt}": "Dernière utilisation\u00a0: {lastUsedAt}",
   "Last {count} months": "{count} derniers mois",
+  Late: "En retard",
   "Late payment terms": "Pénalités de retard",
   "Late payments followed up": "Les retards relancés",
   "Later periods": "Périodes suivantes",
+  "Latest invoices": "Dernières factures",
   "Leave empty for the usual text: late payment interest, and the 40 € recovery fee.":
     "Laissez vide pour le texte habituel\u00a0: pénalités de retard et indemnité de recouvrement de 40\u00a0€.",
   "Leave empty to keep the current one.": "Laissez vide pour garder l’actuel.",
@@ -826,10 +869,15 @@ export const fr = {
   "Legal form": "Forme juridique",
   "Legal identity": "Identité légale",
   "Legal notice": "Mentions légales",
+  "Let the customers end their subscriptions":
+    "Laisser les clients résilier leurs abonnements",
   "Line {index}": "Ligne {index}",
   "Line {line}: {message}": "Ligne {line}\u00a0: {message}",
   Lines: "Lignes",
   "Link copied.": "Lien copié.",
+  "Link created.": "Lien créé.",
+  "Link sent to {email}.": "Lien envoyé à {email}.",
+  "Link to the portal": "Lien vers l’espace client",
   "Linked plans": "Offres rattachées",
   Listing: "Liste",
   "Load sample data": "Charger des données d'exemple",
@@ -907,7 +955,9 @@ export const fr = {
   "MRR at the end of each month": "MRR à la fin de chaque mois",
   "MRR today": "MRR actuel",
   "My account": "Mon compte",
+  "My customer area": "Mon espace client",
   "My data": "Mes données",
+  "My details": "Mes informations",
   Name: "Nom",
   "Name *": "Nom *",
   "Name of the company": "Nom de l'entreprise",
@@ -1004,6 +1054,7 @@ export const fr = {
   "None: no limit": "Aucune\u00a0: sans limite",
   "Not accepted": "Non acceptée",
   "Not chosen: not mentioned": "Non choisi\u00a0: pas de mention",
+  "Not completed": "Non abouti",
   "Not connected": "Non connecté",
   "Not credited": "Non crédité",
   "Not due yet": "Pas encore échu",
@@ -1017,6 +1068,8 @@ export const fr = {
   "Not sent: email delivery is disabled":
     "Non envoyé\u00a0: l'envoi d'e-mails est désactivé",
   "Not set": "Non renseigné",
+  "Not signed in. They can ask for a link with their email.":
+    "Non connecté. Il peut demander un lien avec son email.",
   "Not started yet": "Pas encore commencés",
   "Note, kept in the history": "Note, conservée dans l'historique",
   "Nothing billed yet": "Rien de facturé pour le moment",
@@ -1033,6 +1086,7 @@ export const fr = {
   "Nothing to import": "Rien à importer",
   "Nothing yet.": "Rien pour l'instant.",
   "Now, for the days that are left": "Maintenant, pour les jours restants",
+  Number: "Numéro",
   "Number of periods": "Nombre de périodes",
   "Number or customer": "Numéro ou client",
   "Of which overdue": "Dont en retard",
@@ -1052,6 +1106,8 @@ export const fr = {
     "Les jours choisis dans les paramètres, s'il y en a.",
   "On the due date": "Le jour de l'échéance",
   "On the start date": "À la date de début",
+  "On {count} invoice|On {count} invoices":
+    "Sur {count} facture|Sur {count} factures",
   "On {date}, this subscription becomes {terms}.":
     "Le {date}, cet abonnement passe à {terms}.",
   Onboarding: "Premiers pas",
@@ -1072,11 +1128,13 @@ export const fr = {
   Open: "Ouvrir",
   "Open an account at {platformName}, then create an API access there: it gives the identifier and the secret asked for here.":
     "Ouvrez un compte chez {platformName}, puis créez-y un accès API\u00a0: il donne l’identifiant et le secret demandés ici.",
+  "Open my customer area": "Ouvrir mon espace client",
   "Open RevenueOps": "Ouvrir RevenueOps",
   "Open the dashboard": "Ouvrir le tableau de bord",
   "Open the link sent to": "Ouvrez le lien envoyé à",
   "Open the link sent to {email} to finish.":
     "Ouvrez le lien envoyé à {email} pour terminer.",
+  "Open the portal to the customers": "Ouvrir l’espace client",
   "Open the workspace again": "Rouvrir l'espace",
   "Open until {date}": "Ouvert jusqu'au {date}",
   "Opening Stripe...": "Ouverture de Stripe...",
@@ -1131,6 +1189,8 @@ export const fr = {
   PAST_DUE: "Impayé",
   "Paused until a resumption is confirmed":
     "En pause jusqu'à la confirmation d'une reprise",
+  "Pay my next invoices automatically. I allow {company} to charge this payment method for the amount of each invoice, on its due date. I can stop it at any time from my customer area.":
+    "Payer mes prochaines factures automatiquement. J’autorise {company} à débiter ce moyen de paiement du montant de chaque facture, à son échéance. Je peux y mettre fin à tout moment depuis mon espace client.",
   "Pay my next invoices automatically. I allow {company} to charge this payment method for the amount of each invoice, on its due date. I can stop it at any time from the page of an invoice.":
     "Payer mes prochaines factures automatiquement. J'autorise {company} à débiter ce moyen de paiement du montant de chaque facture, à son échéance. Je peux arrêter à tout moment depuis la page d'une facture.",
   "Pay {amount}": "Payer {amount}",
@@ -1144,8 +1204,10 @@ export const fr = {
   "Payment created.": "Paiement enregistré.",
   "Payment details": "Détail du paiement",
   "Payment filters": "Filtres des paiements",
+  "Payment late": "Paiement en retard",
   "Payment link": "Lien de paiement",
   "Payment link replaced": "Lien de paiement remplacé",
+  "Payment method": "Moyen de paiement",
   "Payment not found.": "Paiement introuvable.",
   "Payment outcomes and collection reliability.":
     "Paiements réussis et échoués.",
@@ -1212,6 +1274,7 @@ export const fr = {
   "Please select a product.": "Choisissez un produit.",
   "Please select a subscription.": "Choisissez un abonnement.",
   "Please select an invoice.": "Choisissez une facture.",
+  "Portal opened by the customer": "Espace client ouvert par le client",
   Position: "Position",
   "Postal code": "Code postal",
   "postal code": "le code postal",
@@ -1225,7 +1288,9 @@ export const fr = {
   "Price a month, excluding VAT": "Prix par mois, hors TVA",
   "Price a year, excluding VAT": "Prix par an, hors TVA",
   "Price and quantity": "Prix et quantité",
+  "Price excl. VAT": "Prix HT",
   "Price excl. VAT, discount included": "Prix HT, remise comprise",
+  "Price of the next period, excl. VAT": "Prix HT de la prochaine période",
   "Price, excluding VAT": "Prix hors TVA",
   Prices: "Tarifs",
   Pricing: "Prix",
@@ -1235,6 +1300,7 @@ export const fr = {
   "Printed on the credit note.": "Imprimé sur l'avoir.",
   "Printed on the invoices of this customer.":
     "Imprimées sur les factures de ce client.",
+  "Printed on your next invoices.": "Imprimée sur vos prochaines factures.",
   "Prioritized billing issues detected from invoices, subscriptions, and payments.":
     "Les problèmes de facturation à traiter, par priorité.",
   Privacy: "Confidentialité",
@@ -1312,6 +1378,7 @@ export const fr = {
   Regularization: "Régularisation",
   Rejected: "Rejetée",
   "Related invoice": "Facture concernée",
+  Remaining: "Reste à payer",
   "Remaining amount": "Reste à payer",
   "Remaining due": "Reste dû",
   "Remaining due: {outstanding}. It stays payable.":
@@ -1325,6 +1392,9 @@ export const fr = {
     "Les relances partent aux jours que vous choisissez. La page «\u00a0À traiter\u00a0» liste ce qui a besoin de vous\u00a0: une facture impayée, un paiement échoué, une suspension qui dure.",
   Remove: "Retirer",
   "Remove line {index}": "Retirer la ligne {index}",
+  "Remove the access": "Retirer l’accès",
+  "Remove the access to the portal?":
+    "Retirer l’accès à l’espace client\u00a0?",
   "Renew active and past due subscriptions whose current period has ended. Review what will be billed first, above all for those that missed several periods. Suspended ones are never billed.":
     "Renouvelle les abonnements actifs et impayés dont la période est terminée. Vérifiez d'abord ce qui sera facturé, surtout pour ceux qui ont manqué plusieurs périodes. Les abonnements suspendus ne sont jamais facturés.",
   "Renew due subscriptions": "Renouveler les abonnements",
@@ -1332,6 +1402,7 @@ export const fr = {
   "Renewal behavior": "Renouvellement",
   "Renewal summary": "Renouvellement en résumé",
   "Renews automatically": "Renouvellement automatique",
+  "Renews on {date}": "Se renouvelle le {date}",
   "Replace the link": "Remplacer le lien",
   "Replace the link?": "Remplacer le lien\u00a0?",
   Replaced: "Remplacé",
@@ -1400,6 +1471,7 @@ export const fr = {
     "Données d'exemple chargées\u00a0: {customers} clients, {products} produits, {plans} offres, {subscriptions} abonnements, {invoices} factures, {payments} paiements.",
   "SAS, SARL, EI...": "SAS, SARL, EI...",
   Save: "Enregistrer",
+  "Save a payment method": "Enregistrer un moyen de paiement",
   "Save changes": "Enregistrer",
   "Save settings": "Enregistrer",
   "Save the accounts": "Enregistrer les comptes",
@@ -1420,6 +1492,8 @@ export const fr = {
   "Search by name or email": "Rechercher par nom ou e-mail",
   "Search by number or customer": "Rechercher par numéro ou client",
   "Searching...": "Recherche...",
+  Security: "Sécurité",
+  "See all my invoices": "Voir toutes mes factures",
   "See the offers": "Voir les offres",
   "See the prices": "Voir les tarifs",
   "See the subscription": "Voir l'abonnement",
@@ -1429,11 +1503,13 @@ export const fr = {
   "Select an open invoice, review the payment details, and record the payment outcome.":
     "Choisissez une facture à payer et enregistrez le paiement.",
   Send: "Envoyer",
+  "Send a link": "Envoyer un lien",
   "Send again": "Renvoyer",
   "Send every new invoice and credit note automatically":
     "Envoyer automatiquement chaque nouvelle facture et chaque nouvel avoir",
   "Send invoice email": "Envoyer la facture",
   "Send it again": "Le renvoyer",
+  "Send me a link": "Recevoir un lien",
   "Send new invoices": "Envoyer les nouvelles factures",
   "Send reminders": "Envoyer les relances",
   "Send reset link": "Envoyer le lien",
@@ -1453,6 +1529,7 @@ export const fr = {
   "Sent by Stripe": "Envoyé par Stripe",
   "Sent, being checked": "Envoyée, en cours de contrôle",
   "Service resumed on": "Service repris le",
+  "Service suspended": "Service suspendu",
   "Service suspended on": "Service suspendu le",
   Services: "Des services",
   "Session closed.": "Session fermée.",
@@ -1464,6 +1541,7 @@ export const fr = {
   "Settings are read-only until you choose Edit settings.":
     "Les paramètres sont en lecture seule tant que vous ne les modifiez pas.",
   "Settings saved.": "Paramètres enregistrés.",
+  Settled: "Réglée",
   Severity: "Priorité",
   "Share capital": "Capital social",
   "Showing page {currentPage} with {displayedResults} result":
@@ -1473,9 +1551,13 @@ export const fr = {
   "Sign in": "Se connecter",
   "Sign in to access your RevenueOps workspace.":
     "Connectez-vous à votre espace RevenueOps.",
+  "Sign out": "Se déconnecter",
+  "Sign out everywhere": "Se déconnecter partout",
   "Sign out everywhere except on this browser?":
     "Se déconnecter partout, sauf sur ce navigateur\u00a0?",
+  "Signed in since {date}.": "Connecté depuis le {date}.",
   "Signing in...": "Connexion...",
+  Since: "Depuis",
   "Since {date}": "Depuis le {date}",
   SIREN: "SIREN",
   Site: "Site",
@@ -1491,6 +1573,7 @@ export const fr = {
   "Start of month": "Début du mois",
   "Start the visit": "Commencer la visite",
   "Start with a dry run": "Commencer par une simulation",
+  "Starts later": "Démarre plus tard",
   "Starts on {startDateLabel}. Nothing is billed before.":
     "Commence le {startDateLabel}. Rien n'est facturé avant.",
   Status: "État",
@@ -1601,6 +1684,8 @@ export const fr = {
     "La rubrique «\u00a0À traiter\u00a0» vous demande alors de décider. Rien n'est suspendu automatiquement.",
   "The active billing window and what happens when it ends.":
     "La période en cours, et ce qui se passe à sa fin.",
+  "The address where you receive your invoices.":
+    "L’adresse où vous recevez vos factures.",
   "The change that was waiting is forgotten.":
     "Le changement en attente est annulé.",
   "The company bills VAT": "L'entreprise facture la TVA",
@@ -1627,6 +1712,8 @@ export const fr = {
     "L'e-mail à {recipient} n'a pas encore pu partir. Un nouvel envoi aura lieu automatiquement.",
   "The email to {recipient} was refused.":
     "L'e-mail à {recipient} a été refusé.",
+  "The emails are off on this server: hand each customer their link from their page.":
+    "Les emails sont désactivés sur ce serveur\u00a0: remettez son lien à chaque client depuis sa fiche.",
   "The emails are off on this server: nothing is sent for now.":
     "Les e-mails sont désactivés sur ce serveur\u00a0: rien n'est envoyé pour le moment.",
   "The entries changed since the export of {date}. Tell your accountant before giving them a new file for the same period.":
@@ -1728,6 +1815,8 @@ export const fr = {
     "Ces périodes ont commencé avant la suspension et ne sont pas encore facturées. Chaque facture est à payer sous {count} jour\u00a0:|Ces périodes ont commencé avant la suspension et ne sont pas encore facturées. Chaque facture est à payer sous {count} jours\u00a0:",
   "These periods started before the suspension. There is no proration:":
     "Ces périodes ont commencé avant la suspension. Il n'y a pas de prorata\u00a0:",
+  "They are signed out at once, and cannot ask for a link any more.":
+    "Il est aussitôt déconnecté, et ne peut plus demander de lien.",
   "They choose their own password. The invitation is valid for 7 days.":
     "La personne choisit son mot de passe. L'invitation est valable 7 jours.",
   "They were issued for periods that start in the suspension:":
@@ -1739,6 +1828,8 @@ export const fr = {
   "This action will permanently delete this product. This cannot be undone.":
     "Le produit sera supprimé définitivement. Cette action est irréversible.",
   "This browser": "Ce navigateur",
+  "This browser stays signed in for 7 days, or until you sign out.":
+    "Ce navigateur reste connecté 7 jours, ou jusqu’à ce que vous vous déconnectiez.",
   "This cannot be undone. Type {email} to confirm.":
     "Cette action est irréversible. Saisissez {email} pour confirmer.",
   "This company does not exist.": "Cette entreprise n'existe pas.",
@@ -1746,12 +1837,16 @@ export const fr = {
     "Un avoir est créé pour toute la facture. Cette action est irréversible.",
   "This credit note was not accepted: ask your accountant.":
     "Cet avoir n’a pas été accepté\u00a0: demandez conseil à votre comptable.",
+  "This customer area does not exist": "Cet espace client n’existe pas",
+  "This customer has no access. Sending a link gives it back.":
+    "Ce client n’a pas d’accès. Lui envoyer un lien le lui rend.",
   "This customer pays each invoice. They can accept automatic payments when they pay online.":
     "Ce client paie chaque facture lui-même. Il peut accepter les paiements automatiques quand il paie en ligne.",
   "This invoice cannot be paid online. Contact the company to pay it.":
     "Cette facture ne peut pas être payée en ligne. Contactez l'entreprise pour la payer.",
   "This invoice covers a period that starts while the service of subscription #{subscriptionId} was suspended.":
     "Cette facture couvre une période qui commence pendant la suspension de l'abonnement n°\u00a0{subscriptionId}.",
+  "This invoice does not exist.": "Cette facture n’existe pas.",
   "This invoice is paid. Thank you.": "Cette facture est payée. Merci.",
   "This invoice was not accepted. Credit it in full (the credit note stays in your company), then issue a new one.":
     "Cette facture n’a pas été acceptée. Créez un avoir total (il reste interne à votre entreprise), puis émettez une nouvelle facture.",
@@ -1772,7 +1867,11 @@ export const fr = {
     "Ce lien est invalide ou a expiré.",
   "This server sends no email. Give this link to":
     "Ce serveur n'envoie pas d'e-mail. Donnez vous-même ce lien à",
+  "This server sends no email: give this link to the customer yourself. It works once, for 7 days, and is shown only now.":
+    "Ce serveur n’envoie pas d’email\u00a0: donnez vous-même ce lien au client. Il sert une seule fois, pendant 7 jours, et n’est affiché que maintenant.",
   "This step is complete.": "Étape terminée.",
+  "This subscription ends on {date} and will not renew.":
+    "Cet abonnement se termine le {date} et ne sera pas renouvelé.",
   "This subscription has ended.": "Cet abonnement est terminé.",
   "This subscription is in a free trial until {trialEnd}. The trial cannot be billed, and the first paid period is invoiced automatically.":
     "Cet abonnement est en essai gratuit jusqu'au {trialEnd}. L'essai ne se facture pas, et la première période payante est facturée automatiquement.",
@@ -1809,6 +1908,7 @@ export const fr = {
   "To give back": "À rendre",
   "To give back to the customer": "À rendre au client",
   "To give back {amount}": "À rendre\u00a0: {amount}",
+  "To pay": "À payer",
   "To regularize": "À régulariser",
   "Today if left empty": "Aujourd'hui si vide",
   "Today: {plan}, {price}.": "Aujourd'hui\u00a0: {plan}, {price}.",
@@ -1862,6 +1962,7 @@ export const fr = {
   "Unable to delete plan.": "Impossible de supprimer l'offre.",
   "Unable to delete product.": "Impossible de supprimer le produit.",
   "Unable to delete team member.": "Impossible de supprimer ce membre.",
+  "Unable to download the file.": "Impossible de télécharger le fichier.",
   "Unable to download the PDF.": "Impossible de télécharger le PDF.",
   "Unable to export the data.": "Impossible d'exporter les données.",
   "Unable to export the entries.": "Impossible d’exporter les écritures.",
@@ -1906,6 +2007,7 @@ export const fr = {
   "Unable to load the sessions.": "Impossible de charger les sessions.",
   "Unable to load the subscription.": "Impossible de charger l'abonnement.",
   "Unable to load the unpaid invoices.": "Impossible de charger les impayés.",
+  "Unable to load this page.": "Impossible de charger cette page.",
   "Unable to load your account.": "Impossible de charger votre compte.",
   "Unable to prepare the entries.": "Impossible de préparer les écritures.",
   "Unable to preview the consequences.":
@@ -1944,6 +2046,7 @@ export const fr = {
   "Undo the scheduled cancellation": "Annuler la résiliation prévue",
   "Unit price": "Prix unitaire",
   "Unit price *": "Prix unitaire *",
+  "Unit price excl. VAT": "Prix unitaire HT",
   "Unit price excl. VAT *": "Prix unitaire HT *",
   "Unknown browser": "Navigateur inconnu",
   "Unlimited customers": "Clients illimités",
@@ -1963,6 +2066,7 @@ export const fr = {
     "Modifiez le nom, la description et l'état du produit.",
   Updated: "Modifié le",
   "Updated date": "Date de modification",
+  "Use another address": "Utiliser une autre adresse",
   "Use at least 8 characters. After reset, sign in with your new password.":
     "Utilisez au moins 8 caractères. Connectez-vous ensuite avec votre nouveau mot de passe.",
   USER: "Lecture seule",
@@ -1986,6 +2090,7 @@ export const fr = {
   Void: "Annuler la facture",
   "Void it: nothing is due for this period":
     "L'annuler\u00a0: rien n'est dû pour cette période",
+  Voided: "Annulé",
   "Voided at": "Annulée le",
   Waiting: "En attente",
   "Waiting for a decision": "En attente d'une décision",
@@ -1993,7 +2098,10 @@ export const fr = {
   "Waits for the next period": "En attente de la prochaine période",
   WEEK: "Semaine",
   "week|{count} weeks": "semaine|{count} semaines",
+  "Went through": "Effectué",
+  "What is billed": "Ce qui est facturé",
   "What made the MRR move": "Ce qui a fait varier le MRR",
+  "What remains to pay": "Ce qu’il reste à payer",
   "What RevenueOps does without a click. Off until you turn it on.":
     "Ce que RevenueOps fait sans intervention. Désactivé tant que vous ne l'activez pas.",
   "What RevenueOps sells. As long as no offer is published, new companies are pilots: nothing limits them.":
@@ -2051,10 +2159,17 @@ export const fr = {
     "Vous ne pouvez pas changer votre propre rôle ici.",
   "You cannot delete your own account.":
     "Vous ne pouvez pas supprimer votre propre compte.",
+  "You have no invoice yet.": "Vous n’avez pas encore de facture.",
+  "You have no payment yet.": "Vous n’avez pas encore de paiement.",
+  "You have no subscription.": "Vous n’avez pas d’abonnement.",
   "You only read. The company sees this visit, open until {date}.":
     "Vous ne faites que lire. L'entreprise voit cette visite, possible jusqu'au {date}.",
+  "You pay each invoice yourself. Save a payment method to have nothing more to do.":
+    "Vous payez chaque facture vous-même. Enregistrez un moyen de paiement pour n’avoir plus rien à faire.",
   "You read what an admin reads, and change nothing. The visit and its reason are in the audit logs of the company.":
     "Vous lisez ce que lit un administrateur, sans rien modifier. La visite et sa raison figurent dans le journal de l'entreprise.",
+  "You will then pay each invoice yourself.":
+    "Vous paierez ensuite chaque facture vous-même.",
   "Your company is a pilot: everything is open, without a limit.":
     "Votre entreprise est pilote\u00a0: tout est ouvert, sans limite.",
   "Your customer opens a link and pays by card or direct debit. The money goes to your own Stripe account, and the invoice is settled by itself.":
@@ -2067,10 +2182,14 @@ export const fr = {
   "Your electronic invoices need an account at an approved platform. RevenueOps prepares them, and is not such a platform itself.":
     "Vos factures électroniques nécessitent un compte chez une plateforme agréée. RevenueOps les prépare, mais n’est pas lui-même une telle plateforme.",
   "Your invitation": "Votre invitation",
+  "Your invoices are paid automatically with {method}, as you accepted on {date}. Each one is charged on its due date.":
+    "Vos factures sont payées automatiquement avec {method}, comme vous l’avez accepté le {date}. Chacune est débitée à son échéance.",
   "Your invoices are paid automatically with {method}.":
     "Vos factures sont payées automatiquement avec {method}.",
   "Your invoices to French companies go through {name}, an account that you open in your own name. It delivers them and tells you what becomes of them.":
     "Vos factures aux entreprises françaises passent par {name}, avec un compte ouvert à votre nom. Elle les remet à vos clients et vous dit ce qu’elles deviennent.",
+  "Your invoices, payments and subscriptions. There is no password: we email you a link to sign in.":
+    "Vos factures, vos paiements et vos abonnements. Pas de mot de passe\u00a0: nous vous envoyons par email un lien de connexion.",
   "Your name": "Votre nom",
   "Your password": "Votre mot de passe",
   "Your password has been reset.": "Votre mot de passe a été réinitialisé.",
@@ -2078,8 +2197,11 @@ export const fr = {
     "Votre paiement est en cours de confirmation...",
   "Your payment is on its way. The bank confirms it within a few days: there is nothing more to do.":
     "Votre paiement est en route. La banque le confirme sous quelques jours\u00a0: vous n'avez plus rien à faire.",
+  "Your payment method is being confirmed...":
+    "Votre moyen de paiement est en cours de confirmation…",
   "Your profile, how you sign in, and where you are signed in.":
     "Votre profil, votre connexion et vos sessions ouvertes.",
+  "Your request is recorded.": "Votre demande est enregistrée.",
   "Your revenue, day by day": "Votre revenu, jour après jour",
   "Your role is read-only. You can review billing settings, but only an admin can save changes.":
     "Votre rôle est en lecture seule. Vous pouvez consulter les paramètres, mais seul un administrateur peut les modifier.",
@@ -2087,12 +2209,14 @@ export const fr = {
   "Your SIREN when empty.": "Votre SIREN si le champ est vide.",
   "Your Stripe account is not complete yet, so nobody can pay online.":
     "Votre compte Stripe n'est pas encore complet\u00a0: personne ne peut payer en ligne.",
+  "Your subscription goes on.": "Votre abonnement continue.",
   "yourself: it creates their account, and is shown only once.":
     ": il crée son compte, et n'est affiché qu'une fois.",
   "{activeFilterCount} active": "{activeFilterCount} actif(s)",
   "{amount} at the start of the period": "{amount} au début de la période",
   "{amount} excl. VAT: the invoices of the period were already credited.":
     "{amount} HT\u00a0: les factures de la période ont déjà été créditées.",
+  "{amount} is late": "{amount} en retard",
   "{amount} of fees": "{amount} de frais",
   "{amount} on {count} invoice|{amount} on {count} invoices":
     "{amount} sur {count} facture|{amount} sur {count} factures",

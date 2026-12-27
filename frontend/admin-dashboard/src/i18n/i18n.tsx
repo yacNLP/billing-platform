@@ -31,7 +31,12 @@ export function I18nProvider({
   }, []);
   // Also for a page in the language of its reader, whatever the cookie says.
   useEffect(() => {
+    const previous = document.documentElement.lang;
     document.documentElement.lang = locale;
+
+    return () => {
+      document.documentElement.lang = previous;
+    };
   }, [locale]);
   const value = useMemo(
     () => ({ ...createI18n(locale), setLocale }),

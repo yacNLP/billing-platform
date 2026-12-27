@@ -299,7 +299,9 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
             ) : null}
             {data.cancelAtPeriodEnd ? (
               <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">
-                {t("Scheduled cancellation")}
+                {data.isCanceledByCustomer
+                  ? t("Ended by the customer")
+                  : t("Scheduled cancellation")}
               </span>
             ) : null}
           </div>

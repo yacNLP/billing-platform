@@ -30,6 +30,8 @@ export type Subscription = {
   plan: PlanSummary;
   status: SubscriptionStatus;
   cancelAtPeriodEnd: boolean;
+  /** The customer asked for it, from the portal. */
+  isCanceledByCustomer: boolean;
   canceledAt: string | null;
   /** Of one unit, without VAT. */
   amountSnapshot: number;

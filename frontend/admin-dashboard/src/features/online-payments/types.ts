@@ -37,5 +37,7 @@ export type PublicInvoice = {
   isPaymentProcessing: boolean;
   canPay: boolean;
   isTestMode: boolean;
+  /** Where they see all their invoices. Null when the company has no portal. */
+  portalUrl: string | null;
   autoPay: { isEnabled: boolean; method: string | null };
 };

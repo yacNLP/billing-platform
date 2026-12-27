@@ -12,7 +12,8 @@ export type RevenueActionType =
   | "REFUND_DUE"
   | "PAYMENT_DISPUTE"
   | "E_INVOICE"
-  | "FAILED_JOB";
+  | "FAILED_JOB"
+  | "CUSTOMER_CANCELLATION";
 
 export type RevenueActionEntityType = "invoice" | "subscription" | "admin_job";
 

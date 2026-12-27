@@ -3,6 +3,20 @@
  * shown in English: a test reads the sources of the API to find those.
  */
 const messages: Record<string, string> = {
+  "This page is already being opened":
+    "Cette page est déjà en cours d'ouverture",
+  "This customer area does not exist": "Cet espace client n'existe pas",
+  "This link has expired or was already used":
+    "Ce lien a expiré ou a déjà servi",
+  "Contact the company to end this subscription":
+    "Contactez l'entreprise pour résilier cet abonnement",
+  "Only the company can change this cancellation":
+    "Seule l'entreprise peut modifier cette résiliation",
+  "Open the customer portal first": "Ouvrez d'abord l'espace client",
+  "This customer just received a link. Wait before sending another one.":
+    "Ce client vient de recevoir un lien. Attendez avant d'en envoyer un autre.",
+  "Contact the customer before the last period ends":
+    "Contacter le client avant la fin de la dernière période",
   "The discount must be lower than the price of the line":
     "La remise doit être inférieure au prix de la ligne",
   "No change is waiting on this subscription":
@@ -321,6 +335,14 @@ const messages: Record<string, string> = {
 
 /** $1 and $2 are the parts that vary. */
 const patterns: [RegExp, string][] = [
+  [
+    /^(.+) canceled subscription #(\d+)$/,
+    "$1 a résilié l'abonnement n°\u00a0$2",
+  ],
+  [
+    /^The customer asked on the portal to end subscription #(\d+) on ([\d-]+)\.$/,
+    "Le client a demandé depuis son espace la fin de l'abonnement n°\u00a0$1 le $2.",
+  ],
   [
     /^A report covers (\d+) months at most$/,
     "Une analyse couvre $1 mois au plus",
