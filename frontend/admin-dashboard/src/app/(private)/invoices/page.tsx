@@ -8,12 +8,13 @@ import { useToast } from "@/components/admin/toast-provider";
 import { selectCanMutateBilling } from "@/features/auth/selectors";
 import { CreateInvoiceForm } from "@/features/invoices/components/create-invoice-form";
 import { InvoicesList } from "@/features/invoices/components/invoices-list";
-import { ExportButton } from "@/features/data-export/components/export-button";
+import { ExportDrawer } from "@/features/data-export/components/export-drawer";
 import { useAppSelector } from "@/store/hooks";
 
 export default function InvoicesPage() {
   const { t } = useI18n();
   const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
+  const [isExportDrawerOpen, setIsExportDrawerOpen] = useState(false);
   const canMutateBilling = useAppSelector(selectCanMutateBilling);
   const { showToast } = useToast();
 
@@ -23,7 +24,13 @@ export default function InvoicesPage() {
         action={
           canMutateBilling ? (
             <div className="flex flex-wrap gap-3">
-              <ExportButton filters={["status", "search"]} table="invoices" />
+              <button
+                className="rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                onClick={() => setIsExportDrawerOpen(true)}
+                type="button"
+              >
+                {t("Export")}
+              </button>
               <button
                 className="rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800"
                 onClick={() => setIsCreateDrawerOpen(true)}
@@ -35,6 +42,15 @@ export default function InvoicesPage() {
           ) : undefined
         }
       />
+
+      {canMutateBilling ? (
+        <ExportDrawer
+          filters={["status", "search"]}
+          isOpen={isExportDrawerOpen}
+          onClose={() => setIsExportDrawerOpen(false)}
+          table="invoices"
+        />
+      ) : null}
 
       {canMutateBilling ? (
         <AdminDrawer

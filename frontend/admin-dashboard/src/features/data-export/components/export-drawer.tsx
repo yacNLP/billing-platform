@@ -8,43 +8,34 @@ import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { FormField, SubmitButton } from "@/components/admin/form-field";
 import { useExport } from "@/features/data-export/use-export";
 
-type ExportButtonProps = {
+type ExportDrawerProps = {
   /** The filters of the list, which the file follows. */
   filters: readonly string[];
+  isOpen: boolean;
+  onClose: () => void;
   table: "invoices" | "payments";
 };
 
 /** Asks for the period, then saves the filtered list as a CSV file. */
-export function ExportButton({ filters, table }: ExportButtonProps) {
+export function ExportDrawer({
+  filters,
+  isOpen,
+  onClose,
+  table,
+}: ExportDrawerProps) {
   const { t } = useI18n();
-  const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <>
-      <button
-        className="rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-        onClick={() => setIsOpen(true)}
-        type="button"
-      >
-        {t("Export")}
-      </button>
-      <AdminDrawer
-        description={t(
-          "A CSV file for a spreadsheet, with the filters of the list.",
-        )}
-        isOpen={isOpen}
-        onClose={() => setIsOpen(false)}
-        title={
-          table === "invoices" ? t("Export invoices") : t("Export payments")
-        }
-      >
-        <ExportForm
-          filters={filters}
-          onSaved={() => setIsOpen(false)}
-          table={table}
-        />
-      </AdminDrawer>
-    </>
+    <AdminDrawer
+      description={t(
+        "A CSV file for a spreadsheet, with the filters of the list.",
+      )}
+      isOpen={isOpen}
+      onClose={onClose}
+      title={table === "invoices" ? t("Export invoices") : t("Export payments")}
+    >
+      <ExportForm filters={filters} onSaved={onClose} table={table} />
+    </AdminDrawer>
   );
 }
 
@@ -52,7 +43,7 @@ function ExportForm({
   filters,
   onSaved,
   table,
-}: ExportButtonProps & { onSaved: () => void }) {
+}: Pick<ExportDrawerProps, "filters" | "table"> & { onSaved: () => void }) {
   const { t } = useI18n();
   const searchParams = useSearchParams();
   const { isLoading, save } = useExport();

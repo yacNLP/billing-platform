@@ -51,6 +51,27 @@ test("the filtered invoices of a period are exported", async ({
   expect((await exportInvoices()).trim().split("\n")).toHaveLength(2);
 });
 
+test("a form stays open when its list finishes loading", async ({
+  page,
+  request,
+}) => {
+  const { email } = await createWorkspace(request);
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(/\/invoices\?.*pageSize=/, async (route) => {
+    await asked;
+    await route.continue();
+  });
+  await signIn(page, email, "/invoices");
+  await expect(page.getByText("Loading invoices...")).toBeVisible();
+  await page.getByRole("button", { exact: true, name: "Export" }).click();
+  await page.getByLabel("From").fill("2026-01-01");
+  answer();
+
+  await expect(page.getByText("Loading invoices...")).toBeHidden();
+  await expect(page.getByLabel("From")).toHaveValue("2026-01-01");
+});
+
 test("an admin chooses the reminders, then runs their job", async ({
   page,
   request,
