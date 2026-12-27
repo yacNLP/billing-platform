@@ -362,8 +362,7 @@ describe('Payments e2e', () => {
         },
       });
       const metadata = auditLog?.metadata as
-        | Record<string, unknown>
-        | undefined;
+        Record<string, unknown> | undefined;
 
       expect(auditLog).toBeDefined();
       expect(auditLog?.tenantId).toBe(payment.tenantId);

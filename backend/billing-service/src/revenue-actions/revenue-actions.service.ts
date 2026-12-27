@@ -144,27 +144,25 @@ export class RevenueActionsService {
       },
     });
 
-    return invoices.map(
-      (invoice): RevenueActionResponseDto => ({
-        key: `${RevenueActionsService.OVERDUE_INVOICE_RULE}:invoice:${invoice.id}`,
-        severity: RevenueActionSeverity.HIGH,
-        type: RevenueActionType.OVERDUE_INVOICE,
-        title: `Overdue invoice ${invoice.invoiceNumber}`,
-        description: `${invoice.invoiceNumber} is overdue and still has an outstanding balance.`,
-        entityType: 'invoice',
-        entityId: invoice.id,
-        amount: invoice.amountDue - invoice.amountPaid,
-        currency: invoice.currency,
-        suggestedAction: 'Review invoice and collect payment',
-        createdFromRule: RevenueActionsService.OVERDUE_INVOICE_RULE,
-        metadata: {
-          invoiceNumber: invoice.invoiceNumber,
-          customerId: invoice.customerId,
-          subscriptionId: invoice.subscriptionId,
-          dueAt: invoice.dueAt.toISOString(),
-        },
-      }),
-    );
+    return invoices.map((invoice): RevenueActionResponseDto => ({
+      key: `${RevenueActionsService.OVERDUE_INVOICE_RULE}:invoice:${invoice.id}`,
+      severity: RevenueActionSeverity.HIGH,
+      type: RevenueActionType.OVERDUE_INVOICE,
+      title: `Overdue invoice ${invoice.invoiceNumber}`,
+      description: `${invoice.invoiceNumber} is overdue and still has an outstanding balance.`,
+      entityType: 'invoice',
+      entityId: invoice.id,
+      amount: invoice.amountDue - invoice.amountPaid,
+      currency: invoice.currency,
+      suggestedAction: 'Review invoice and collect payment',
+      createdFromRule: RevenueActionsService.OVERDUE_INVOICE_RULE,
+      metadata: {
+        invoiceNumber: invoice.invoiceNumber,
+        customerId: invoice.customerId,
+        subscriptionId: invoice.subscriptionId,
+        dueAt: invoice.dueAt.toISOString(),
+      },
+    }));
   }
 
   /** One action per subscription: the most useful one for its situation. */

@@ -95,17 +95,15 @@ export class AuditLogsService {
       }),
     ]);
 
-    const data = logs.map(
-      (log): AuditLogResponse => ({
-        id: log.id,
-        action: log.action,
-        entityType: log.entityType,
-        entityId: log.entityId,
-        metadata: log.metadata,
-        actorUserId: log.actorUserId,
-        createdAt: log.createdAt,
-      }),
-    );
+    const data = logs.map((log): AuditLogResponse => ({
+      id: log.id,
+      action: log.action,
+      entityType: log.entityType,
+      entityId: log.entityId,
+      metadata: log.metadata,
+      actorUserId: log.actorUserId,
+      createdAt: log.createdAt,
+    }));
 
     return {
       data,

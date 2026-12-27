@@ -116,6 +116,8 @@ If the frontend is started before the backend, Next.js may take port `3000`. In 
 
 ## Local Backend Development
 
+Node.js 24 is required (`.nvmrc`).
+
 ```bash
 cd backend/billing-service
 cp .env.example .env

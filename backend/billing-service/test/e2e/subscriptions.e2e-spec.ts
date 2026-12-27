@@ -669,11 +669,9 @@ describe('Subscriptions e2e', () => {
       expect(logs.every((log) => log.actorUserId != null)).toBe(true);
 
       const createdMetadata = logs[0]?.metadata as
-        | Record<string, unknown>
-        | undefined;
+        Record<string, unknown> | undefined;
       const canceledMetadata = logs[1]?.metadata as
-        | Record<string, unknown>
-        | undefined;
+        Record<string, unknown> | undefined;
 
       expect(createdMetadata).toMatchObject({
         customerId: created.customerId,
