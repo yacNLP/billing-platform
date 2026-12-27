@@ -7,13 +7,14 @@ import type { Prisma } from '@prisma/client';
 export async function isEffectiveOwner(
   client: Prisma.TransactionClient,
   tenantId: number,
-  user: { isOwner: boolean; role: string },
+  member: { isOwner: boolean; role: string },
 ): Promise<boolean> {
-  if (user.isOwner || user.role !== 'ADMIN') {
-    return user.isOwner;
+  if (member.isOwner || member.role !== 'ADMIN') {
+    return member.isOwner;
   }
 
   return (
-    (await client.user.count({ where: { tenantId, isOwner: true } })) === 0
+    (await client.membership.count({ where: { tenantId, isOwner: true } })) ===
+    0
   );
 }

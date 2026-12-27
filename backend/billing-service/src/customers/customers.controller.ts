@@ -23,12 +23,11 @@ import { CustomersService } from './customers.service';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { CustomersQueryDto } from './dto/customers-query.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Roles } from 'src/auth/roles.decorator';
+import { Requires } from 'src/auth/requires.decorator';
 import {
   AllowedWhenReadOnly,
   HiddenFromSupport,
 } from '../auth/access.decorators';
-import { Role } from 'src/auth/role.enum';
 
 @ApiTags('customers')
 @ApiBearerAuth()
@@ -46,7 +45,7 @@ export class CustomersController {
   }
 
   /** A CSV file of 1 MB at most, in the field "file". */
-  @Roles(Role.ADMIN)
+  @Requires('customers.manage')
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: 1024 * 1024, files: 1 } }),
   )
@@ -73,13 +72,13 @@ export class CustomersController {
     return this.customersService.getSummary(id);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('customers.manage')
   @Post()
   create(@Body() body: CreateCustomerDto) {
     return this.customersService.create(body);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('customers.manage')
   @Patch(':id')
   update(
     @Param('id', ParseIntPipe) id: number,
@@ -87,14 +86,14 @@ export class CustomersController {
   ) {
     return this.customersService.update(id, body);
   }
-  @Roles(Role.ADMIN)
+  @Requires('privacy.manage')
   @HiddenFromSupport()
   @Get(':id/personal-data')
   exportPersonalData(@Param('id', ParseIntPipe) id: number) {
     return this.customerPrivacy.export(id);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('privacy.manage')
   @HttpCode(200)
   @AllowedWhenReadOnly()
   @Post(':id/anonymize')
@@ -105,7 +104,7 @@ export class CustomersController {
     return this.customerPrivacy.anonymize(id, email);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('privacy.manage')
   @Delete(':id')
   @HttpCode(204) // No content
   remove(@Param('id', ParseIntPipe) id: number) {

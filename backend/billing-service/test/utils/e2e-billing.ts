@@ -1,3 +1,4 @@
+import type { Role } from '@prisma/client';
 import type { Server } from 'http';
 import request from 'supertest';
 import { E2EClient } from './e2e-client';
@@ -164,13 +165,15 @@ export class TestWorkspace {
   }
 
   async addMember(
-    role: 'ADMIN' | 'USER',
+    role: Role,
+    extraPermissions: string[] = [],
   ): Promise<Created & { email: string }> {
     const email = `member_${unique()}@example.com`;
     const id = await this.createdId('/team/members', {
       email,
       password: PASSWORD,
       role,
+      extraPermissions,
     });
 
     return { id, email };

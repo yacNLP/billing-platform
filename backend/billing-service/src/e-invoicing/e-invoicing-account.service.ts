@@ -20,7 +20,7 @@ import {
   PlatformError,
 } from './platform-client.service';
 import { missingFromSeller } from './readiness';
-import { open, seal } from './secret-box';
+import { open, seal } from '../common/secret-box';
 
 @Injectable()
 export class EInvoicingAccountService {

@@ -1,8 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AllowedWhenReadOnly, OwnerOnly } from '../auth/access.decorators';
-import { Role } from '../auth/role.enum';
-import { Roles } from '../auth/roles.decorator';
+import { Requires } from '../auth/requires.decorator';
 import { GrantSupportDto } from './dto/grant-support.dto';
 import { PlanCheckoutDto } from './dto/plan-checkout.dto';
 import {
@@ -30,7 +29,7 @@ export class WorkspacePlanController {
     return this.plans.find();
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('workspace.manage')
   @OwnerOnly()
   @HttpCode(200)
   @Post('plan/checkout')
@@ -38,7 +37,7 @@ export class WorkspacePlanController {
     return this.plans.startCheckout(offerId);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('workspace.manage')
   @OwnerOnly()
   @HttpCode(200)
   @Post('plan/portal')
@@ -46,7 +45,7 @@ export class WorkspacePlanController {
     return this.plans.openPortal();
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('workspace.manage')
   @OwnerOnly()
   @HttpCode(200)
   @Post('plan/refresh')
@@ -54,13 +53,13 @@ export class WorkspacePlanController {
     return this.plans.refresh();
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('workspace.manage')
   @Get('support-access')
   findSupportAccess(): Promise<SupportAccessResponse> {
     return this.supportAccess.find();
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('workspace.manage')
   @HttpCode(200)
   @Post('support-access')
   grantSupport(
@@ -69,7 +68,7 @@ export class WorkspacePlanController {
     return this.supportAccess.grant(hours);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('workspace.manage')
   @HttpCode(204)
   @Delete('support-access')
   revokeSupport(): Promise<void> {

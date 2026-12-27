@@ -6,7 +6,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
-import { inSupport, SessionsService } from '../auth/sessions.service';
+import { SessionsService } from '../auth/sessions.service';
 import type { LoginResponse } from '../auth/types/auth-response.type';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { PrismaService } from '../prisma.service';
@@ -29,7 +29,7 @@ export class SupportSessionsService {
     tenantId: number,
     reason: string,
   ): Promise<LoginResponse> {
-    const user = await this.prisma.$transaction(async (tx) => {
+    await this.prisma.$transaction(async (tx) => {
       const grant = await tx.supportGrant.findFirst({
         where: { tenantId, revokedAt: null, expiresAt: { gt: new Date() } },
         orderBy: { expiresAt: 'desc' },
@@ -41,21 +41,15 @@ export class SupportSessionsService {
         );
       }
 
-      const session = await tx.userSession.update({
+      await tx.userSession.update({
         where: { id: staff.sessionId, userId: staff.id },
         data: { supportGrantId: grant.id },
-        include: { user: true },
       });
       await this.record(tx, staff.id, tenantId, 'support.entered', reason);
-
-      return session.user;
     });
 
     return {
-      accessToken: this.sessions.signAccessToken(
-        inSupport(user, tenantId),
-        staff.sessionId,
-      ),
+      accessToken: await this.sessions.issueAccessToken(staff.sessionId),
     };
   }
 
@@ -65,19 +59,16 @@ export class SupportSessionsService {
       throw new ConflictException('You are not in the workspace of a company');
     }
 
-    const user = await this.prisma.$transaction(async (tx) => {
-      const session = await tx.userSession.update({
+    await this.prisma.$transaction(async (tx) => {
+      await tx.userSession.update({
         where: { id: staff.sessionId, userId: staff.id },
         data: { supportGrantId: null },
-        include: { user: true },
       });
       await this.record(tx, staff.id, staff.tenantId, 'support.left');
-
-      return session.user;
     });
 
     return {
-      accessToken: this.sessions.signAccessToken(user, staff.sessionId),
+      accessToken: await this.sessions.issueAccessToken(staff.sessionId),
     };
   }
 

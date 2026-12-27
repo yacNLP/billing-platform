@@ -9,8 +9,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Role } from 'src/auth/role.enum';
-import { Roles } from 'src/auth/roles.decorator';
+import { Requires } from 'src/auth/requires.decorator';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { ReplacementQueryDto } from './dto/replacement-query.dto';
@@ -33,7 +32,7 @@ export class SubscriptionsController {
     private readonly suspensionService: SubscriptionSuspensionService,
   ) {}
 
-  @Roles(Role.ADMIN)
+  @Requires('subscriptions.manage')
   @Post()
   create(@Body() dto: CreateSubscriptionDto) {
     return this.subscriptionsService.create(dto);
@@ -44,7 +43,7 @@ export class SubscriptionsController {
     return this.subscriptionsService.findAll(query);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('subscriptions.manage')
   @Get('replacement-preview')
   previewReplacement(@Query() query: ReplacementQueryDto) {
     return this.replacementService.preview(query);
@@ -60,7 +59,7 @@ export class SubscriptionsController {
     return this.suspensionService.getHistory(id);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('subscriptions.manage')
   @Get(':id/suspension-preview')
   previewSuspension(
     @Param('id', ParseIntPipe) id: number,
@@ -69,7 +68,7 @@ export class SubscriptionsController {
     return this.suspensionService.previewSuspension(id, query.effectiveAt);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('subscriptions.manage')
   @Patch(':id/suspend')
   suspend(
     @Param('id', ParseIntPipe) id: number,
@@ -78,7 +77,7 @@ export class SubscriptionsController {
     return this.suspensionService.suspend(id, dto);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('subscriptions.manage')
   @Get(':id/resumption-preview')
   previewResumption(
     @Param('id', ParseIntPipe) id: number,
@@ -87,7 +86,7 @@ export class SubscriptionsController {
     return this.suspensionService.previewResumption(id, query.effectiveAt);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('subscriptions.manage')
   @Patch(':id/resume')
   resume(
     @Param('id', ParseIntPipe) id: number,
@@ -96,7 +95,7 @@ export class SubscriptionsController {
     return this.suspensionService.resume(id, dto);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('subscriptions.manage')
   @Patch(':id/cancel')
   cancel(
     @Param('id', ParseIntPipe) id: number,
@@ -105,13 +104,13 @@ export class SubscriptionsController {
     return this.subscriptionsService.cancel(id, dto);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('subscriptions.manage')
   @Patch(':id/undo-cancellation')
   undoCancellation(@Param('id', ParseIntPipe) id: number) {
     return this.subscriptionsService.undoCancellation(id);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('subscriptions.manage')
   @Patch(':id/keep')
   keep(@Param('id', ParseIntPipe) id: number) {
     return this.subscriptionsService.keep(id);

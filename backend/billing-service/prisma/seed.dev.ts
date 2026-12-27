@@ -148,8 +148,8 @@ async function main() {
         email: adminEmail,
         password: hashedPassword,
         emailVerifiedAt: new Date(),
-        role: Role.ADMIN,
         tenantId: tenant.id,
+        memberships: { create: { tenantId: tenant.id, role: Role.ADMIN } },
       },
     });
 
@@ -171,8 +171,8 @@ async function main() {
         email: userEmail,
         password: hashedPassword,
         emailVerifiedAt: new Date(),
-        role: Role.USER,
         tenantId: tenant.id,
+        memberships: { create: { tenantId: tenant.id, role: Role.USER } },
       },
     });
 

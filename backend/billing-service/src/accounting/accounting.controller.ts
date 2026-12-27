@@ -15,8 +15,7 @@ import {
   AllowedWhenReadOnly,
   HiddenFromSupport,
 } from '../auth/access.decorators';
-import { Role } from '../auth/role.enum';
-import { Roles } from '../auth/roles.decorator';
+import { Requires } from '../auth/requires.decorator';
 import { AccountingService } from './accounting.service';
 import {
   AccountingPeriodDto,
@@ -26,7 +25,7 @@ import {
 
 @ApiTags('accounting')
 @ApiBearerAuth()
-@Roles(Role.ADMIN)
+@Requires('accounting.manage')
 @HiddenFromSupport()
 @Controller('accounting')
 export class AccountingController {

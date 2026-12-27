@@ -5,7 +5,12 @@ import { Server } from 'http';
 
 import { IS_PUBLIC_KEY } from '../../src/auth/public.decorator';
 import { STAFF_ONLY_KEY } from '../../src/auth/access.decorators';
-import { ROLES_KEY } from '../../src/auth/roles.decorator';
+import {
+  Permission,
+  PERMISSIONS,
+  ROLE_PERMISSIONS,
+} from '../../src/auth/permissions';
+import { PERMISSION_KEY } from '../../src/auth/requires.decorator';
 import { PrismaService } from '../../src/prisma.service';
 import { createE2eApp } from '../utils/e2e-app';
 import { PASSWORD, TestWorkspace } from '../utils/e2e-billing';
@@ -17,7 +22,7 @@ type Route = {
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   path: string;
   isPublic: boolean;
-  roles: string[];
+  permission: Permission | null;
   isStaffOnly: boolean;
 };
 
@@ -29,6 +34,13 @@ const OPEN_TO_MEMBERS = [
   'POST /account/email/verification',
   'DELETE /account/sessions/others',
   'DELETE /account/sessions/:id',
+  'POST /account/two-factor/setup',
+  'POST /account/two-factor/confirm',
+  'POST /account/two-factor/recovery-codes',
+  'POST /account/two-factor/disable',
+  'POST /account/workspaces',
+  'POST /account/workspaces/:id/open',
+  'POST /account/invitations/accept',
 ];
 
 /** What answers without signing in. */
@@ -36,6 +48,7 @@ const PUBLIC_ROUTES = [
   'GET /healthz',
   'GET /readyz',
   'POST /auth/login',
+  'POST /auth/login/second-factor',
   'POST /auth/signup',
   'POST /auth/refresh',
   'POST /auth/logout',
@@ -115,11 +128,11 @@ function findRoutes(app: INestApplication): Route[] {
               handler,
               controller,
             ]) ?? false,
-          roles:
-            reflector.getAllAndOverride<string[]>(ROLES_KEY, [
+          permission:
+            reflector.getAllAndOverride<Permission>(PERMISSION_KEY, [
               handler,
               controller,
-            ]) ?? [],
+            ]) ?? null,
           isStaffOnly:
             reflector.getAllAndOverride<boolean>(STAFF_ONLY_KEY, [
               handler,
@@ -170,19 +183,64 @@ describe('Route permissions e2e', () => {
     expect(names.sort()).toEqual([...PUBLIC_ROUTES].sort());
   });
 
-  it('reserves every change to the admins, except on one’s own account', () => {
+  it('asks a permission for every change, except on one’s own account', () => {
     const open = routes
       .filter(
-        ({ isPublic, isStaffOnly, method, roles }) =>
-          !isPublic &&
-          !isStaffOnly &&
-          method !== 'GET' &&
-          !roles.includes('ADMIN'),
+        ({ isPublic, isStaffOnly, method, permission }) =>
+          !isPublic && !isStaffOnly && method !== 'GET' && !permission,
       )
       .map(({ name }) => name);
 
     expect(open.sort()).toEqual([...OPEN_TO_MEMBERS].sort());
   });
+
+  /** Written here in full: a change of the rights of a role is a decision. */
+  it('gives each role its permissions', () => {
+    expect(ROLE_PERMISSIONS).toEqual({
+      ADMIN: PERMISSIONS,
+      BILLING: [
+        'customers.manage',
+        'customers.contact',
+        'catalog.manage',
+        'subscriptions.manage',
+        'invoices.manage',
+        'payments.manage',
+        'reports.read',
+        'data.export',
+      ],
+      ACCOUNTANT: ['reports.read', 'accounting.manage', 'data.export'],
+      SUPPORT: ['customers.manage', 'customers.contact'],
+      USER: ['reports.read'],
+    });
+  });
+
+  it.each(['BILLING', 'ACCOUNTANT', 'SUPPORT', 'USER'] as const)(
+    'refuses to %s every route that its permissions do not open',
+    async (role) => {
+      const { email } = await owner.addMember(role);
+      const member = await owner.loginAs(email);
+      const refused = routes.filter(
+        ({ permission }) =>
+          permission && !ROLE_PERMISSIONS[role].includes(permission),
+      );
+
+      expect(refused.length).toBeGreaterThan(15);
+
+      const answers: Record<string, number> = {};
+
+      for (const { method, name, path } of refused) {
+        answers[name] = await statusOf(
+          member,
+          method,
+          path.replace(/:\w+/g, '1'),
+        );
+      }
+
+      expect(
+        Object.entries(answers).filter(([, status]) => status !== 403),
+      ).toEqual([]);
+    },
+  );
 
   it('reserves the internal administration to the staff', async () => {
     const platform = routes.filter(({ path }) => path.startsWith('/platform'));
@@ -235,6 +293,7 @@ describe('Route permissions e2e', () => {
       '/admin/jobs/runs': idOf(run.body),
       '/accounting/exports': idOf(accountingExport.body),
       '/account/sessions': idOf((sessions.body as unknown[])[0]),
+      '/account/workspaces': subscription.tenantId,
     };
     // Valid bodies: a refusal must come from the isolation.
     const effectiveAt = new Date().toISOString();

@@ -63,8 +63,20 @@ export function emailVerificationEmail(
 }
 
 const ROLE_LABELS: Record<Locale, Record<Role, string>> = {
-  fr: { ADMIN: 'administrateur', USER: 'lecture seule' },
-  en: { ADMIN: 'administrator', USER: 'read-only' },
+  fr: {
+    ADMIN: 'administrateur',
+    BILLING: 'facturation',
+    ACCOUNTANT: 'comptable',
+    SUPPORT: 'support client',
+    USER: 'lecture seule',
+  },
+  en: {
+    ADMIN: 'administrator',
+    BILLING: 'billing',
+    ACCOUNTANT: 'accountant',
+    SUPPORT: 'customer support',
+    USER: 'read-only',
+  },
 };
 
 export function invitationEmail(
@@ -99,39 +111,57 @@ export function invitationEmail(
       });
 }
 
+const SECURITY_NOTICES = {
+  fr: {
+    password: 'Le mot de passe de votre compte RevenueOps a été modifié.',
+    email:
+      "L'adresse email de votre compte RevenueOps a été modifiée. Cette adresse ne permet plus de se connecter.",
+    twoFactorOn:
+      'La double authentification est maintenant active sur votre compte RevenueOps.',
+    twoFactorOff:
+      'La double authentification a été désactivée sur votre compte RevenueOps.',
+    recoveryCode:
+      'Un code de secours a servi à vous identifier sur RevenueOps. Il ne fonctionne plus.',
+    wrongCodes:
+      'Quelqu’un a donné votre mot de passe RevenueOps, puis plusieurs codes incorrects. La connexion est bloquée pendant 15 minutes.',
+  },
+  en: {
+    password: 'The password of your RevenueOps account was changed.',
+    email:
+      'The email address of your RevenueOps account was changed. This address no longer signs in.',
+    twoFactorOn:
+      'Two-factor authentication is now on for your RevenueOps account.',
+    twoFactorOff:
+      'Two-factor authentication was turned off for your RevenueOps account.',
+    recoveryCode:
+      'A recovery code was used to identify you on RevenueOps. It no longer works.',
+    wrongCodes:
+      'Somebody gave your RevenueOps password, then several wrong codes. Signing in is blocked for 15 minutes.',
+  },
+};
+
+export type SecurityNotice = keyof (typeof SECURITY_NOTICES)['en'];
+
 /** Warns the owner of the account, who may not be the author of the change. */
 export function securityNoticeEmail(
   locale: Locale,
-  change: 'password' | 'email',
+  notice: SecurityNotice,
 ): RenderedEmail {
-  const messages = {
-    fr: {
-      password: 'Le mot de passe de votre compte RevenueOps a été modifié.',
-      email:
-        "L'adresse email de votre compte RevenueOps a été modifiée. Cette adresse ne permet plus de se connecter.",
-    },
-    en: {
-      password: 'The password of your RevenueOps account was changed.',
-      email:
-        'The email address of your RevenueOps account was changed. This address no longer signs in.',
-    },
-  };
-
   return locale === 'fr'
     ? build(locale, {
-        subject: 'Votre compte RevenueOps a été modifié',
-        title: 'Votre compte a été modifié',
+        subject: 'Sécurité de votre compte RevenueOps',
+        title: 'Sécurité de votre compte',
         paragraphs: [
-          messages.fr[change],
-          "Si ce n'est pas vous, prévenez immédiatement un administrateur de votre espace.",
+          SECURITY_NOTICES.fr[notice],
+          "Si ce n'est pas vous, changez votre mot de passe et prévenez immédiatement un administrateur de votre espace.",
         ],
       })
     : build(locale, {
-        subject: 'Your RevenueOps account was changed',
-        title: 'Your account was changed',
+        subject: 'Security of your RevenueOps account',
+        title: 'Security of your account',
         paragraphs: [
-          messages.en[change],
-          'If this was not you, warn an administrator of your workspace at once.',
+          SECURITY_NOTICES.en[notice],
+          'If this was not you, change your password and warn an administrator of your workspace at once.',
         ],
       });
 }

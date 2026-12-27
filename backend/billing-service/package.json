@@ -8,6 +8,7 @@
   "scripts": {
     "db:seed:dev": "ts-node prisma/seed.dev.ts",
     "db:set-staff": "ts-node prisma/set-staff.ts",
+    "db:reset-two-factor": "ts-node prisma/reset-two-factor.ts",
     "db:create-admin": "ts-node prisma/create-admin.ts",
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",

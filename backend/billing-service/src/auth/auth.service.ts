@@ -5,9 +5,9 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
-import { Prisma, Role, User } from '@prisma/client';
+import { JwtService } from '@nestjs/jwt';
+import { Prisma, User } from '@prisma/client';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
-import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { errorMessage } from '../common/error.util';
 import { getFrontendUrl } from '../config/env';
 import {
@@ -17,19 +17,31 @@ import {
 import { EmailOutboxService } from '../email/email-outbox.service';
 import { toLocale } from '../email/email-template';
 import { PrismaService } from '../prisma.service';
-import { DEFAULT_PAYMENT_TERMS_DAYS } from '../tenant-settings/payment-terms';
-import { startTrial } from '../workspace-plan/trial';
+import { auditAccount } from './account-audit';
+import { createWorkspace, ownerOf } from './create-workspace';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { SecondFactorDto } from './dto/second-factor.dto';
 import { SignupDto } from './dto/signup.dto';
 import { EmailVerificationService } from './email-verification.service';
 import { hashPassword, isPasswordValid } from './password';
 import { createSecretToken, hashSecretToken } from './secret-token';
 import { IssuedSession, SessionsService } from './sessions.service';
+import type { SecondFactorResponse } from './types/auth-response.type';
+import { tooManyCodes, TwoFactorService } from './two-factor.service';
 
 const RESET_VALID_MINUTES = 30;
 const RESET_RESEND_DELAY_MS = 60_000;
+/** To find the phone, not to keep the page open. */
+const SECOND_FACTOR_VALID = '5m';
+const SECOND_FACTOR = 'second-factor';
 const INVALID_RESET_TOKEN = 'Invalid or expired password reset token';
+
+type SecondFactorClaims = {
+  sub: number;
+  tokenVersion: number;
+  purpose: typeof SECOND_FACTOR;
+};
 
 @Injectable()
 export class AuthService {
@@ -40,6 +52,8 @@ export class AuthService {
     private readonly sessions: SessionsService,
     private readonly emailVerification: EmailVerificationService,
     private readonly outbox: EmailOutboxService,
+    private readonly twoFactor: TwoFactorService,
+    private readonly jwt: JwtService,
   ) {}
 
   async signup(dto: SignupDto, userAgent?: string): Promise<IssuedSession> {
@@ -47,7 +61,21 @@ export class AuthService {
 
     try {
       const { user, emailId } = await this.prisma.$transaction(async (tx) => {
-        const user = await this.createWorkspace(tx, dto, password);
+        const { email, locale, name } = dto;
+        const tenantId = await createWorkspace(tx, {
+          ...dto,
+          billingEmail: dto.billingEmail ?? email,
+        });
+        const user = await tx.user.create({
+          data: {
+            email,
+            password,
+            name,
+            locale,
+            tenantId,
+            memberships: { create: ownerOf(tenantId) },
+          },
+        });
         const emailId = await this.emailVerification.request(
           tx,
           user,
@@ -76,7 +104,7 @@ export class AuthService {
     email: string,
     password: string,
     userAgent?: string,
-  ): Promise<IssuedSession> {
+  ): Promise<IssuedSession | SecondFactorResponse> {
     const user = await this.prisma.user.findUnique({
       where: { email: email.trim().toLowerCase() },
     });
@@ -86,9 +114,72 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
+    if (await this.twoFactor.isEnabled(user.id)) {
+      // Opens nothing: it has no session, so no route accepts it as a token.
+      return {
+        secondFactorToken: this.jwt.sign(
+          {
+            sub: user.id,
+            tokenVersion: user.tokenVersion,
+            purpose: SECOND_FACTOR,
+          } satisfies SecondFactorClaims,
+          { expiresIn: SECOND_FACTOR_VALID },
+        ),
+      };
+    }
+
+    return this.signIn(user, userAgent, false);
+  }
+
+  /** The second step, for who turned it on. */
+  async loginWithCode(
+    { code, secondFactorToken }: SecondFactorDto,
+    userAgent?: string,
+  ): Promise<IssuedSession> {
+    const user = await this.findBySecondFactorToken(secondFactorToken);
+    const result = await this.twoFactor.verify(user, code);
+
+    if (result === 'blocked') {
+      throw tooManyCodes();
+    }
+
+    if (result === 'wrong') {
+      throw new UnauthorizedException('The code is not correct');
+    }
+
+    return this.signIn(user, userAgent, true);
+  }
+
+  private async findBySecondFactorToken(token: string): Promise<User> {
+    const claims = await this.jwt
+      .verifyAsync<Partial<SecondFactorClaims>>(token)
+      .catch(() => null);
+    const user =
+      claims?.purpose === SECOND_FACTOR
+        ? await this.prisma.user.findUnique({ where: { id: claims.sub } })
+        : null;
+
+    // Another password since then: the first step has to be done again.
+    if (!user || user.tokenVersion !== claims?.tokenVersion) {
+      throw new UnauthorizedException('Sign in again');
+    }
+
+    return user;
+  }
+
+  private async signIn(
+    user: User,
+    userAgent: string | undefined,
+    withCode: boolean,
+  ): Promise<IssuedSession> {
     // The version read together with the password: if the password changes during
     // this login, the token is already revoked when it is issued.
-    return this.sessions.open(user, userAgent);
+    const session = await this.sessions.open(user, userAgent);
+    await auditAccount(this.prisma, user, AuditLogAction.AuthSignedIn, {
+      withCode,
+    });
+
+    return session;
   }
 
   async forgotPassword({ email }: ForgotPasswordDto): Promise<void> {
@@ -132,7 +223,7 @@ export class AuthService {
       await tx.passwordResetToken.create({
         data: { userId: user.id, tokenHash, expiresAt },
       });
-      await this.audit(tx, user, AuditLogAction.AuthPasswordResetRequested);
+      await auditAccount(tx, user, AuditLogAction.AuthPasswordResetRequested);
 
       return this.outbox.queue(tx, {
         tenantId: user.tenantId,
@@ -194,7 +285,7 @@ export class AuthService {
         where: { userId: user.id, usedAt: null },
         data: { usedAt: now },
       });
-      await this.audit(tx, user, AuditLogAction.AuthPasswordResetCompleted);
+      await auditAccount(tx, user, AuditLogAction.AuthPasswordResetCompleted);
 
       return this.outbox.queue(tx, {
         tenantId: user.tenantId,
@@ -205,59 +296,5 @@ export class AuthService {
     });
 
     this.outbox.deliverSoon(noticeId);
-  }
-
-  private async createWorkspace(
-    tx: Prisma.TransactionClient,
-    dto: SignupDto,
-    password: string,
-  ): Promise<User> {
-    const { companyName, email, name, locale } = dto;
-    const tenant = await tx.tenant.create({ data: { name: companyName } });
-
-    await tx.tenantSettings.create({
-      data: {
-        tenantId: tenant.id,
-        companyName,
-        billingEmail: dto.billingEmail ?? email,
-        addressLine1: '',
-        city: '',
-        postalCode: '',
-        country: '',
-        defaultCurrency: dto.defaultCurrency?.toUpperCase() ?? 'EUR',
-        paymentTerms: DEFAULT_PAYMENT_TERMS_DAYS,
-      },
-    });
-
-    await startTrial(tx, tenant.id, dto.offer);
-
-    return tx.user.create({
-      data: {
-        email,
-        password,
-        name,
-        locale,
-        role: Role.ADMIN,
-        isOwner: true,
-        tenantId: tenant.id,
-      },
-    });
-  }
-
-  private async audit(
-    tx: Prisma.TransactionClient,
-    user: Pick<User, 'id' | 'tenantId' | 'email'>,
-    action: AuditLogAction,
-  ): Promise<void> {
-    await tx.auditLog.create({
-      data: {
-        tenantId: user.tenantId,
-        actorUserId: user.id,
-        action,
-        entityType: AuditLogEntityType.Auth,
-        entityId: user.id,
-        metadata: { email: user.email },
-      },
-    });
   }
 }

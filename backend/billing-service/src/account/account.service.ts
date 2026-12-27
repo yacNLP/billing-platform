@@ -12,8 +12,11 @@ import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { EmailVerificationService } from '../auth/email-verification.service';
 import { hashPassword, isPasswordValid } from '../auth/password';
-import { isEffectiveOwner } from '../auth/workspace-owner';
+import { Permission, PERMISSIONS, permissionsOf } from '../auth/permissions';
 import { SessionsService } from '../auth/sessions.service';
+import { activeGrant } from '../auth/support-grant';
+import { TwoFactorService, TwoFactorStatus } from '../auth/two-factor.service';
+import { isEffectiveOwner } from '../auth/workspace-owner';
 import type { LoginResponse } from '../auth/types/auth-response.type';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { areEmailsEnabled } from '../config/env';
@@ -31,6 +34,11 @@ export type AccountResponse = {
   name: string | null;
   locale: Locale;
   role: Role;
+  permissions: Permission[];
+  twoFactor: TwoFactorStatus & {
+    /** Nothing else can be done before it is on. */
+    isRequired: boolean;
+  };
   isEmailVerified: boolean;
   /** Waits for its verification: the current address is still used. */
   pendingEmail: string | null;
@@ -62,13 +70,15 @@ export class AccountService {
     private readonly sessions: SessionsService,
     private readonly emailVerification: EmailVerificationService,
     private readonly outbox: EmailOutboxService,
+    private readonly twoFactor: TwoFactorService,
   ) {}
 
   async getAccount(): Promise<AccountResponse> {
     const tenantId = this.tenantContext.getTenantId();
-    const [user, tenant, session] = await Promise.all([
+    const userId = this.tenantContext.getActorUserId();
+    const [user, tenant, session, twoFactor] = await Promise.all([
       this.prisma.user.findUniqueOrThrow({
-        where: { id: this.tenantContext.getActorUserId() },
+        where: { id: userId },
         include: {
           emailVerifications: {
             where: { expiresAt: { gt: new Date() } },
@@ -78,29 +88,44 @@ export class AccountService {
       }),
       this.prisma.tenant.findUniqueOrThrow({
         where: { id: tenantId },
-        include: { settings: { select: { companyName: true } } },
+        include: {
+          settings: { select: { companyName: true } },
+          memberships: { where: { userId } },
+        },
       }),
       this.prisma.userSession.findUniqueOrThrow({
         where: { id: this.tenantContext.getSessionId() },
         select: { supportGrant: true },
       }),
+      this.twoFactor.getStatus(userId),
     ]);
     const pending = user.emailVerifications.find(
       ({ email }) => email !== user.email,
     );
     // The staff keeps its own name in the workspace of a company.
-    const isVisit = user.tenantId !== tenantId;
+    const support = user.isStaff ? activeGrant(session.supportGrant) : null;
+    const [membership] = support ? [] : tenant.memberships;
 
     return {
       id: user.id,
       email: user.email,
       name: user.name,
       locale: toLocale(user.locale),
-      role: isVisit ? 'ADMIN' : user.role,
-      isOwner:
-        !isVisit && (await isEffectiveOwner(this.prisma, tenantId, user)),
+      role: membership?.role ?? 'ADMIN',
+      permissions: membership ? permissionsOf(membership) : [...PERMISSIONS],
+      isOwner: membership
+        ? await isEffectiveOwner(this.prisma, tenantId, membership)
+        : false,
       isStaff: user.isStaff,
-      supportUntil: isVisit ? (session.supportGrant?.expiresAt ?? null) : null,
+      supportUntil: support?.expiresAt ?? null,
+      twoFactor: {
+        ...twoFactor,
+        isRequired:
+          twoFactor.isAvailable &&
+          !twoFactor.isEnabled &&
+          !support &&
+          tenant.requiresTwoFactor,
+      },
       isEmailVerified: user.emailVerifiedAt !== null,
       pendingEmail: pending?.email ?? null,
       workspace: {
@@ -121,11 +146,19 @@ export class AccountService {
         id: true,
         email: true,
         name: true,
-        role: true,
         locale: true,
         emailVerifiedAt: true,
         createdAt: true,
-        tenant: { select: { id: true, name: true } },
+        twoFactor: { select: { confirmedAt: true } },
+        memberships: {
+          orderBy: { id: 'asc' },
+          select: {
+            role: true,
+            isOwner: true,
+            createdAt: true,
+            tenant: { select: { id: true, name: true } },
+          },
+        },
         sessions: {
           orderBy: { id: 'asc' },
           select: {
@@ -164,7 +197,7 @@ export class AccountService {
     const sessionId = this.tenantContext.getSessionId();
     const password = await hashPassword(dto.newPassword);
 
-    const { updated, noticeId } = await this.prisma.$transaction(async (tx) => {
+    const noticeId = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.user.update({
         where: { id: user.id },
         data: { password, tokenVersion: { increment: 1 } },
@@ -183,19 +216,18 @@ export class AccountService {
         where: { userId: user.id, email: { not: user.email } },
       });
       await this.audit(tx, user, AuditLogAction.AuthPasswordChanged);
-      const noticeId = await this.outbox.queue(tx, {
+
+      return this.outbox.queue(tx, {
         tenantId: user.tenantId,
         kind: 'security_notice',
         recipient: user.email,
         ...securityNoticeEmail(toLocale(user.locale), 'password'),
       });
-
-      return { updated, noticeId };
     });
 
     this.outbox.deliverSoon(noticeId);
 
-    return { accessToken: this.sessions.signAccessToken(updated, sessionId) };
+    return { accessToken: await this.sessions.issueAccessToken(sessionId) };
   }
 
   /** The address changes once the link sent to the new one is opened. */
@@ -301,7 +333,8 @@ export class AccountService {
     this.outbox.deliverSoon(emailId);
   }
 
-  private async getUserWithPassword(password: string): Promise<User> {
+  /** Of the signed in user, who gives it again before a sensitive change. */
+  async getUserWithPassword(password: string): Promise<User> {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: this.tenantContext.getActorUserId() },
     });

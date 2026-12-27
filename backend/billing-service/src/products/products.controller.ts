@@ -15,8 +15,7 @@ import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductsQueryDto } from './dto/products-query.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Roles } from 'src/auth/roles.decorator';
-import { Role } from 'src/auth/role.enum';
+import { Requires } from 'src/auth/requires.decorator';
 
 @ApiTags('products')
 @ApiBearerAuth()
@@ -24,7 +23,7 @@ import { Role } from 'src/auth/role.enum';
 export class ProductsController {
   constructor(private readonly service: ProductsService) {}
 
-  @Roles(Role.ADMIN)
+  @Requires('catalog.manage')
   @Post()
   create(@Body() dto: CreateProductDto) {
     return this.service.create(dto);
@@ -40,13 +39,13 @@ export class ProductsController {
     return this.service.findOne(id);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('catalog.manage')
   @Patch(':id')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateProductDto) {
     return this.service.update(id, dto);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('catalog.manage')
   @Delete(':id')
   @HttpCode(204)
   remove(@Param('id', ParseIntPipe) id: number) {

@@ -13,8 +13,7 @@ import {
 import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AllowedWhenReadOnly } from '../auth/access.decorators';
-import { Role } from 'src/auth/role.enum';
-import { Roles } from 'src/auth/roles.decorator';
+import { Requires } from 'src/auth/requires.decorator';
 import { CancelMoneyDto } from '../payments/dto/cancel-money.dto';
 import { CreateRefundDto } from '../payments/dto/create-refund.dto';
 import { RefundsService } from '../payments/refunds.service';
@@ -44,7 +43,7 @@ export class InvoicesController {
     private readonly refundsService: RefundsService,
   ) {}
 
-  @Roles(Role.ADMIN)
+  @Requires('invoices.manage')
   @Post()
   create(@Body() dto: CreateInvoiceDto) {
     return this.invoicesService.create(dto);
@@ -54,8 +53,6 @@ export class InvoicesController {
   findAll(@Query() query: InvoicesQueryDto) {
     return this.invoicesService.findAll(query);
   }
-
-  @Roles(Role.ADMIN, Role.USER)
   @Get(':id/pdf')
   async downloadPdf(
     @Param('id', ParseIntPipe) id: number,
@@ -76,13 +73,13 @@ export class InvoicesController {
     );
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('customers.contact')
   @Post(':id/send-email')
   sendEmail(@Param('id', ParseIntPipe) id: number) {
     return this.invoiceEmailService.sendInvoiceEmail(id);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('customers.contact')
   @Get(':id/emails')
   findEmails(@Param('id', ParseIntPipe) id: number) {
     return this.invoiceEmailService.findEmails(id);
@@ -98,7 +95,7 @@ export class InvoicesController {
     return this.regularizationService.findForInvoice(id);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('invoices.manage')
   @Patch(':id/regularization')
   resolveRegularization(
     @Param('id', ParseIntPipe) id: number,
@@ -108,7 +105,7 @@ export class InvoicesController {
   }
 
   /** Computes the VAT of a credit note without creating it. */
-  @Roles(Role.ADMIN)
+  @Requires('invoices.manage')
   @HttpCode(200)
   @Post(':id/credit-notes/preview')
   previewCreditNote(
@@ -118,7 +115,7 @@ export class InvoicesController {
     return this.creditNotesService.preview(id, dto);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('invoices.manage')
   @Post(':id/credit-notes')
   createCreditNote(
     @Param('id', ParseIntPipe) id: number,
@@ -127,7 +124,7 @@ export class InvoicesController {
     return this.creditNotesService.create(id, dto);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('payments.manage')
   // The money due to a customer does not wait.
   @AllowedWhenReadOnly()
   @Post(':id/refunds')
@@ -138,7 +135,7 @@ export class InvoicesController {
     return this.refundsService.create(id, dto);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('payments.manage')
   @Patch(':id/refunds/:refundId/cancel')
   cancelRefund(
     @Param('id', ParseIntPipe) id: number,
@@ -148,19 +145,19 @@ export class InvoicesController {
     return this.refundsService.cancel(id, refundId, dto);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('payments.manage')
   @Patch(':id/paid')
   markAsPaid(@Param('id', ParseIntPipe) id: number) {
     return this.invoicesService.markAsPaid(id);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('invoices.manage')
   @Patch(':id/void')
   markAsVoid(@Param('id', ParseIntPipe) id: number) {
     return this.invoicesService.markAsVoid(id);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('invoices.manage')
   @Patch(':id/overdue')
   markAsOverdue(@Param('id', ParseIntPipe) id: number) {
     return this.invoicesService.markAsOverdue(id);

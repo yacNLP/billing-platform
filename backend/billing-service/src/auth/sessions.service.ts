@@ -9,7 +9,9 @@ import { createHmac } from 'crypto';
 import { Prisma, User } from '@prisma/client';
 import { PrismaService } from '../prisma.service';
 import { getJwtSecret } from './jwt-secret';
+import { PERMISSIONS, permissionsOf } from './permissions';
 import { createSecretToken, hashSecretToken } from './secret-token';
+import { workspaceOf } from './session-workspace';
 import { activeGrant } from './support-grant';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -20,7 +22,7 @@ const MAX_AGE_MS = 30 * DAY_MS;
 /** Two tabs can refresh at once, or a reload can lose the new cookie. */
 const REUSE_GRACE_MS = 30_000;
 
-type SessionUser = Pick<User, 'id' | 'tenantId' | 'role' | 'tokenVersion'>;
+type SessionUser = Pick<User, 'id' | 'tenantId' | 'tokenVersion'>;
 
 export type IssuedSession = {
   accessToken: string;
@@ -28,13 +30,14 @@ export type IssuedSession = {
   refresh: { token: string; expiresAt: Date };
 };
 
-const SESSION_USER = {
-  id: true,
-  tenantId: true,
-  role: true,
-  tokenVersion: true,
-  isStaff: true,
-} satisfies Prisma.UserSelect;
+const WITH_WORKSPACE = {
+  supportGrant: true,
+  user: {
+    select: { id: true, tenantId: true, tokenVersion: true, isStaff: true },
+  },
+} satisfies Prisma.UserSessionInclude;
+
+type Session = Prisma.UserSessionGetPayload<{ include: typeof WITH_WORKSPACE }>;
 
 /**
  * A session is a row that can be revoked. The access token is short-lived and
@@ -50,15 +53,24 @@ export class SessionsService {
     private readonly jwt: JwtService,
   ) {}
 
+  /** In the workspace that the user was in the last time. */
   async open(user: SessionUser, userAgent?: string): Promise<IssuedSession> {
-    const { closedAt } = await this.prisma.tenant.findUniqueOrThrow({
-      where: { id: user.tenantId },
-      select: { closedAt: true },
+    const memberships = await this.prisma.membership.findMany({
+      where: { userId: user.id },
+      orderBy: { id: 'asc' },
+      select: { tenantId: true, tenant: { select: { closedAt: true } } },
     });
+    const open = memberships.filter(({ tenant }) => !tenant.closedAt);
+    const workspace =
+      open.find(({ tenantId }) => tenantId === user.tenantId) ?? open.at(0);
 
-    if (closedAt) {
+    if (!workspace) {
       // Only told to somebody who gave the right password.
-      throw new ForbiddenException('This workspace is closed');
+      throw new ForbiddenException(
+        memberships.length > 0
+          ? 'This workspace is closed'
+          : 'You are not a member of any workspace',
+      );
     }
 
     const { token, tokenHash } = createSecretToken();
@@ -78,16 +90,18 @@ export class SessionsService {
       this.prisma.userSession.create({
         data: {
           userId: user.id,
+          tenantId: workspace.tenantId,
           tokenHash,
           tokenVersion: user.tokenVersion,
           expiresAt,
           userAgent: userAgent?.slice(0, 300),
         },
+        include: WITH_WORKSPACE,
       }),
     ]);
 
     return {
-      accessToken: this.signAccessToken(user, session.id),
+      accessToken: await this.signFor(session),
       refresh: { token, expiresAt },
     };
   }
@@ -97,7 +111,7 @@ export class SessionsService {
     const next = nextToken(token);
     const session = await this.prisma.userSession.findFirst({
       where: { OR: [{ tokenHash }, { previousTokenHash: tokenHash }] },
-      include: { supportGrant: true, user: { select: SESSION_USER } },
+      include: WITH_WORKSPACE,
     });
     const now = new Date();
 
@@ -110,13 +124,7 @@ export class SessionsService {
       throw new UnauthorizedException('Invalid session');
     }
 
-    const support = session.user.isStaff
-      ? activeGrant(session.supportGrant)
-      : null;
-    const accessToken = this.signAccessToken(
-      support ? inSupport(session.user, support.tenantId) : session.user,
-      session.id,
-    );
+    const accessToken = await this.signFor(session);
 
     if (session.tokenHash === tokenHash) {
       const expiresAt = new Date(
@@ -189,20 +197,42 @@ export class SessionsService {
     });
   }
 
-  signAccessToken(user: SessionUser, sessionId: number): string {
+  /** After a change of the session: its workspace, its version, the support. */
+  async issueAccessToken(id: number): Promise<string> {
+    return this.signFor(
+      await this.prisma.userSession.findUniqueOrThrow({
+        where: { id },
+        include: WITH_WORKSPACE,
+      }),
+    );
+  }
+
+  /** The guards read the rights again: those of the token are for the screens. */
+  private async signFor(session: Session): Promise<string> {
+    const { user } = session;
+    // The staff reads the workspace of a company as an admin.
+    const support = user.isStaff ? activeGrant(session.supportGrant) : null;
+    const tenantId = support?.tenantId ?? workspaceOf(session);
+    const membership = support
+      ? null
+      : await this.prisma.membership.findFirst({
+          where: { userId: user.id, tenantId, tenant: { closedAt: null } },
+        });
+
+    if (!support && !membership) {
+      throw new UnauthorizedException('Invalid session');
+    }
+
     return this.jwt.sign({
       sub: user.id,
-      sid: sessionId,
-      tenantId: user.tenantId,
-      role: user.role,
-      tokenVersion: user.tokenVersion,
+      sid: session.id,
+      tenantId,
+      role: membership?.role ?? 'ADMIN',
+      permissions: membership ? permissionsOf(membership) : PERMISSIONS,
+      // Not that of the user, which a new password may have just changed.
+      tokenVersion: session.tokenVersion,
     });
   }
-}
-
-/** The staff in the workspace of a company, which it reads as an admin. */
-export function inSupport(user: SessionUser, tenantId: number): SessionUser {
-  return { ...user, tenantId, role: 'ADMIN' };
 }
 
 /**

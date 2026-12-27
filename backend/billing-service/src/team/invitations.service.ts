@@ -10,6 +10,12 @@ import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { EmailVerificationService } from '../auth/email-verification.service';
+import {
+  addedTo,
+  describeRights,
+  Permission,
+  rightsOf,
+} from '../auth/permissions';
 import { createSecretToken } from '../auth/secret-token';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
@@ -25,6 +31,7 @@ export type InvitationResponse = {
   id: number;
   email: string;
   role: Role;
+  extraPermissions: Permission[];
   sentAt: Date;
   expiresAt: Date;
   isExpired: boolean;
@@ -62,7 +69,7 @@ export class InvitationsService {
 
   async create({
     email,
-    role,
+    ...rights
   }: CreateInvitationDto): Promise<SentInvitationResponse> {
     const tenantId = this.tenantContext.getTenantId();
     await this.emailVerification.assertVerified(
@@ -73,8 +80,14 @@ export class InvitationsService {
       async (tx) => {
         await lockTenant(tx, tenantId);
 
-        if ((await tx.user.count({ where: { email } })) > 0) {
-          throw new ConflictException('Email already registered');
+        // Nothing is said about an account that has nothing to do with this
+        // workspace: its owner joins with it.
+        if (
+          (await tx.membership.count({
+            where: { tenantId, user: { email } },
+          })) > 0
+        ) {
+          throw new ConflictException('This person is already in the team');
         }
 
         if ((await tx.invitation.count({ where: { tenantId, email } })) > 0) {
@@ -95,7 +108,7 @@ export class InvitationsService {
           data: {
             tenantId,
             email,
-            role,
+            ...rightsOf(rights),
             tokenHash,
             expiresAt: expiration(),
             invitedByUserId: this.tenantContext.getActorUserId(),
@@ -157,7 +170,7 @@ export class InvitationsService {
   async revoke(id: number): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await lockTenant(tx, this.tenantContext.getTenantId());
-      const { email, role } = await this.findOrThrow(tx, id);
+      const invitation = await this.findOrThrow(tx, id);
       const { count } = await tx.invitation.deleteMany({ where: { id } });
 
       if (count === 0) {
@@ -169,7 +182,10 @@ export class InvitationsService {
           action: AuditLogAction.TeamInvitationRevoked,
           entityType: AuditLogEntityType.Invitation,
           entityId: id,
-          metadata: { email, role },
+          metadata: {
+            email: invitation.email,
+            ...describeRights(invitation),
+          },
         },
       ]);
     });
@@ -177,9 +193,10 @@ export class InvitationsService {
 
   private async send(
     tx: Prisma.TransactionClient,
-    { id, tenantId, email, role, expiresAt }: Invitation,
+    invitation: Invitation,
     token: string,
   ): Promise<number> {
+    const { id, tenantId, email, role, expiresAt } = invitation;
     const [tenant, inviter] = await Promise.all([
       tx.tenant.findUniqueOrThrow({
         where: { id: tenantId },
@@ -195,7 +212,7 @@ export class InvitationsService {
         action: AuditLogAction.TeamInvitationSent,
         entityType: AuditLogEntityType.Invitation,
         entityId: id,
-        metadata: { email, role },
+        metadata: { email, ...describeRights(invitation) },
       },
     ]);
 
@@ -238,17 +255,14 @@ function expiration(): Date {
   return new Date(Date.now() + VALID_DAYS * DAY_MS);
 }
 
-function toResponse({
-  id,
-  email,
-  role,
-  sentAt,
-  expiresAt,
-}: Invitation): InvitationResponse {
+function toResponse(invitation: Invitation): InvitationResponse {
+  const { id, email, role, sentAt, expiresAt } = invitation;
+
   return {
     id,
     email,
     role,
+    extraPermissions: addedTo(invitation),
     sentAt,
     expiresAt,
     isExpired: expiresAt <= new Date(),

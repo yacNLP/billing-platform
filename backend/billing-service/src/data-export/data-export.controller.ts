@@ -1,8 +1,7 @@
 import { Controller, Get, Header, Query, StreamableFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { HiddenFromSupport } from '../auth/access.decorators';
-import { Role } from '../auth/role.enum';
-import { Roles } from '../auth/roles.decorator';
+import { Requires } from '../auth/requires.decorator';
 import { CsvExportsService } from './csv-exports.service';
 import {
   ExportInvoicesQueryDto,
@@ -13,7 +12,7 @@ import { WorkspaceArchiveService } from './workspace-archive.service';
 /** For the admins only: a file leaves the application with personal data. */
 @ApiTags('exports')
 @ApiBearerAuth()
-@Roles(Role.ADMIN)
+@Requires('data.export')
 @HiddenFromSupport()
 @Controller('exports')
 export class DataExportController {
@@ -41,6 +40,7 @@ export class DataExportController {
   }
 
   @Header('Cache-Control', 'no-store')
+  @Requires('workspace.manage')
   @Get('workspace')
   workspace(): Promise<StreamableFile> {
     return this.archive.create();

@@ -32,41 +32,36 @@ async function main() {
     });
   }
 
-  const existingAdmin = await prisma.user.findUnique({
+  const tenantId = tenant.id;
+  const existing = await prisma.user.findUnique({
     where: { email: adminEmail },
   });
+  const { id: userId } =
+    existing ??
+    (await prisma.user.create({
+      data: {
+        email: adminEmail,
+        password: await bcrypt.hash(adminPassword, 10),
+        tenantId,
+      },
+    }));
 
-  if (existingAdmin) {
-    if (
-      existingAdmin.role !== Role.ADMIN ||
-      existingAdmin.tenantId !== tenant.id
-    ) {
-      await prisma.user.update({
-        where: { id: existingAdmin.id },
-        data: {
-          emailVerifiedAt: new Date(),
-      role: Role.ADMIN,
-          tenantId: tenant.id,
-        },
-      });
-    }
-
-    console.log(`Admin user already exists: ${adminEmail}`);
-    return;
-  }
-
-  const hashedPassword = await bcrypt.hash(adminPassword, 10);
-
-  await prisma.user.create({
-    data: {
-      email: adminEmail,
-      password: hashedPassword,
-      role: Role.ADMIN,
-      tenantId: tenant.id,
-    },
+  // The other workspaces of the account do not change.
+  await prisma.membership.upsert({
+    where: { tenantId_userId: { tenantId, userId } },
+    create: { tenantId, userId, role: Role.ADMIN },
+    update: { role: Role.ADMIN },
+  });
+  await prisma.user.update({
+    where: { id: userId },
+    data: { tenantId, ...(existing && { emailVerifiedAt: new Date() }) },
   });
 
-  console.log(`Created admin user: ${adminEmail}`);
+  console.log(
+    existing
+      ? `Admin user already exists: ${adminEmail}`
+      : `Created admin user: ${adminEmail}`,
+  );
 }
 
 main()

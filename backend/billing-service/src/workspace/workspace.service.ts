@@ -35,16 +35,17 @@ export class WorkspaceService {
     const tenantId = this.tenantContext.getTenantId();
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: this.tenantContext.getActorUserId() },
-      include: {
-        tenant: { include: { settings: { select: { companyName: true } } } },
-      },
+    });
+    const tenant = await this.prisma.tenant.findUniqueOrThrow({
+      where: { id: tenantId },
+      include: { settings: { select: { companyName: true } } },
     });
 
     if (!(await isPasswordValid(dto.currentPassword, user.password))) {
       throw new BadRequestException('The current password is not correct');
     }
 
-    const name = user.tenant.settings?.companyName ?? user.tenant.name;
+    const name = tenant.settings?.companyName ?? tenant.name;
 
     if (dto.companyName.trim() !== name.trim()) {
       throw new ConflictException(
@@ -60,12 +61,12 @@ export class WorkspaceService {
         where: { id: tenantId },
         data: { closedAt: new Date() },
       });
-      // A sign in at the same time gets a session of the earlier version.
-      await tx.user.updateMany({
-        where: { tenantId },
-        data: { tokenVersion: { increment: 1 } },
-      });
-      await this.sessions.revoke({ user: { tenantId } }, tx);
+      // The members stay signed in to their other workspaces. A session opened at
+      // the same time gives nothing: each request checks that this one is open.
+      await this.sessions.revoke(
+        { OR: [{ tenantId }, { tenantId: null, user: { tenantId } }] },
+        tx,
+      );
       await tx.supportGrant.updateMany({
         where: { tenantId, revokedAt: null },
         data: { revokedAt: new Date() },

@@ -157,16 +157,23 @@ export class WorkspaceArchiveService {
           prisma.tenantSettings.findUniqueOrThrow({ where: { tenantId } }),
         ),
       members: read((args) =>
-        prisma.user.findMany({
+        prisma.membership.findMany({
           ...args,
           select: {
             id: true,
-            email: true,
-            name: true,
             role: true,
-            locale: true,
-            emailVerifiedAt: true,
+            extraPermissions: true,
+            isOwner: true,
             createdAt: true,
+            user: {
+              select: {
+                id: true,
+                email: true,
+                name: true,
+                locale: true,
+                emailVerifiedAt: true,
+              },
+            },
           },
         }),
       ),

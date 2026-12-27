@@ -10,8 +10,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AllowedWhenReadOnly } from '../auth/access.decorators';
-import { Role } from '../auth/role.enum';
-import { Roles } from '../auth/roles.decorator';
+import { Requires } from '../auth/requires.decorator';
 import { InvoiceLinksService } from '../invoices/invoice-links.service';
 import { StripeAccountResponseDto } from '../stripe/dto/stripe-account-response.dto';
 import { StripeAccountService } from '../stripe/stripe-account.service';
@@ -36,14 +35,14 @@ export class OnlinePaymentsController {
     return this.account.find();
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('settings.manage')
   @HttpCode(200)
   @Post('payment-account/onboarding')
   startOnboarding(): Promise<{ url: string }> {
     return this.account.startOnboarding();
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('settings.manage')
   @HttpCode(200)
   @AllowedWhenReadOnly()
   @Post('payment-account/refresh')
@@ -51,28 +50,28 @@ export class OnlinePaymentsController {
     return this.account.refresh();
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('settings.manage')
   @AllowedWhenReadOnly()
   @Delete('payment-account')
   disconnect(): Promise<StripeAccountResponseDto> {
     return this.account.disconnect();
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('customers.contact')
   @HttpCode(200)
   @Post('invoices/:id/payment-link')
   getLink(@Param('id', ParseIntPipe) id: number): Promise<{ url: string }> {
     return this.links.getUrl(id);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('customers.contact')
   @HttpCode(200)
   @Post('invoices/:id/payment-link/renew')
   renewLink(@Param('id', ParseIntPipe) id: number): Promise<{ url: string }> {
     return this.links.renew(id);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('payments.manage')
   @AllowedWhenReadOnly()
   @Post('invoices/:id/online-refunds')
   refund(
@@ -87,7 +86,7 @@ export class OnlinePaymentsController {
     return this.payments.findAutoPay(id);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('payments.manage')
   @HttpCode(204)
   @AllowedWhenReadOnly()
   @Delete('customers/:id/auto-pay')

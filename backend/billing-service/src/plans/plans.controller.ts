@@ -15,8 +15,7 @@ import { CreatePlanDto } from './dto/create-plan.dto';
 import { UpdatePlanDto } from './dto/update-plan.dto';
 import { PlansQueryDto } from './dto/plans-query.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Roles } from 'src/auth/roles.decorator';
-import { Role } from 'src/auth/role.enum';
+import { Requires } from 'src/auth/requires.decorator';
 
 @ApiTags('plans')
 @ApiBearerAuth()
@@ -24,7 +23,7 @@ import { Role } from 'src/auth/role.enum';
 export class PlansController {
   constructor(private readonly plansService: PlansService) {}
 
-  @Roles(Role.ADMIN)
+  @Requires('catalog.manage')
   @Post()
   async create(@Body() dto: CreatePlanDto) {
     return this.plansService.create(dto);
@@ -40,7 +39,7 @@ export class PlansController {
     return this.plansService.findOne(id);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('catalog.manage')
   @Patch(':id')
   async update(
     @Param('id', ParseIntPipe) id: number,
@@ -49,7 +48,7 @@ export class PlansController {
     return this.plansService.update(id, dto);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('catalog.manage')
   @Delete(':id')
   @HttpCode(204)
   async remove(@Param('id', ParseIntPipe) id: number) {

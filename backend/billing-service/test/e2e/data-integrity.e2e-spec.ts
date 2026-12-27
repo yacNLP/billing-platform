@@ -105,7 +105,7 @@ describe('Data integrity e2e', () => {
         ]);
 
         expect(
-          await prisma.user.count({
+          await prisma.membership.count({
             where: { tenantId: owner.tenantId, role: 'ADMIN' },
           }),
         ).toBe(1);

@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
+/** The role and the permissions of the token are for the dashboard: see TenantGuard. */
 export const JwtPayloadSchema = z.object({
   sub: z.number(),
   sid: z.number().int(),
   tenantId: z.number(),
-  role: z.enum(['ADMIN', 'USER']),
   tokenVersion: z.number().int(),
 });
 

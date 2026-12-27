@@ -90,6 +90,8 @@ export class AuditLogsService {
       ...(query.action ? { action: query.action } : {}),
       ...(query.entityType ? { entityType: query.entityType } : {}),
       ...(query.entityId !== undefined ? { entityId: query.entityId } : {}),
+      createdAt: { gte: query.from, lt: query.to },
+      ...(query.actor && actorFilter(query.actor)),
     };
 
     const [total, logs] = await this.prisma.$transaction([
@@ -99,6 +101,7 @@ export class AuditLogsService {
         skip,
         take: pageSize,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        include: { actorUser: { select: { email: true, name: true } } },
       }),
     ]);
 
@@ -109,6 +112,11 @@ export class AuditLogsService {
       entityId: log.entityId,
       metadata: log.metadata,
       actorUserId: log.actorUserId,
+      actor:
+        log.actorUser ??
+        (log.deletedActorEmail
+          ? { name: null, email: log.deletedActorEmail }
+          : null),
       createdAt: log.createdAt,
     }));
 
@@ -120,4 +128,15 @@ export class AuditLogsService {
       totalPages: Math.ceil(total / pageSize),
     };
   }
+}
+
+function actorFilter(search: string): Prisma.AuditLogWhereInput {
+  const contains = { contains: search, mode: 'insensitive' } as const;
+
+  return {
+    OR: [
+      { actorUser: { OR: [{ email: contains }, { name: contains }] } },
+      { deletedActorEmail: contains },
+    ],
+  };
 }

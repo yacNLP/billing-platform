@@ -9,8 +9,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Role } from 'src/auth/role.enum';
-import { Roles } from 'src/auth/roles.decorator';
+import { Requires } from 'src/auth/requires.decorator';
 import { CancelMoneyDto } from './dto/cancel-money.dto';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { PaymentsQueryDto } from './dto/payments-query.dto';
@@ -22,13 +21,13 @@ import { PaymentsService } from './payments.service';
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
-  @Roles(Role.ADMIN)
+  @Requires('payments.manage')
   @Post()
   create(@Body() dto: CreatePaymentDto) {
     return this.paymentsService.create(dto);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('payments.manage')
   @Patch(':id/cancel')
   cancel(@Param('id', ParseIntPipe) id: number, @Body() dto: CancelMoneyDto) {
     return this.paymentsService.cancel(id, dto);

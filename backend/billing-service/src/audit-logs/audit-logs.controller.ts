@@ -1,7 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Role } from 'src/auth/role.enum';
-import { Roles } from 'src/auth/roles.decorator';
+import { Requires } from 'src/auth/requires.decorator';
 import { AuditLogsService } from './audit-logs.service';
 import { AuditLogsQueryDto } from './dto/audit-logs-query.dto';
 
@@ -11,7 +10,7 @@ import { AuditLogsQueryDto } from './dto/audit-logs-query.dto';
 export class AuditLogsController {
   constructor(private readonly auditLogsService: AuditLogsService) {}
 
-  @Roles(Role.ADMIN)
+  @Requires('audit.read')
   @Get()
   findAll(@Query() query: AuditLogsQueryDto) {
     return this.auditLogsService.findAll(query);

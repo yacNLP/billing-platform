@@ -17,6 +17,7 @@ import { AcceptInvitationDto } from './dto/accept-invitation.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { SecondFactorDto } from './dto/second-factor.dto';
 import { SignupDto } from './dto/signup.dto';
 import { TokenDto } from './dto/token.dto';
 import { EmailVerificationService } from './email-verification.service';
@@ -32,7 +33,10 @@ import {
 } from './session-cookie';
 import { IssuedSession, SessionsService } from './sessions.service';
 import { TrustedOriginGuard } from './trusted-origin.guard';
-import { LoginResponse } from './types/auth-response.type';
+import type {
+  LoginResponse,
+  SecondFactorResponse,
+} from './types/auth-response.type';
 
 type OkResponse = { ok: true };
 
@@ -54,10 +58,31 @@ export class AuthController {
     @Body() dto: LoginDto,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<LoginResponse> {
+  ): Promise<LoginResponse | SecondFactorResponse> {
     const session = await this.authService.login(
       dto.email,
       dto.password,
+      req.header('user-agent'),
+    );
+
+    if ('secondFactorToken' in session) {
+      res.setHeader('Cache-Control', 'no-store');
+
+      return session;
+    }
+
+    return this.replaceSession(req, res, session);
+  }
+
+  @AuthThrottle('LOGIN')
+  @Post('login/second-factor')
+  async loginWithCode(
+    @Body() dto: SecondFactorDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<LoginResponse> {
+    const session = await this.authService.loginWithCode(
+      dto,
       req.header('user-agent'),
     );
 

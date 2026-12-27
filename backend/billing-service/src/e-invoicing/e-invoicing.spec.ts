@@ -9,7 +9,7 @@ import { splitByRate } from './collected-amounts';
 import { parseLifecycle } from './lifecycle';
 import { missingItems } from './readiness';
 import { routingOf } from './routing';
-import { open, seal } from './secret-box';
+import { open, seal } from '../common/secret-box';
 
 /** Whole files are checked with the official rules: see docs/e-invoicing.md. */
 describe('electronic invoice', () => {

@@ -8,15 +8,15 @@ export async function countUsage(
   tx: Prisma.TransactionClient,
   tenantId: number,
 ): Promise<WorkspaceUsage> {
-  const [customers, users, invitations] = await Promise.all([
+  const [customers, memberships, invitations] = await Promise.all([
     tx.customer.count({ where: { tenantId, anonymizedAt: null } }),
-    tx.user.count({ where: { tenantId } }),
+    tx.membership.count({ where: { tenantId } }),
     tx.invitation.count({
       where: { tenantId, expiresAt: { gt: new Date() } },
     }),
   ]);
 
-  return { customers, members: users + invitations };
+  return { customers, members: memberships + invitations };
 }
 
 /**

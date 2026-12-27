@@ -37,21 +37,26 @@ export class WorkspacePlanService {
 
   async find(): Promise<WorkspacePlanResponse> {
     const tenantId = this.tenantContext.getTenantId();
-    const [plan, usage, publicOffers, user] = await Promise.all([
+    const [plan, usage, publicOffers, member] = await Promise.all([
       this.prisma.workspacePlan.findUnique({
         where: { tenantId },
         include: { offer: true },
       }),
       countUsage(this.prisma, tenantId),
       this.offers.findPublic(),
-      this.prisma.user.findUniqueOrThrow({
-        where: { id: this.tenantContext.getActorUserId() },
-        select: { isOwner: true, role: true, tenantId: true },
+      // None for the staff that reads the workspace.
+      this.prisma.membership.findUnique({
+        where: {
+          tenantId_userId: {
+            tenantId,
+            userId: this.tenantContext.getActorUserId(),
+          },
+        },
       }),
     ]);
     const isOwner =
-      user.tenantId === tenantId &&
-      (await isEffectiveOwner(this.prisma, tenantId, user));
+      member !== null &&
+      (await isEffectiveOwner(this.prisma, tenantId, member));
     const hasSubscription = Boolean(plan?.stripeSubscriptionId);
 
     return {

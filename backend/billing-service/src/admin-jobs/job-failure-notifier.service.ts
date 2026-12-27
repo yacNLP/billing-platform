@@ -39,7 +39,10 @@ export class JobFailureNotifier {
       }
 
       const admins = await this.prisma.user.findMany({
-        where: { tenantId, role: 'ADMIN', emailVerifiedAt: { not: null } },
+        where: {
+          memberships: { some: { tenantId, role: 'ADMIN' } },
+          emailVerifiedAt: { not: null },
+        },
         select: { email: true, locale: true },
       });
 

@@ -7,10 +7,12 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { getTwoFactorKey } from '../config/env';
 import { PrismaService } from '../prisma.service';
 import {
   ALLOWED_IN_SUPPORT_KEY,
   ALLOWED_WHEN_READ_ONLY_KEY,
+  ALLOWED_WITHOUT_TWO_FACTOR_KEY,
   HIDDEN_FROM_SUPPORT_KEY,
   OWNER_ONLY_KEY,
   STAFF_ONLY_KEY,
@@ -48,6 +50,19 @@ export class AccessGuard implements CanActivate {
 
     if (has(STAFF_ONLY_KEY) && !user.isStaff) {
       return false;
+    }
+
+    // Who reaches every company, or a workspace that asks for it. Not asked on a
+    // server that does not offer it: nobody could turn it on.
+    if (
+      !user.hasTwoFactor &&
+      (has(STAFF_ONLY_KEY) ||
+        (user.isTwoFactorRequired && !has(ALLOWED_WITHOUT_TWO_FACTOR_KEY))) &&
+      getTwoFactorKey()
+    ) {
+      throw new ForbiddenException(
+        'Turn on two-factor authentication in your account first',
+      );
     }
 
     if (user.supportGrantId) {

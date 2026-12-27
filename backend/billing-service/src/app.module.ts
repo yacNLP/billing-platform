@@ -32,7 +32,7 @@ import { ApiExceptionFilter } from './common/filters/api-exception.filter';
 import { JwtAuthGuard } from './auth/jwt.guard';
 import { UserThrottlerGuard } from './auth/user-throttler.guard';
 import { TenantGuard } from './common/tenant/tenant.guard';
-import { RolesGuard } from './auth/roles.guard';
+import { PermissionsGuard } from './auth/permissions.guard';
 import { AccessGuard } from './auth/access.guard';
 import { PlatformModule } from './platform/platform.module';
 import { WorkspacePlanModule } from './workspace-plan/workspace-plan.module';
@@ -87,7 +87,7 @@ import { WorkspacePlanModule } from './workspace-plan/workspace-plan.module';
     },
     {
       provide: APP_GUARD,
-      useClass: RolesGuard,
+      useClass: PermissionsGuard,
     },
     {
       provide: APP_GUARD,

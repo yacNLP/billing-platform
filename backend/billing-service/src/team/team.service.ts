@@ -10,6 +10,8 @@ import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { hashPassword, isPasswordValid } from '../auth/password';
+import { addedTo, describeRights, rightsOf } from '../auth/permissions';
+import { SessionsService } from '../auth/sessions.service';
 import { isEffectiveOwner } from '../auth/workspace-owner';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
@@ -19,8 +21,23 @@ import { toLocale } from '../email/email-template';
 import { PrismaService } from '../prisma.service';
 import { assertWithinLimits } from '../workspace-plan/workspace-limits';
 import { CreateTeamMemberDto } from './dto/create-team-member.dto';
+import { MemberRightsDto } from './dto/member-rights.dto';
 import { TeamMemberResponse } from './dto/team-member-response.type';
-import { UpdateTeamMemberRoleDto } from './dto/update-team-member-role.dto';
+
+const WITH_USER = {
+  user: {
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      locale: true,
+      tenantId: true,
+      twoFactor: { select: { confirmedAt: true } },
+    },
+  },
+} satisfies Prisma.MembershipInclude;
+
+type Member = Prisma.MembershipGetPayload<{ include: typeof WITH_USER }>;
 
 @Injectable()
 export class TeamService {
@@ -29,17 +46,19 @@ export class TeamService {
     private readonly tenantContext: TenantContext,
     private readonly auditLogs: AuditLogsService,
     private readonly outbox: EmailOutboxService,
+    private readonly sessions: SessionsService,
   ) {}
 
   async findMembers(): Promise<TeamMemberResponse[]> {
     const tenantId = this.tenantContext.getTenantId();
 
-    const members = await this.prisma.user.findMany({
+    const members = await this.prisma.membership.findMany({
       where: { tenantId },
-      orderBy: [{ role: 'asc' }, { createdAt: 'asc' }],
+      include: WITH_USER,
+      orderBy: [{ role: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
     });
 
-    return members.map((member) => this.toResponse(member));
+    return members.map(toResponse);
   }
 
   async createMember(dto: CreateTeamMemberDto): Promise<TeamMemberResponse> {
@@ -51,30 +70,26 @@ export class TeamService {
       const member = await this.prisma.$transaction(async (tx) => {
         await lockTenant(tx, tenantId);
         await assertWithinLimits(tx, tenantId, { members: 1 });
-        const member = await tx.user.create({
-          data: {
-            email,
-            password: hashedPassword,
-            role: dto.role,
-            tenantId,
-          },
+        const { id: userId } = await tx.user.create({
+          data: { email, password: hashedPassword, tenantId },
+        });
+        const member = await tx.membership.create({
+          data: { tenantId, userId, ...rightsOf(dto) },
+          include: WITH_USER,
         });
         await this.auditLogs.recordIn(tx, [
           {
             action: AuditLogAction.TeamMemberCreated,
             entityType: AuditLogEntityType.TeamMember,
-            entityId: member.id,
-            metadata: {
-              email: member.email,
-              role: member.role,
-            },
+            entityId: userId,
+            metadata: { email, ...describeRights(member) },
           },
         ]);
 
         return member;
       });
 
-      return this.toResponse(member);
+      return toResponse(member);
     } catch (error: unknown) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -89,7 +104,7 @@ export class TeamService {
 
   async updateMemberRole(
     id: number,
-    dto: UpdateTeamMemberRoleDto,
+    dto: MemberRightsDto,
   ): Promise<TeamMemberResponse> {
     const tenantId = this.tenantContext.getTenantId();
 
@@ -100,24 +115,27 @@ export class TeamService {
       const member = await this.findMemberOrThrow(tx, id, tenantId);
 
       if (member.role === Role.ADMIN && dto.role !== Role.ADMIN) {
-        await this.ensureAnotherAdminExists(tx, member.id, tenantId);
+        await this.ensureAnotherAdminExists(tx, id, tenantId);
         assertNotOwner(member);
       }
 
-      const updated = await tx.user.update({
-        where: { id: member.id, tenantId },
-        data: { role: dto.role },
+      const updated = await tx.membership.update({
+        where: { id: member.id },
+        data: rightsOf(dto),
+        include: WITH_USER,
       });
 
       await this.auditLogs.recordIn(tx, [
         {
           action: AuditLogAction.TeamMemberRoleUpdated,
           entityType: AuditLogEntityType.TeamMember,
-          entityId: updated.id,
+          entityId: id,
           metadata: {
-            email: updated.email,
+            email: updated.user.email,
             fromRole: member.role,
             toRole: updated.role,
+            fromPermissions: addedTo(member),
+            toPermissions: addedTo(updated),
           },
         },
       ]);
@@ -125,7 +143,7 @@ export class TeamService {
       return updated;
     });
 
-    return this.toResponse(updated);
+    return toResponse(updated);
   }
 
   /** The next owner is an admin of the workspace, who knows it. */
@@ -154,12 +172,12 @@ export class TeamService {
         );
       }
 
-      await tx.user.updateMany({
+      await tx.membership.updateMany({
         where: { tenantId, isOwner: true },
         data: { isOwner: false },
       });
-      await tx.user.update({
-        where: { id: next.id, tenantId },
+      await tx.membership.update({
+        where: { id: next.id },
         data: { isOwner: true },
       });
       await this.auditLogs.recordIn(tx, [
@@ -167,7 +185,7 @@ export class TeamService {
           action: AuditLogAction.WorkspaceOwnerChanged,
           entityType: AuditLogEntityType.Workspace,
           entityId: tenantId,
-          metadata: { fromEmail: actor.email, toEmail: next.email },
+          metadata: { fromEmail: actor.email, toEmail: next.user.email },
         },
       ]);
 
@@ -175,7 +193,7 @@ export class TeamService {
         tenantId,
         kind: 'security_notice',
         recipient: actor.email,
-        ...ownershipEmail(toLocale(actor.locale), next.email),
+        ...ownershipEmail(toLocale(actor.locale), next.user.email),
       });
     });
 
@@ -190,7 +208,7 @@ export class TeamService {
     return isEffectiveOwner(
       tx,
       tenantId,
-      await tx.user.findUniqueOrThrow({ where: { id: userId } }),
+      await this.findMemberOrThrow(tx, userId, tenantId),
     );
   }
 
@@ -202,28 +220,64 @@ export class TeamService {
       await lockTenant(tx, tenantId);
       const member = await this.findMemberOrThrow(tx, id, tenantId);
 
-      if (member.id === actorUserId) {
+      if (id === actorUserId) {
         throw new BadRequestException('You cannot delete yourself');
       }
 
       if (member.role === Role.ADMIN) {
-        await this.ensureAnotherAdminExists(tx, member.id, tenantId);
+        await this.ensureAnotherAdminExists(tx, id, tenantId);
       }
 
       assertNotOwner(member);
 
-      await tx.user.delete({ where: { id: member.id, tenantId } });
+      await this.removeMembership(tx, member);
       await this.auditLogs.recordIn(tx, [
         {
           action: AuditLogAction.TeamMemberDeleted,
           entityType: AuditLogEntityType.TeamMember,
-          entityId: member.id,
-          metadata: {
-            email: member.email,
-            role: member.role,
-          },
+          entityId: id,
+          metadata: { email: member.user.email, ...describeRights(member) },
         },
       ]);
+    });
+  }
+
+  /**
+   * The account goes with its last workspace. Until then it only leaves this one,
+   * and what the person does elsewhere is not touched.
+   */
+  private async removeMembership(
+    tx: Prisma.TransactionClient,
+    { id, tenantId, user }: Member,
+  ): Promise<void> {
+    // An invitation accepted at the same time waits, or is seen below.
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${user.id} FOR UPDATE`;
+    await tx.membership.delete({ where: { id } });
+    const other = await tx.membership.findFirst({
+      where: { userId: user.id },
+      orderBy: { id: 'asc' },
+    });
+
+    if (!other) {
+      await tx.auditLog.updateMany({
+        where: { actorUserId: user.id },
+        data: { deletedActorEmail: user.email },
+      });
+      await tx.user.delete({ where: { id: user.id } });
+      return;
+    }
+
+    // Before the change below, which a session of an older version relies on.
+    await this.sessions.revoke(
+      {
+        userId: user.id,
+        OR: [{ tenantId }, { tenantId: null, user: { tenantId } }],
+      },
+      tx,
+    );
+    await tx.user.updateMany({
+      where: { id: user.id, tenantId },
+      data: { tenantId: other.tenantId },
     });
   }
 
@@ -231,9 +285,10 @@ export class TeamService {
     tx: Prisma.TransactionClient,
     id: number,
     tenantId: number,
-  ) {
-    const member = await tx.user.findFirst({
-      where: { id, tenantId },
+  ): Promise<Member> {
+    const member = await tx.membership.findUnique({
+      where: { tenantId_userId: { tenantId, userId: id } },
+      include: WITH_USER,
     });
 
     if (!member) {
@@ -248,11 +303,11 @@ export class TeamService {
     currentAdminId: number,
     tenantId: number,
   ): Promise<void> {
-    const otherAdminCount = await tx.user.count({
+    const otherAdminCount = await tx.membership.count({
       where: {
         tenantId,
         role: Role.ADMIN,
-        id: { not: currentAdminId },
+        userId: { not: currentAdminId },
       },
     });
 
@@ -260,24 +315,21 @@ export class TeamService {
       throw new ForbiddenException('At least one admin is required');
     }
   }
+}
 
-  private toResponse(member: {
-    id: number;
-    name: string | null;
-    email: string;
-    role: Role;
-    isOwner: boolean;
-    createdAt: Date;
-  }): TeamMemberResponse {
-    return {
-      id: member.id,
-      name: member.name,
-      email: member.email,
-      role: member.role,
-      isOwner: member.isOwner,
-      createdAt: member.createdAt,
-    };
-  }
+function toResponse(member: Member): TeamMemberResponse {
+  const { createdAt, isOwner, role, user } = member;
+
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role,
+    extraPermissions: addedTo(member),
+    isOwner,
+    hasTwoFactor: Boolean(user.twoFactor?.confirmedAt),
+    createdAt,
+  };
 }
 
 function assertNotOwner({ isOwner }: { isOwner: boolean }): void {

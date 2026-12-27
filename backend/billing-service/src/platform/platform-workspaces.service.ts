@@ -25,11 +25,11 @@ const SUMMARY = {
   closedAt: true,
   settings: { select: { companyName: true } },
   plan: { include: { offer: { select: { id: true, name: true } } } },
-  users: {
+  memberships: {
     where: { OR: [{ isOwner: true }, { role: 'ADMIN' }] },
     orderBy: [{ isOwner: 'desc' }, { id: 'asc' }],
     take: 1,
-    select: { email: true, name: true },
+    select: { user: { select: { email: true, name: true } } },
   },
 } satisfies Prisma.TenantSelect;
 
@@ -59,8 +59,10 @@ export class PlatformWorkspacesService {
             },
           },
           {
-            users: {
-              some: { email: { contains: search, mode: 'insensitive' } },
+            memberships: {
+              some: {
+                user: { email: { contains: search, mode: 'insensitive' } },
+              },
             },
           },
         ],
@@ -301,13 +303,13 @@ function statusFilter(
   }
 }
 
-function toSummary({ plan, settings, users, ...tenant }: Summary) {
+function toSummary({ memberships, plan, settings, ...tenant }: Summary) {
   return {
     id: tenant.id,
     name: settings?.companyName ?? tenant.name,
     createdAt: tenant.createdAt,
     closedAt: tenant.closedAt,
-    owner: users[0] ?? null,
+    owner: memberships[0]?.user ?? null,
     plan: {
       ...getWorkspaceAccess(plan),
       status: plan?.status ?? ('PILOT' as const),

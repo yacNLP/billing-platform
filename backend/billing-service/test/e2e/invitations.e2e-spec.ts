@@ -156,8 +156,9 @@ describe('Team invitations e2e', () => {
     await preview(second).expect(200);
   });
 
-  it('refuses a person who has an account, or is already invited', async () => {
-    const { email } = await signUp(server);
+  it('refuses a person who is in the team, or already invited', async () => {
+    // An account elsewhere can join: see several-workspaces.e2e-spec.ts.
+    const { email } = await workspace.addMember('USER');
     await workspace.admin
       .post('/team/invitations', { email, role: 'USER' })
       .expect(409);

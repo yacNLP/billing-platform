@@ -140,8 +140,8 @@ export async function seedTestData() {
       email: 'admin@test.com',
       password: passwordHash,
       emailVerifiedAt: new Date(),
-      role: Role.ADMIN,
       tenantId: tenant1.id,
+      memberships: { create: { tenantId: tenant1.id, role: Role.ADMIN } },
     },
   });
 
@@ -152,8 +152,8 @@ export async function seedTestData() {
       email: 'user@test.com',
       password: passwordHash,
       emailVerifiedAt: new Date(),
-      role: Role.USER,
       tenantId: tenant1.id,
+      memberships: { create: { tenantId: tenant1.id, role: Role.USER } },
     },
   });
 
@@ -165,8 +165,8 @@ export async function seedTestData() {
       email: 'admin2@test.com',
       password: passwordHash,
       emailVerifiedAt: new Date(),
-      role: Role.ADMIN,
       tenantId: tenant2.id,
+      memberships: { create: { tenantId: tenant2.id, role: Role.ADMIN } },
     },
   });
 }

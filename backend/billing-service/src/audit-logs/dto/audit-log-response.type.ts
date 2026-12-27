@@ -7,5 +7,7 @@ export type AuditLogResponse = {
   entityId: number | null;
   metadata: Prisma.JsonValue;
   actorUserId: number | null;
+  /** Null for the automatic work, and for what a customer does. */
+  actor: { name: string | null; email: string } | null;
   createdAt: Date;
 };

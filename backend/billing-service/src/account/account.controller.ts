@@ -12,7 +12,10 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthThrottle } from '../auth/auth-throttle.decorator';
-import { AllowedWhenReadOnly } from '../auth/access.decorators';
+import {
+  AllowedWhenReadOnly,
+  AllowedWithoutTwoFactor,
+} from '../auth/access.decorators';
 import type { LoginResponse } from '../auth/types/auth-response.type';
 import {
   AccountResponse,
@@ -26,6 +29,7 @@ import { UpdateAccountDto } from './dto/update-account.dto';
 @ApiTags('account')
 @ApiBearerAuth()
 @AllowedWhenReadOnly()
+@AllowedWithoutTwoFactor()
 @Controller('account')
 export class AccountController {
   constructor(private readonly accountService: AccountService) {}

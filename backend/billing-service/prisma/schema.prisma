@@ -38,8 +38,13 @@ enum PaymentStatus {
   FAILED
 }
 
+// What each one can do: src/auth/permissions.ts.
 enum Role {
   ADMIN
+  BILLING
+  ACCOUNTANT
+  SUPPORT
+  // Only reads.
   USER
 }
 generator client {
@@ -606,9 +611,13 @@ model Tenant {
   createdAt DateTime @default(now())
   // Nobody signs in and nothing is billed any more. The data is kept.
   closedAt  DateTime?
+  // Its members do nothing before they turn on two-factor authentication.
+  requiresTwoFactor Boolean @default(false)
 
   settings      TenantSettings?
   users         User[]
+  memberships Membership[]
+  userSessions UserSession[]
   customers     Customer[]
   products      Product[]
   plans         Plan[]
@@ -729,7 +738,8 @@ model User {
   id        Int      @id @default(autoincrement())
   email     String   @unique
   password  String
-  role      Role   @default(USER)
+  // Moved to Membership. Only kept for the versions before it.
+  role      Role   @default(USER) @ignore
   // Incremented by a password change: tokens of an earlier version are rejected.
   tokenVersion Int @default(0)
   name            String?   @db.VarChar(100)
@@ -737,14 +747,16 @@ model User {
   locale          String    @default("fr") @db.VarChar(2)
   // Null until the user opens the link sent to the address.
   emailVerifiedAt DateTime?
-  // The one who pays for the workspace, closes it and names the next owner. One
-  // for a workspace, which the database guarantees.
-  isOwner         Boolean   @default(false)
+  // Moved to Membership, like the role.
+  isOwner         Boolean   @default(false) @ignore
   // Works for RevenueOps: opens the internal administration. Never set by the API.
   isStaff         Boolean   @default(false)
 
+  // The workspace opened at the next sign in: the last one that was used.
   tenantId  Int
   tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  memberships Membership[]
+  twoFactor   TwoFactor?
 
   auditLogs AuditLog[]
   passwordResetTokens PasswordResetToken[]
@@ -790,6 +802,8 @@ model AuditLog {
 
   actorUserId Int?
   actorUser   User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  // Written when the account is deleted: the log still says who did it.
+  deletedActorEmail String?
 
   action      String
   entityType  String
@@ -803,6 +817,55 @@ model AuditLog {
   @@index([actorUserId])
 }
 
+// A person in a workspace. The same account can be in several ones.
+model Membership {
+  id       Int    @id @default(autoincrement())
+  tenantId Int
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId   Int
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  role             Role
+  // On top of those of the role: see src/auth/permissions.ts.
+  extraPermissions String[] @default([])
+  // The one who pays for the workspace, closes it and names the next owner. One
+  // for a workspace, which the database guarantees.
+  isOwner          Boolean  @default(false)
+  createdAt        DateTime @default(now())
+
+  @@unique([tenantId, userId])
+  @@index([userId])
+}
+
+// The second step of the sign in: the codes of an application (RFC 6238).
+model TwoFactor {
+  userId Int  @id
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Encrypted with TWO_FACTOR_SECRET_KEY.
+  secret       String
+  // Null until the user gave a first code: nothing is asked before.
+  confirmedAt  DateTime?
+  // The period of the last code accepted: a code works once.
+  lastStep     Int       @default(0)
+  failures     Int       @default(0)
+  blockedUntil DateTime?
+  createdAt    DateTime  @default(now())
+
+  recoveryCodes RecoveryCode[]
+}
+
+// Replaces the application once, when the phone is lost. Only its hash is here.
+model RecoveryCode {
+  id       Int       @id @default(autoincrement())
+  userId   Int
+  owner    TwoFactor @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  codeHash String
+  usedAt   DateTime?
+
+  @@unique([userId, codeHash])
+}
+
 // A signed in browser. Its refresh token is in a cookie, only its hash is here.
 model UserSession {
   id     Int  @id @default(autoincrement())
@@ -814,6 +877,11 @@ model UserSession {
   // few seconds. Later, it was stolen.
   previousTokenHash String?   @unique
   refreshedAt       DateTime  @default(now())
+  // The workspace that it is in. Null for the sessions of an older version: the
+  // one of the user.
+  tenantId Int?
+  tenant   Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+
   // That of the user when they signed in: a new password ends the session.
   tokenVersion      Int
 
@@ -850,6 +918,7 @@ model Invitation {
 
   email     String
   role      Role
+  extraPermissions String[] @default([])
   tokenHash String   @unique
   expiresAt DateTime
   sentAt    DateTime @default(now())

@@ -40,9 +40,9 @@ describe('Workspace owner e2e', () => {
   }
 
   const ownersOf = async (tenantId: number) =>
-    (await prisma.user.findMany({ where: { tenantId, isOwner: true } })).map(
-      ({ id }) => id,
-    );
+    (
+      await prisma.membership.findMany({ where: { tenantId, isOwner: true } })
+    ).map(({ userId }) => userId);
 
   it('protects the owner from the other admins', async () => {
     const { admin, next, ownerId } = await setUp();
@@ -89,14 +89,17 @@ describe('Workspace owner e2e', () => {
     expect(results.map(({ status }) => status).sort()).toEqual([204, 403]);
     expect(await ownersOf(tenantId)).toHaveLength(1);
     await expect(
-      prisma.user.updateMany({ where: { tenantId }, data: { isOwner: true } }),
+      prisma.membership.updateMany({
+        where: { tenantId },
+        data: { isOwner: true },
+      }),
     ).rejects.toThrow();
   });
 
   it('shares the rights when a workspace has no owner', async () => {
     const { admin, next, tenantId, workspace } = await setUp();
     // As an older version, or a script, leaves it.
-    await prisma.user.updateMany({
+    await prisma.membership.updateMany({
       where: { tenantId },
       data: { isOwner: false },
     });

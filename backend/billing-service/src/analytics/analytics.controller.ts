@@ -10,8 +10,11 @@ import {
 import { MrrReportService } from './mrr-report.service';
 import { RevenueReportService } from './revenue-report.service';
 
+import { Requires } from '../auth/requires.decorator';
+
 @ApiTags('analytics')
 @ApiBearerAuth()
+@Requires('reports.read')
 @Controller('analytics')
 export class AnalyticsController {
   constructor(

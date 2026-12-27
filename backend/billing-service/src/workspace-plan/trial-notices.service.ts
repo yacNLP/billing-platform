@@ -41,9 +41,12 @@ export class TrialNoticesService {
         trialEndsAt: true,
         tenant: {
           select: {
-            users: {
-              where: { isOwner: true, emailVerifiedAt: { not: null } },
-              select: { email: true, locale: true },
+            memberships: {
+              where: {
+                isOwner: true,
+                user: { emailVerifiedAt: { not: null } },
+              },
+              select: { user: { select: { email: true, locale: true } } },
             },
           },
         },
@@ -51,7 +54,7 @@ export class TrialNoticesService {
     });
 
     await processEach(plans, 'trial notice', this.logger, async (plan) => {
-      const [owner] = plan.tenant.users;
+      const owner = plan.tenant.memberships[0]?.user;
 
       if (!owner) {
         return false;

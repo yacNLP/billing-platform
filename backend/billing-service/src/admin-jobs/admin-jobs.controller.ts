@@ -8,8 +8,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Role } from '../auth/role.enum';
-import { Roles } from '../auth/roles.decorator';
+import { Requires } from '../auth/requires.decorator';
 import { SubscriptionBillingService } from '../subscriptions/subscription-billing.service';
 import { JobRunsQueryDto } from './dto/job-runs-query.dto';
 import { RenewDueSubscriptionsDto } from './dto/renew-due-subscriptions.dto';
@@ -17,7 +16,7 @@ import { JobRunsService } from './job-runs.service';
 
 @ApiTags('admin-jobs')
 @ApiBearerAuth()
-@Roles(Role.ADMIN)
+@Requires('jobs.run')
 @Controller('admin/jobs')
 export class AdminJobsController {
   constructor(

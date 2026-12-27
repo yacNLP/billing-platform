@@ -17,6 +17,7 @@ import {
 } from './auth-throttle.config';
 import { getJwtSecret } from './jwt-secret';
 import { SessionsService } from './sessions.service';
+import { TwoFactorService } from './two-factor.service';
 
 @Module({
   imports: [
@@ -54,15 +55,18 @@ import { SessionsService } from './sessions.service';
     InvitationAcceptanceService,
     JwtStrategy,
     SessionsService,
+    TwoFactorService,
   ],
 
   // Expose auth modules to other parts of the app
   exports: [
     EmailVerificationService,
+    InvitationAcceptanceService,
     JwtModule,
     PassportModule,
     SessionsService,
     ThrottlerModule,
+    TwoFactorService,
   ],
 })
 export class AuthModule {}

@@ -10,8 +10,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AllowedWhenReadOnly } from '../auth/access.decorators';
-import { Role } from '../auth/role.enum';
-import { Roles } from '../auth/roles.decorator';
+import { Requires } from '../auth/requires.decorator';
 import { CreateInvitationDto } from './dto/create-invitation.dto';
 import {
   InvitationResponse,
@@ -21,7 +20,7 @@ import {
 
 @ApiTags('team')
 @ApiBearerAuth()
-@Roles(Role.ADMIN)
+@Requires('team.manage')
 @Controller('team/invitations')
 export class InvitationsController {
   constructor(private readonly invitationsService: InvitationsService) {}

@@ -12,6 +12,7 @@ export function validateRuntimeEnv(): void {
   getTrustedProxyHops();
   getStripeConfig();
   getEInvoicingConfig();
+  getTwoFactorKey();
 
   if (process.env.NODE_ENV !== 'production') {
     return;
@@ -144,11 +145,7 @@ export function getEInvoicingConfig(): EInvoicingConfig | null {
   }
 
   const tokenUrl = requireEnv('EINVOICING_TOKEN_URL');
-  const secretKey = Buffer.from(requireEnv('EINVOICING_SECRET_KEY'), 'base64');
-
-  if (secretKey.length !== 32) {
-    throw new Error('EINVOICING_SECRET_KEY must be 32 bytes in base64.');
-  }
+  const secretKey = readSecretKey('EINVOICING_SECRET_KEY');
 
   for (const url of [apiUrl, tokenUrl]) {
     const { protocol } = new URL(url);
@@ -168,6 +165,23 @@ export function getEInvoicingConfig(): EInvoicingConfig | null {
     secretKey,
     isLive: isTrue(process.env.EINVOICING_LIVE_MODE_ENABLED),
   };
+}
+
+/** Null when this server does not offer two-factor authentication. */
+export function getTwoFactorKey(): Buffer | null {
+  return process.env.TWO_FACTOR_SECRET_KEY?.trim()
+    ? readSecretKey('TWO_FACTOR_SECRET_KEY')
+    : null;
+}
+
+function readSecretKey(name: string): Buffer {
+  const key = Buffer.from(requireEnv(name), 'base64');
+
+  if (key.length !== 32) {
+    throw new Error(`${name} must be 32 bytes in base64.`);
+  }
+
+  return key;
 }
 
 /**

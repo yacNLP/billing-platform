@@ -12,17 +12,16 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AllowedWhenReadOnly, OwnerOnly } from '../auth/access.decorators';
 import { AuthThrottle } from '../auth/auth-throttle.decorator';
-import { Role } from '../auth/role.enum';
-import { Roles } from '../auth/roles.decorator';
+import { Requires } from '../auth/requires.decorator';
 import { TransferOwnershipDto } from './dto/transfer-ownership.dto';
 import { CreateTeamMemberDto } from './dto/create-team-member.dto';
+import { MemberRightsDto } from './dto/member-rights.dto';
 import { TeamMemberResponse } from './dto/team-member-response.type';
-import { UpdateTeamMemberRoleDto } from './dto/update-team-member-role.dto';
 import { TeamService } from './team.service';
 
 @ApiTags('team')
 @ApiBearerAuth()
-@Roles(Role.ADMIN)
+@Requires('team.manage')
 @Controller('team/members')
 export class TeamController {
   constructor(private readonly teamService: TeamService) {}
@@ -40,7 +39,7 @@ export class TeamController {
   @Patch(':id/role')
   updateMemberRole(
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: UpdateTeamMemberRoleDto,
+    @Body() dto: MemberRightsDto,
   ): Promise<TeamMemberResponse> {
     return this.teamService.updateMemberRole(id, dto);
   }

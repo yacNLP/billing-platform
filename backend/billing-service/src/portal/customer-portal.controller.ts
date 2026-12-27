@@ -9,8 +9,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AllowedWhenReadOnly } from '../auth/access.decorators';
-import { Role } from '../auth/role.enum';
-import { Roles } from '../auth/roles.decorator';
+import { Requires } from '../auth/requires.decorator';
 import {
   CustomerPortalAccess,
   CustomerPortalService,
@@ -28,14 +27,14 @@ export class CustomerPortalController {
     return this.customerPortal.getAccess(id);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('customers.contact')
   @HttpCode(200)
   @Post()
   sendLink(@Param('id', ParseIntPipe) id: number): Promise<SentPortalLink> {
     return this.customerPortal.sendLink(id);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('customers.contact')
   @AllowedWhenReadOnly()
   @HttpCode(204)
   @Delete()

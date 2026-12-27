@@ -5,6 +5,7 @@ export const STAFF_ONLY_KEY = 'staffOnly';
 export const ALLOWED_WHEN_READ_ONLY_KEY = 'allowedWhenReadOnly';
 export const ALLOWED_IN_SUPPORT_KEY = 'allowedInSupport';
 export const HIDDEN_FROM_SUPPORT_KEY = 'hiddenFromSupport';
+export const ALLOWED_WITHOUT_TWO_FACTOR_KEY = 'allowedWithoutTwoFactor';
 
 /** For the owner of the workspace. */
 export const OwnerOnly = () => SetMetadata(OWNER_ONLY_KEY, true);
@@ -25,3 +26,7 @@ export const AllowedInSupport = () => SetMetadata(ALLOWED_IN_SUPPORT_KEY, true);
 /** What the staff cannot read, even when the company let it in. */
 export const HiddenFromSupport = () =>
   SetMetadata(HIDDEN_FROM_SUPPORT_KEY, true);
+
+/** What a member does before turning on the second step that is asked for. */
+export const AllowedWithoutTwoFactor = () =>
+  SetMetadata(ALLOWED_WITHOUT_TWO_FACTOR_KEY, true);

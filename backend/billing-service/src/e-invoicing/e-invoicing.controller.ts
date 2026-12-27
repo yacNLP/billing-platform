@@ -12,8 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AllowedWhenReadOnly } from '../auth/access.decorators';
-import { Role } from '../auth/role.enum';
-import { Roles } from '../auth/roles.decorator';
+import { Requires } from '../auth/requires.decorator';
 import type { JobSummary } from '../admin-jobs/job-summary.type';
 import { SaveEInvoicingAccountDto } from './dto/e-invoicing-account.dto';
 import type {
@@ -43,21 +42,21 @@ export class EInvoicingController {
     return this.accounts.find();
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('settings.manage')
   @AllowedWhenReadOnly()
   @Put('account')
   save(@Body() dto: SaveEInvoicingAccountDto): Promise<EInvoicingResponse> {
     return this.accounts.save(dto);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('settings.manage')
   @AllowedWhenReadOnly()
   @Delete('account')
   disconnect(): Promise<EInvoicingResponse> {
     return this.accounts.disconnect();
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('invoices.manage')
   @AllowedWhenReadOnly()
   @HttpCode(200)
   @Post('sync')
@@ -75,7 +74,7 @@ export class EInvoicingController {
     return this.download({ kind: 'invoice', id });
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('invoices.manage')
   @AllowedWhenReadOnly()
   @HttpCode(200)
   @Post('invoices/:id/send')
@@ -85,7 +84,7 @@ export class EInvoicingController {
     return this.exchange.send({ kind: 'invoice', id });
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('invoices.manage')
   @AllowedWhenReadOnly()
   @HttpCode(200)
   @Post('invoices/:id/payments/retry')
@@ -105,7 +104,7 @@ export class EInvoicingController {
     return this.download({ kind: 'creditNote', id });
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('invoices.manage')
   @AllowedWhenReadOnly()
   @HttpCode(200)
   @Post('credit-notes/:id/send')

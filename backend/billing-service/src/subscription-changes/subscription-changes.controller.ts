@@ -11,8 +11,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Role } from '../auth/role.enum';
-import { Roles } from '../auth/roles.decorator';
+import { Requires } from '../auth/requires.decorator';
 import { DiscountDto } from '../subscriptions/dto/subscription-price.dto';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import {
@@ -37,7 +36,7 @@ export class SubscriptionChangesController {
     return this.changes.findAll(id);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('subscriptions.manage')
   @Get('changes/preview')
   preview(
     @Param('id', ParseIntPipe) id: number,
@@ -46,7 +45,7 @@ export class SubscriptionChangesController {
     return this.changes.preview(id, query);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('subscriptions.manage')
   @Post('changes')
   @HttpCode(200)
   async change(
@@ -58,14 +57,14 @@ export class SubscriptionChangesController {
   }
 
   /** Forgets the change that waits for the next period. */
-  @Roles(Role.ADMIN)
+  @Requires('subscriptions.manage')
   @Delete('changes/waiting')
   async cancelWaiting(@Param('id', ParseIntPipe) id: number) {
     await this.changes.cancelWaiting(id);
     return this.subscriptions.findOne(id);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('subscriptions.manage')
   @Put('discount')
   async setDiscount(
     @Param('id', ParseIntPipe) id: number,
@@ -75,7 +74,7 @@ export class SubscriptionChangesController {
     return this.subscriptions.findOne(id);
   }
 
-  @Roles(Role.ADMIN)
+  @Requires('subscriptions.manage')
   @Delete('discount')
   async endDiscount(@Param('id', ParseIntPipe) id: number) {
     await this.discounts.end(id);

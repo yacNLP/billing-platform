@@ -185,6 +185,7 @@ jobs:
           EINVOICING_API_URL: http://127.0.0.1:12113/flow
           EINVOICING_TOKEN_URL: http://127.0.0.1:12113/token
           EINVOICING_SECRET_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          TWO_FACTOR_SECRET_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
         working-directory: backend/billing-service
 
       - name: Install dashboard dependencies

@@ -139,10 +139,12 @@ describe('Auth signup e2e', () => {
 
     const user = await prisma.user.findUnique({
       where: { email: String(payload.email).toLowerCase() },
+      include: { memberships: true },
     });
 
-    expect(user).toBeDefined();
-    expect(user?.role).toBe('ADMIN');
+    expect(user?.memberships).toEqual([
+      expect.objectContaining({ role: 'ADMIN', isOwner: true }),
+    ]);
     expect(user?.password).not.toBe(payload.password);
   });
 
