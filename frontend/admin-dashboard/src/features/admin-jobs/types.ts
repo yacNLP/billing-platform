@@ -1,6 +1,7 @@
 import type { SubscriptionStatus } from "@/features/subscriptions/types";
 
 export type JobName =
+  | "collect-payments"
   | "mark-overdue-invoices"
   | "update-past-due-subscriptions"
   | "generate-due-invoices"

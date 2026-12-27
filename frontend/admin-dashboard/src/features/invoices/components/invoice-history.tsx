@@ -2,15 +2,23 @@
 
 import type { ReactNode } from "react";
 
+import type { MessageKey } from "@/i18n/create-i18n";
 import { useI18n } from "@/i18n/i18n";
 import type { CanceledMoney } from "@/features/invoices/components/money-forms";
-import type { InvoiceDetails } from "@/features/invoices/types";
+import { getBalance } from "@/features/invoices/remaining-amount";
+import type {
+  InvoiceDetails,
+  OnlinePayment,
+  PaymentDispute,
+} from "@/features/invoices/types";
 import { usePdfDownload } from "@/features/invoices/use-pdf-download";
 
 type InvoiceHistoryProps = {
   canMutateBilling: boolean;
   invoice: InvoiceDetails;
   onCancel: (money: CanceledMoney) => void;
+  /** Gives a payment made online back. */
+  onRefund: (paymentId: number) => void;
 };
 
 /** Everything that changed what the customer owes, canceled entries included. */
@@ -18,10 +26,39 @@ export function InvoiceHistory({
   canMutateBilling,
   invoice,
   onCancel,
+  onRefund,
 }: InvoiceHistoryProps) {
   const { formatDate, formatMoney, t } = useI18n();
   const { currency } = invoice;
   const { download, isLoading } = usePdfDownload();
+  const isRefundDue = getBalance(invoice) < 0;
+
+  function describeOnline({ feeAmount, origin }: OnlinePayment): string {
+    const label =
+      origin === "AUTOMATIC"
+        ? t("Automatic payment with Stripe")
+        : t("Paid online with Stripe");
+
+    return feeAmount === null
+      ? label
+      : `${label} · ${t("{amount} of fees", { amount: formatMoney(feeAmount, currency) })}`;
+  }
+
+  function describeDispute({ respondBy, status }: PaymentDispute): string {
+    if (status === "lost") {
+      return t("Contested by the customer: the bank took the money back.");
+    }
+
+    if (["won", "warning_closed", "prevented"].includes(status)) {
+      return t("Contested by the customer: closed in your favor.");
+    }
+
+    return respondBy && status.endsWith("needs_response")
+      ? t("Contested by the customer: answer in Stripe before {date}.", {
+          date: formatDate(respondBy),
+        })
+      : t("Contested by the customer: the bank is deciding.");
+  }
 
   return (
     <>
@@ -34,9 +71,20 @@ export function InvoiceHistory({
           invoice.payments.map((payment) => (
             <HistoryItem
               action={
-                canMutateBilling &&
-                payment.status === "SUCCESS" &&
-                !payment.canceledAt ? (
+                !canMutateBilling ||
+                payment.status !== "SUCCESS" ||
+                payment.canceledAt ? null : payment.onlinePayment ? (
+                  isRefundDue ? (
+                    <ItemButton
+                      label={t("Refund the payment of {amount}", {
+                        amount: formatMoney(payment.amount, currency),
+                      })}
+                      onClick={() => onRefund(payment.id)}
+                    >
+                      {t("Refund online")}
+                    </ItemButton>
+                  ) : null
+                ) : (
                   <ItemButton
                     label={t("Cancel the payment of {amount}", {
                       amount: formatMoney(payment.amount, currency),
@@ -47,17 +95,22 @@ export function InvoiceHistory({
                   >
                     {t("Cancel")}
                   </ItemButton>
-                ) : null
+                )
               }
               badge={payment.canceledAt ? "CANCELED" : payment.status}
               details={
                 payment.cancelReason ??
                 payment.failureReason ??
-                [payment.provider ?? t("Manual"), payment.providerReference]
-                  .filter(Boolean)
-                  .join(" · ")
+                (payment.onlinePayment
+                  ? describeOnline(payment.onlinePayment)
+                  : [payment.provider ?? t("Manual"), payment.providerReference]
+                      .filter(Boolean)
+                      .join(" · "))
               }
               key={payment.id}
+              warning={payment.disputes
+                .map((dispute) => describeDispute(dispute))
+                .join(" · ")}
               title={`${formatMoney(payment.amount, currency)} · ${formatDate(payment.paidAt ?? payment.createdAt)}`}
             />
           ))
@@ -97,7 +150,9 @@ export function InvoiceHistory({
           {invoice.refunds.map((refund) => (
             <HistoryItem
               action={
-                canMutateBilling && !refund.canceledAt ? (
+                canMutateBilling &&
+                !refund.canceledAt &&
+                !refund.onlineStatus ? (
                   <ItemButton
                     label={t("Cancel the refund of {amount}", {
                       amount: formatMoney(refund.amount, currency),
@@ -111,7 +166,17 @@ export function InvoiceHistory({
               badge={refund.canceledAt ? "CANCELED" : undefined}
               details={
                 refund.cancelReason ??
-                [refund.reason, refund.reference].filter(Boolean).join(" · ")
+                [
+                  refund.reason,
+                  refund.reference,
+                  refund.onlineStatus === "SUCCEEDED"
+                    ? t("Sent by Stripe")
+                    : refund.onlineStatus === "PENDING"
+                      ? t("On its way with Stripe")
+                      : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
               }
               key={refund.id}
               title={`${formatMoney(refund.amount, currency)} · ${formatDate(refund.refundedAt)}`}
@@ -150,17 +215,26 @@ const badgeClassNames: Record<Badge, string> = {
   CANCELED: "border-slate-200 bg-slate-100 text-slate-700",
 };
 
+const badgeLabels: Record<Badge, MessageKey> = {
+  SUCCESS: "Received",
+  FAILED: "Failed",
+  CANCELED: "Canceled",
+};
+
 function HistoryItem({
   action,
   badge,
   details,
   title,
+  warning,
 }: {
   action: ReactNode;
   badge?: Badge;
   details: string;
   title: string;
+  warning?: string;
 }) {
+  const { t } = useI18n();
   return (
     <li className="flex items-center justify-between gap-4 px-4 py-3">
       <div className="min-w-0">
@@ -174,11 +248,14 @@ function HistoryItem({
             <span
               className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${badgeClassNames[badge]}`}
             >
-              {badge}
+              {t(badgeLabels[badge])}
             </span>
           ) : null}
         </div>
         <p className="mt-1 break-words text-sm text-slate-600">{details}</p>
+        {warning ? (
+          <p className="mt-1 text-sm font-medium text-red-700">{warning}</p>
+        ) : null}
       </div>
       {action}
     </li>

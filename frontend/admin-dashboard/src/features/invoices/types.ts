@@ -5,7 +5,7 @@ import type { OneOrTwo } from "@/lib/query-params";
 
 export type InvoiceEmail = {
   id: number;
-  kind: "invoice" | "invoice_reminder";
+  kind: "invoice" | "invoice_reminder" | "payment_failure";
   recipient: string;
   status: "PENDING" | "SENT" | "SKIPPED" | "FAILED";
   attempts: number;
@@ -96,6 +96,25 @@ export type Refund = {
   refundedAt: string;
   canceledAt: string | null;
   cancelReason: string | null;
+  /** Null when the money was given back outside RevenueOps. */
+  onlineStatus: "PENDING" | "SUCCEEDED" | null;
+};
+
+export type OnlinePayment = {
+  origin: "PAGE" | "AUTOMATIC";
+  status: "OPEN" | "PROCESSING" | "SUCCEEDED" | "FAILED" | "CANCELED";
+  amount: number;
+  paymentMethodType: string | null;
+  feeAmount: number | null;
+  createdAt: string;
+};
+
+export type PaymentDispute = {
+  id: number;
+  /** As Stripe names it. */
+  status: string;
+  amount: number;
+  respondBy: string | null;
 };
 
 type Party = {
@@ -110,7 +129,12 @@ type Party = {
 export type InvoiceDetails = Invoice & {
   lines: InvoiceLine[];
   creditNotes: CreditNote[];
-  payments: Omit<Payment, "invoice">[];
+  payments: (Omit<Payment, "invoice"> & {
+    onlinePayment: OnlinePayment | null;
+    disputes: PaymentDispute[];
+  })[];
+  /** In progress: open on a payment page, or on its way from the bank. */
+  onlinePayments: OnlinePayment[];
   refunds: Refund[];
   /** The seller and the buyer on the day of the issue. */
   snapshot: { seller: Party; buyer: Party } | null;
@@ -143,9 +167,7 @@ export type InvoicesListResponse = {
 };
 
 export type RegularizationResolution =
-  | "KEPT_DUE"
-  | "VOIDED"
-  | "HANDLED_EXTERNALLY";
+  "KEPT_DUE" | "VOIDED" | "HANDLED_EXTERNALLY";
 
 export type InvoiceRegularization = {
   id: number;

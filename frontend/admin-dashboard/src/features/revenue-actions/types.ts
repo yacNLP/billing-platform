@@ -10,6 +10,7 @@ export type RevenueActionType =
   | "REPLACED_SUBSCRIPTION"
   | "BILLING_CATCH_UP"
   | "REFUND_DUE"
+  | "PAYMENT_DISPUTE"
   | "FAILED_JOB";
 
 export type RevenueActionEntityType = "invoice" | "subscription" | "admin_job";

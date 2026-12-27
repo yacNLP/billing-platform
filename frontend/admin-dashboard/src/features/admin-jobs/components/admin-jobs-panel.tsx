@@ -30,6 +30,15 @@ export function AdminJobsPanel() {
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           <JobCard
             confirmationMessage={t(
+              "This will charge the due invoices of the customers who accepted automatic payments, for real if Stripe is not in test mode.",
+            )}
+            description={t(
+              "Charge the due invoices of the customers who accepted automatic payments, and check with Stripe the payments and refunds in progress.",
+            )}
+            job="collect-payments"
+          />
+          <JobCard
+            confirmationMessage={t(
               "This will mark issued invoices past their due date as overdue.",
             )}
             description={t(

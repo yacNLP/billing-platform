@@ -145,8 +145,8 @@ const messages: Record<string, string> = {
   "This invoice has no lines": "Cette facture n'a pas de lignes",
   "This invoice has no regularization waiting for a decision":
     "Cette facture n'a pas de régularisation en attente",
-  "This invoice has no such refund, or it is already canceled":
-    "Ce remboursement n'existe pas, ou est déjà annulé",
+  "This invoice has no such refund, it was made online, or it is already canceled":
+    "Ce remboursement n'existe pas, a été fait en ligne, ou est déjà annulé",
   "This invoice is already credited in full":
     "Cette facture a déjà un avoir total",
   "This invoice is void": "Cette facture est annulée",
@@ -202,6 +202,28 @@ const messages: Record<string, string> = {
   "Run the job again in Admin Jobs": "Le relancer dans « Traitements »",
   "Review failed payment and follow up with customer":
     "Vérifier le paiement et contacter le client",
+  "Online payments are not available":
+    "Les paiements en ligne ne sont pas disponibles",
+  "Stripe refused this operation": "Stripe a refusé cette opération",
+  "Stripe does not answer. Try again later.":
+    "Stripe ne répond pas. Réessayez plus tard.",
+  "This company is connected to the other mode of Stripe":
+    "Cette entreprise est connectée à l'autre mode de Stripe",
+  "A payment made online cannot be canceled: refund it":
+    "Un paiement fait en ligne ne s'annule pas : remboursez-le",
+  "This invoice cannot be paid online":
+    "Cette facture ne peut pas être payée en ligne",
+  "Nothing remains to pay on this invoice":
+    "Il ne reste rien à payer sur cette facture",
+  "A payment of this invoice is in progress":
+    "Un paiement de cette facture est en cours",
+  "Only a payment made online can be refunded online":
+    "Seul un paiement fait en ligne peut être remboursé en ligne",
+  "This link is not valid any more": "Ce lien n'est plus valable",
+  "This event is not done": "Cet événement n'est pas traité",
+  "Invalid signature": "Signature incorrecte",
+  "Answer in Stripe with your evidence":
+    "Répondez dans Stripe avec vos justificatifs",
 };
 
 /** $1 and $2 are the parts that vary. */
@@ -308,6 +330,11 @@ const patterns: [RegExp, string][] = [
   [
     /^Subscription #(\d+) is suspended and has no overdue debt left\.$/,
     "L'abonnement n° $1 est suspendu et n'a plus de retard.",
+  ],
+  [/^Contested payment of (.+)$/, "Paiement contesté de $1"],
+  [
+    /^The customer contests a payment of (.+) with their bank\.$/,
+    "Le client conteste auprès de sa banque un paiement de $1.",
   ],
   [/^Refund due on invoice (.+)$/, "Remboursement à faire sur la facture $1"],
   [

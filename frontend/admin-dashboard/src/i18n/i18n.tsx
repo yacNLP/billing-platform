@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type PropsWithChildren,
@@ -26,9 +27,12 @@ export function I18nProvider({
   const setLocale = useCallback((next: Locale) => {
     // For the server, which renders the next page.
     document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=${ONE_YEAR_SECONDS}; samesite=lax`;
-    document.documentElement.lang = next;
     setCurrentLocale(next);
   }, []);
+  // Also for a page in the language of its reader, whatever the cookie says.
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
   const value = useMemo(
     () => ({ ...createI18n(locale), setLocale }),
     [locale, setLocale],

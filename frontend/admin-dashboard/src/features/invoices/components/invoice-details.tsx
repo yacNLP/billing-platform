@@ -29,6 +29,8 @@ import {
   getBalance,
   getRemainingAmount,
 } from "@/features/invoices/remaining-amount";
+import { OnlineRefundForm } from "@/features/online-payments/components/online-refund-form";
+import { PaymentLink } from "@/features/online-payments/components/payment-link";
 import { usePdfDownload } from "@/features/invoices/use-pdf-download";
 import { CreatePaymentForm } from "@/features/payments/components/create-payment-form";
 import { useAppSelector } from "@/store/hooks";
@@ -60,6 +62,9 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
     "payment" | "credit" | "refund" | null
   >(null);
   const [canceledMoney, setCanceledMoney] = useState<CanceledMoney | null>(
+    null,
+  );
+  const [refundedPaymentId, setRefundedPaymentId] = useState<number | null>(
     null,
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -112,6 +117,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
   function handleSaved(message: string) {
     setOpenForm(null);
     setCanceledMoney(null);
+    setRefundedPaymentId(null);
     showToast(message);
   }
 
@@ -169,6 +175,9 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
     );
   }
 
+  const refundedPayment = data.payments.find(
+    (payment) => payment.id === refundedPaymentId,
+  );
   const balance = getBalance(data);
   const isCreditable =
     data.status !== "VOID" && data.amountCredited < data.amountDue;
@@ -266,6 +275,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
               canMutateBilling={canMutateBilling}
               invoice={data}
               onCancel={setCanceledMoney}
+              onRefund={setRefundedPaymentId}
             />
           </div>
 
@@ -341,6 +351,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                   </button>
                 ) : null}
               </div>
+              {canMutateBilling ? <PaymentLink invoice={data} /> : null}
               {canMutateBilling ? <InvoiceEmails invoiceId={id} /> : null}
             </section>
 
@@ -485,6 +496,20 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
           <CreditNoteForm invoice={data} onSaved={handleSaved} />
         )}
       </AdminDrawer>
+
+      {refundedPayment ? (
+        <AdminDrawer
+          isOpen
+          onClose={() => setRefundedPaymentId(null)}
+          title={t("Refund online")}
+        >
+          <OnlineRefundForm
+            invoice={data}
+            onSaved={handleSaved}
+            payment={refundedPayment}
+          />
+        </AdminDrawer>
+      ) : null}
 
       {canceledMoney ? (
         <AdminDrawer

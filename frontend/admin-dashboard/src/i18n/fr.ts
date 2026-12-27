@@ -15,8 +15,11 @@ export const fr = {
     "Un paiement est en retard. Le service est maintenu et la facturation continue.",
   "A reminder says what remains to pay, with the invoice attached. Each one is sent once.":
     "Une relance indique ce qu'il reste à payer, avec la facture en pièce jointe. Chacune n'est envoyée qu'une fois.",
+  "a saved method": "un moyen de paiement enregistré",
   "A ZIP archive with all the data of the workspace, and the PDF of each invoice and credit note. It holds personal data: keep it in a safe place.":
     "Une archive ZIP avec toutes les données de l'espace, et le PDF de chaque facture et avoir. Elle contient des données personnelles\u00a0: gardez-la en lieu sûr.",
+  "Accepted on {date} with {method}. Each invoice is charged on its due date.":
+    "Acceptés le {date} avec {method}. Chaque facture est prélevée à son échéance.",
   "Access remains active until {currentPeriodEndLabel}.":
     "L'accès reste ouvert jusqu'au {currentPeriodEndLabel}.",
   Action: "Action",
@@ -123,6 +126,11 @@ export const fr = {
     "Le journal d'activité contient des informations sensibles et est réservé aux administrateurs.",
   Auth: "Connexion",
   "Automatic emails": "E-mails automatiques",
+  "Automatic payment with Stripe": "Paiement automatique avec Stripe",
+  "Automatic payments": "Paiements automatiques",
+  "Automatic payments accepted": "Paiements automatiques acceptés",
+  "Automatic payments stopped": "Paiements automatiques arrêtés",
+  "Automatic payments stopped.": "Paiements automatiques arrêtés.",
   "Automatic reminders": "Relances automatiques",
   Automation: "Automatisation",
   Back: "Retour",
@@ -130,6 +138,7 @@ export const fr = {
   "Bank transfer, card, cheque...": "Virement, carte, chèque...",
   "Before refunds made outside RevenueOps":
     "Avant les remboursements faits hors de RevenueOps",
+  "Being checked": "En cours de vérification",
   "Billing activity": "Activité de facturation",
   "Billing cadence": "Rythme de facturation",
   "Billing catch-up": "Rattrapage de facturation",
@@ -176,7 +185,11 @@ export const fr = {
     "Les changements ne concernent que les futurs abonnements.",
   "Changes apply to the plan catalog. Existing subscriptions keep their original price and billing interval.":
     "Les changements s'appliquent au catalogue. Les abonnements existants gardent leur prix et leur rythme d'origine.",
+  "Charge the due invoices of the customers who accepted automatic payments, and check with Stripe the payments and refunds in progress.":
+    "Débite les factures échues des clients qui ont accepté les paiements automatiques, et vérifie auprès de Stripe les paiements et remboursements en cours.",
+  "Check the status": "Vérifier l'état",
   "Checking session...": "Vérification de la session...",
+  "Checking...": "Vérification...",
   "Choose a new password": "Choisissez un nouveau mot de passe",
   "Choose the customer, product, and plan before confirming the subscription.":
     "Choisissez le client, le produit et l'offre avant de confirmer l'abonnement.",
@@ -195,6 +208,7 @@ export const fr = {
   Code: "Code",
   "Code *": "Code *",
   "Code or name": "Code ou nom",
+  "Collect online payments": "Encaisser les paiements en ligne",
   "Collected this month": "Encaissé ce mois-ci",
   "Collection position for this invoice.":
     "Ce qui a été payé sur cette facture.",
@@ -211,6 +225,7 @@ export const fr = {
   "Company name": "Nom de l'entreprise",
   "Company name is required.": "Le nom de l'entreprise est obligatoire.",
   "Company outside the EU (no VAT)": "Entreprise hors de l'UE (sans TVA)",
+  "Complete my account": "Compléter mon compte",
   "Complete previous steps first.": "Terminez d'abord les étapes précédentes.",
   Confirm: "Confirmer",
   "Confirm a resumption": "Confirmer une reprise",
@@ -227,11 +242,25 @@ export const fr = {
   "Confirm your email address": "Confirmez votre adresse e-mail",
   "Confirm, including catch-ups": "Confirmer, rattrapages compris",
   "Confirming...": "Confirmation...",
+  "Connect a Stripe account so that your customers can pay their invoices online, by card or direct debit. The money goes straight to your account: RevenueOps never holds it. Stripe charges you its own fees.":
+    "Connectez un compte Stripe pour que vos clients paient leurs factures en ligne, par carte ou par prélèvement. L'argent arrive directement sur votre compte\u00a0: RevenueOps ne le détient jamais. Stripe vous facture ses propres frais.",
+  "Connect Stripe": "Connecter Stripe",
   Consequences: "Conséquences",
   "Contact details used for billing communication.":
     "Les coordonnées utilisées pour la facturation.",
+  "Contact {company}": "Contacter {company}",
+  "Contested by the customer: answer in Stripe before {date}.":
+    "Contesté par le client\u00a0: répondez dans Stripe avant le {date}.",
+  "Contested by the customer: closed in your favor.":
+    "Contesté par le client\u00a0: clos en votre faveur.",
+  "Contested by the customer: the bank is deciding.":
+    "Contesté par le client\u00a0: la banque décide.",
+  "Contested by the customer: the bank took the money back.":
+    "Contesté par le client\u00a0: la banque a repris l'argent.",
+  "Contested payment": "Paiement contesté",
   Copied: "Copié",
   "Copy the link": "Copier le lien",
+  "Copy the payment link": "Copier le lien de paiement",
   Country: "Pays",
   country: "le pays",
   "Country code": "Code du pays",
@@ -334,6 +363,10 @@ export const fr = {
   Description: "Description",
   "Description of line {index} *": "Description de la ligne {index} *",
   Details: "Détails",
+  Disconnect: "Déconnecter",
+  "Disconnect Stripe": "Déconnecter Stripe",
+  "Disconnect Stripe?": "Déconnecter Stripe\u00a0?",
+  "Dispute closed": "Contestation close",
   "Do not renew after current period":
     "Pas de renouvellement après la période en cours",
   "Do not renew after first period":
@@ -530,6 +563,7 @@ export const fr = {
   "Invoice to regularize": "Facture à régulariser",
   "Invoice voided": "Facture annulée",
   "Invoice voided, with a credit note.": "Facture annulée, avec un avoir.",
+  "Invoice {number}": "Facture {number}",
   "Invoice, customer or reference": "Facture, client ou référence",
   Invoices: "Factures",
   ISSUED: "Émise",
@@ -539,6 +573,8 @@ export const fr = {
   "Issued on confirmation": "Émises à la confirmation",
   "Issued, collected, and overdue invoice activity.":
     "Factures émises, payées et en retard.",
+  "It is incomplete, or it was replaced. Ask the company that sent it for a new one.":
+    "Il est incomplet, ou il a été remplacé. Demandez-en un nouveau à l'entreprise qui vous l'a envoyé.",
   "Job completed, except for {count} item.|Job completed, except for {count} items.":
     "Traitement terminé, sauf pour {count} élément.|Traitement terminé, sauf pour {count} éléments.",
   "Job completed.": "Traitement terminé.",
@@ -565,6 +601,7 @@ export const fr = {
   "Line {index}": "Ligne {index}",
   "Line {line}: {message}": "Ligne {line}\u00a0: {message}",
   Lines: "Lignes",
+  "Link copied.": "Lien copié.",
   "Linked plans": "Offres rattachées",
   Listing: "Liste",
   "Load sample data": "Charger des données d'exemple",
@@ -698,10 +735,13 @@ export const fr = {
   "No team members yet": "Aucun membre pour le moment",
   "No tenant billing settings found.": "Aucun paramètre trouvé.",
   "No trial": "Sans essai",
+  "Nobody can pay online any more, and automatic payments stop. Your Stripe account stays yours, with its money. You can connect it again later.":
+    "Plus personne ne peut payer en ligne, et les paiements automatiques s'arrêtent. Votre compte Stripe reste le vôtre, avec son argent. Vous pourrez le reconnecter plus tard.",
   "Nobody can sign in any more, and nothing is billed nor sent. The data is kept, not deleted. Export it first.":
     "Plus personne ne peut se connecter, et rien n'est facturé ni envoyé. Les données sont conservées, pas supprimées. Exportez-les d'abord.",
   None: "Aucun",
   "Not chosen: not mentioned": "Non choisi\u00a0: pas de mention",
+  "Not connected": "Non connecté",
   "Not included above": "Non compris ci-dessus",
   "Not paid": "Non payé",
   "Not provided": "Non renseigné",
@@ -714,17 +754,23 @@ export const fr = {
   "Note, kept in the history": "Note, conservée dans l'historique",
   "Nothing billed yet": "Rien de facturé pour le moment",
   "Nothing left to pay": "Plus rien à payer",
+  "Nothing remains to pay on this invoice.":
+    "Il ne reste rien à payer sur cette facture.",
   "Nothing that you saved is lost. Try again, or open another page.":
     "Rien de ce que vous avez enregistré n'est perdu. Réessayez, ou ouvrez une autre page.",
   "Nothing to import": "Rien à importer",
   "Number or customer": "Numéro ou client",
   "Of which overdue": "Dont en retard",
   "On hold until you decide": "En attente de votre décision",
+  "On its way with Stripe": "En cours chez Stripe",
   "On the days chosen in the settings, if there are any.":
     "Les jours choisis dans les paramètres, s'il y en a.",
   "On the due date": "Le jour de l'échéance",
   "On the start date": "À la date de début",
   Onboarding: "Premiers pas",
+  "Online payments": "Paiements en ligne",
+  "Only the customer can accept them again.":
+    "Seul le client pourra les accepter de nouveau.",
   "Only the name and email are required now. An invoice also needs the address.":
     "Seuls le nom et l'e-mail sont obligatoires maintenant. Une facture demande aussi l'adresse.",
   Open: "Ouvrir",
@@ -732,6 +778,8 @@ export const fr = {
   "Open the link sent to": "Ouvrez le lien envoyé à",
   "Open the link sent to {email} to finish.":
     "Ouvrez le lien envoyé à {email} pour terminer.",
+  "Opening Stripe...": "Ouverture de Stripe...",
+  "Opening the payment page...": "Ouverture de la page de paiement...",
   "Operational snapshot": "En un coup d'œil",
   Operations: "Traitements",
   optional: "facultatif",
@@ -755,6 +803,7 @@ export const fr = {
   "Paid at": "Payé le",
   "Paid at *": "Payé le *",
   "Paid invoices": "Factures payées",
+  "Paid online with Stripe": "Payé en ligne avec Stripe",
   "Partial payment: {remainingAfter} will still be due.":
     "Paiement partiel\u00a0: il restera {remainingAfter} à payer.",
   Password: "Mot de passe",
@@ -772,18 +821,25 @@ export const fr = {
   PAST_DUE: "Impayé",
   "Paused until a resumption is confirmed":
     "En pause jusqu'à la confirmation d'une reprise",
+  "Pay my next invoices automatically. I allow {company} to charge this payment method for the amount of each invoice, on its due date. I can stop it at any time from the page of an invoice.":
+    "Payer mes prochaines factures automatiquement. J'autorise {company} à débiter ce moyen de paiement du montant de chaque facture, à son échéance. Je peux arrêter à tout moment depuis la page d'une facture.",
+  "Pay {amount}": "Payer {amount}",
   Payment: "Paiement",
   "Payment #{id}": "Paiement n°\u00a0{id}",
   "Payment canceled": "Paiement annulé",
   "Payment canceled.": "Paiement annulé.",
+  "Payment contested": "Paiement contesté",
   "Payment created": "Paiement enregistré",
   "Payment created.": "Paiement enregistré.",
   "Payment details": "Détail du paiement",
   "Payment filters": "Filtres des paiements",
+  "Payment link": "Lien de paiement",
+  "Payment link replaced": "Lien de paiement remplacé",
   "Payment not found.": "Paiement introuvable.",
   "Payment outcomes and collection reliability.":
     "Paiements réussis et échoués.",
   "Payment overview": "Aperçu du paiement",
+  "Payment page": "Page de paiement",
   "Payment position": "Règlement",
   "Payment recorded.": "Paiement enregistré.",
   "Payment reminders, {max} at most": "Relances de paiement, {max} au plus",
@@ -903,8 +959,11 @@ export const fr = {
   "Refund canceled": "Remboursement annulé",
   "Refund canceled.": "Remboursement annulé.",
   "Refund due": "Remboursement à faire",
+  "Refund online": "Rembourser en ligne",
   "Refund recorded": "Remboursement enregistré",
   "Refund recorded.": "Remboursement enregistré.",
+  "Refund sent.": "Remboursement envoyé.",
+  "Refund the payment of {amount}": "Rembourser le paiement de {amount}",
   "Refunded or credited outside RevenueOps":
     "Remboursée ou créditée hors de RevenueOps",
   Refunds: "Remboursements",
@@ -928,6 +987,8 @@ export const fr = {
   "Renewal behavior": "Renouvellement",
   "Renewal summary": "Renouvellement en résumé",
   "Renews automatically": "Renouvellement automatique",
+  "Replace the link": "Remplacer le lien",
+  "Replace the link?": "Remplacer le lien\u00a0?",
   Replaced: "Remplacé",
   "Replaced subscription": "Abonnement remplacé",
   "Replaced subscription kept": "Abonnement remplacé, conservé",
@@ -995,11 +1056,13 @@ export const fr = {
   "Send new invoices": "Envoyer les nouvelles factures",
   "Send reminders": "Envoyer les relances",
   "Send reset link": "Envoyer le lien",
+  "Send the money back": "Rembourser le client",
   "Send them the automatic payment reminders":
     "Lui envoyer les relances automatiques",
   "Sending reset link...": "Envoi du lien...",
   "Sending...": "Envoi...",
   Sent: "Envoyé",
+  "Sent by Stripe": "Envoyé par Stripe",
   "Service resumed on": "Service repris le",
   "Service suspended on": "Service suspendu le",
   Services: "Des services",
@@ -1039,6 +1102,17 @@ export const fr = {
   "Status *": "État *",
   "Status changes": "Changements d'état",
   "Still due": "Reste dû",
+  "Stop the automatic payments": "Arrêter les paiements automatiques",
+  "Stop the automatic payments?": "Arrêter les paiements automatiques\u00a0?",
+  "Stripe account: {id}": "Compte Stripe\u00a0: {id}",
+  "Stripe connected": "Stripe connecté",
+  "Stripe disconnected": "Stripe déconnecté",
+  "Stripe disconnected.": "Stripe est déconnecté.",
+  "Stripe does not answer.": "Stripe ne répond pas.",
+  "Stripe is checking your account. Online payments start as soon as it is accepted.":
+    "Stripe vérifie votre compte. Les paiements en ligne commencent dès qu'il est accepté.",
+  "Stripe sends the money back to the customer. This cannot be undone. Stripe usually keeps the fees of the payment.":
+    "Stripe renvoie l'argent au client. C'est irréversible. Stripe garde en général les frais du paiement.",
   Subscription: "Abonnement",
   "Subscription #{id}": "Abonnement n°\u00a0{id}",
   "Subscription #{id} · {name}": "Abonnement n°\u00a0{id} · {name}",
@@ -1104,13 +1178,18 @@ export const fr = {
   "Tenant billing overview": "Votre facturation en résumé",
   "Tenant settings": "Paramètres",
   "Tenant settings updated": "Paramètres modifiés",
+  "Test mode: no real money": "Mode test\u00a0: aucun argent réel",
   "The action center then asks you to decide. Nothing is suspended automatically.":
     "La rubrique «\u00a0À traiter\u00a0» vous demande alors de décider. Rien n'est suspendu automatiquement.",
   "The active billing window and what happens when it ends.":
     "La période en cours, et ce qui se passe à sa fin.",
   "The company bills VAT": "L'entreprise facture la TVA",
+  "The current link stops working at once, also in the emails already sent.":
+    "Le lien actuel cesse aussitôt de fonctionner, y compris dans les e-mails déjà envoyés.",
   "The customer has another subscription. This one is no longer billed until you decide, and its unpaid invoices stay due.":
     "Le client a un autre abonnement. Celui-ci n'est plus facturé jusqu'à votre décision, et ses factures impayées restent dues.",
+  "The customer has paid. The bank takes a few days to send the money.":
+    "Le client a payé. La banque met quelques jours à envoyer l'argent.",
   "The days until {periodEnd} are already covered. Nothing is billed before that date.":
     "Les jours jusqu'au {periodEnd} sont déjà couverts. Rien n'est facturé avant cette date.",
   "The delay before a suspension decision must be between 1 and 365 days.":
@@ -1133,6 +1212,8 @@ export const fr = {
     "Le lien est peut-être ancien, ou incomplet.",
   "The numbers an operator should scan first.":
     "Les chiffres à regarder en premier.",
+  "The payment page is run by Stripe. Neither RevenueOps nor {company} sees your card number.":
+    "La page de paiement est gérée par Stripe. Ni RevenueOps ni {company} ne voient votre numéro de carte.",
   "The PDF is kept as it was issued.":
     "Le PDF est conservé tel qu'il a été émis.",
   "The prices of your plans become amounts excluding VAT: from the next invoice, the VAT is added to them.":
@@ -1175,8 +1256,14 @@ export const fr = {
     "Cette action est irréversible. Saisissez {email} pour confirmer.",
   "This creates a credit note for the whole invoice. It cannot be undone.":
     "Un avoir est créé pour toute la facture. Cette action est irréversible.",
+  "This customer pays each invoice. They can accept automatic payments when they pay online.":
+    "Ce client paie chaque facture lui-même. Il peut accepter les paiements automatiques quand il paie en ligne.",
+  "This invoice cannot be paid online. Contact the company to pay it.":
+    "Cette facture ne peut pas être payée en ligne. Contactez l'entreprise pour la payer.",
   "This invoice covers a period that starts while the service of subscription #{subscriptionId} was suspended.":
     "Cette facture couvre une période qui commence pendant la suspension de l'abonnement n°\u00a0{subscriptionId}.",
+  "This invoice is paid. Thank you.": "Cette facture est payée. Merci.",
+  "This link does not work": "Ce lien ne fonctionne pas",
   "This page does not exist": "Cette page n'existe pas",
   "This page stopped working": "Cette page a cessé de fonctionner",
   "This period differs from the subscription period. Use only for a manual adjustment; overlapping invoices will be rejected.":
@@ -1197,6 +1284,8 @@ export const fr = {
     "Ce membre n'existe plus, ou appartient à un autre espace.",
   "This will add sample customers, products, plans, subscriptions, invoices and payments to this workspace.":
     "Des clients, produits, offres, abonnements, factures et paiements d'exemple seront ajoutés à cet espace.",
+  "This will charge the due invoices of the customers who accepted automatic payments, for real if Stripe is not in test mode.":
+    "Les factures échues des clients qui ont accepté les paiements automatiques seront débitées, pour de vrai si Stripe n'est pas en mode test.",
   "This will email the new invoices that nobody sent yet to their customers, if the automatic sending is on in the settings.":
     "Les nouvelles factures pas encore envoyées partiront par e-mail à leurs clients, si l'envoi automatique est activé dans les paramètres.",
   "This will email the reminders whose day has come to the customers, if there are any in the settings.":
@@ -1217,6 +1306,7 @@ export const fr = {
   "To add": "À ajouter",
   "To answer a customer who asks for their data, or for their erasure.":
     "Pour répondre à un client qui demande ses données, ou leur effacement.",
+  "To complete": "À compléter",
   "To complete before the next invoice: {mentions}.":
     "À compléter avant la prochaine facture\u00a0: {mentions}.",
   "to confirm this address.": "pour confirmer cette adresse.",
@@ -1244,6 +1334,7 @@ export const fr = {
   "Trial days must be 0 or more.":
     "Le nombre de jours d'essai est de 0 ou plus.",
   "Try again": "Réessayer",
+  "Try again in a moment.": "Réessayez dans un instant.",
   "Two letters: FR for France, BE for Belgium.":
     "Deux lettres\u00a0: FR pour la France, BE pour la Belgique.",
   Type: "Type",
@@ -1267,6 +1358,7 @@ export const fr = {
   "Unable to delete team member.": "Impossible de supprimer ce membre.",
   "Unable to download the PDF.": "Impossible de télécharger le PDF.",
   "Unable to export the data.": "Impossible d'exporter les données.",
+  "Unable to get the link.": "Impossible d'obtenir le lien.",
   "Unable to load analytics summary.":
     "Impossible de charger les statistiques.",
   "Unable to load audit logs.": "Impossible de charger le journal.",
@@ -1323,6 +1415,8 @@ export const fr = {
     "E-mail ou mot de passe incorrect.",
   "Unable to sign out. Check your connection.":
     "Impossible de se déconnecter. Vérifiez votre connexion.",
+  "Unable to stop the automatic payments.":
+    "Impossible d'arrêter les paiements automatiques.",
   "Unable to update invoice status.": "Impossible de modifier la facture.",
   "Unable to update plan.": "Impossible de modifier l'offre.",
   "Unable to update product.": "Impossible de modifier le produit.",
@@ -1381,6 +1475,10 @@ export const fr = {
   "What this customer is subscribed to, suspended subscriptions included.":
     "Les abonnements du client, suspendus compris.",
   "What to credit": "Objet de l'avoir",
+  "Whoever has this link can see this invoice, and pay it. Our emails include it.":
+    "Toute personne qui a ce lien peut voir cette facture et la payer. Nos e-mails le contiennent.",
+  "Whoever has this link can see this invoice. Paying needs your Stripe account to be active.":
+    "Toute personne qui a ce lien peut voir cette facture. Pour payer, votre compte Stripe doit être actif.",
   "With an error": "En erreur",
   "With VAT": "Avec TVA",
   "Working...": "En cours...",
@@ -1403,17 +1501,30 @@ export const fr = {
     "Vous ne pouvez pas changer votre propre rôle ici.",
   "You cannot delete your own account.":
     "Vous ne pouvez pas supprimer votre propre compte.",
+  "Your customers can pay online, and Stripe pays the money out to your bank.":
+    "Vos clients peuvent payer en ligne, et Stripe verse l'argent sur votre compte bancaire.",
+  "Your customers can pay online, but Stripe cannot pay the money out to your bank yet. Complete your account.":
+    "Vos clients peuvent payer en ligne, mais Stripe ne peut pas encore verser l'argent sur votre compte bancaire. Complétez votre compte.",
   "Your invitation": "Votre invitation",
+  "Your invoices are paid automatically with {method}.":
+    "Vos factures sont payées automatiquement avec {method}.",
   "Your name": "Votre nom",
   "Your password": "Votre mot de passe",
   "Your password has been reset.": "Votre mot de passe a été réinitialisé.",
+  "Your payment is being confirmed...":
+    "Votre paiement est en cours de confirmation...",
+  "Your payment is on its way. The bank confirms it within a few days: there is nothing more to do.":
+    "Votre paiement est en route. La banque le confirme sous quelques jours\u00a0: vous n'avez plus rien à faire.",
   "Your profile, how you sign in, and where you are signed in.":
     "Votre profil, votre connexion et vos sessions ouvertes.",
   "Your role is read-only. You can review billing settings, but only an admin can save changes.":
     "Votre rôle est en lecture seule. Vous pouvez consulter les paramètres, mais seul un administrateur peut les modifier.",
+  "Your Stripe account is not complete yet, so nobody can pay online.":
+    "Votre compte Stripe n'est pas encore complet\u00a0: personne ne peut payer en ligne.",
   "yourself: it creates their account, and is shown only once.":
     ": il crée son compte, et n'est affiché qu'une fois.",
   "{activeFilterCount} active": "{activeFilterCount} actif(s)",
+  "{amount} of fees": "{amount} de frais",
   "{amount} on {count} invoice|{amount} on {count} invoices":
     "{amount} sur {count} facture|{amount} sur {count} factures",
   "{browser} on {system}": "{browser} sur {system}",

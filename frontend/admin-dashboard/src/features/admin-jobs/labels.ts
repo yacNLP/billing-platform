@@ -2,6 +2,7 @@ import type { MessageKey } from "@/i18n/create-i18n";
 import type { JobName, JobRunStatus } from "@/features/admin-jobs/types";
 
 export const jobLabels: Record<JobName, MessageKey> = {
+  "collect-payments": "Collect online payments",
   "mark-overdue-invoices": "Mark overdue invoices",
   "update-past-due-subscriptions": "Update past due subscriptions",
   "generate-due-invoices": "Generate due invoices",

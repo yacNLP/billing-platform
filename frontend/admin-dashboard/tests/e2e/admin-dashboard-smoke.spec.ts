@@ -40,7 +40,15 @@ test("admin can sign in, navigate core pages, and see job confirmation", async (
     await expect(page.getByText(/Unable to load/i)).toHaveCount(0);
   }
 
-  await page.getByRole("button", { name: "Run job" }).first().click();
+  // By its name: the first job of the page collects the online payments.
+  await page
+    .locator("section")
+    .filter({
+      has: page.getByRole("heading", { name: "Mark overdue invoices" }),
+    })
+    .last()
+    .getByRole("button", { name: "Run job" })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Run “Mark overdue invoices”?" }),
   ).toBeVisible();

@@ -21,6 +21,7 @@ import {
   vatTreatmentLabels,
 } from "@/features/customers/legal-identity";
 import type { CustomerBalance } from "@/features/customers/types";
+import { CustomerAutoPay } from "@/features/online-payments/components/customer-auto-pay";
 import { formatSubscriptionPricing } from "@/features/subscriptions/pricing";
 import { useGetTenantSettingsQuery } from "@/features/tenant-settings/tenant-settings-api";
 import { useAppSelector } from "@/store/hooks";
@@ -254,6 +255,8 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
                 />
               )}
             </DetailSection>
+
+            <CustomerAutoPay customerId={id} />
 
             {canMutateBilling ? (
               <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">

@@ -36,6 +36,7 @@ export function InvoiceEmails({ invoiceId }: { invoiceId: number }) {
             </p>
             <p className={status === "FAILED" ? "text-red-700" : undefined}>
               {kind === "invoice_reminder" ? `${t("Reminder")} · ` : null}
+              {kind === "payment_failure" ? `${t("Failed payment")} · ` : null}
               {t(STATUS_LABELS[status])} · {formatDateTime(createdAt)}
             </p>
             {status === "FAILED" && lastError ? (
