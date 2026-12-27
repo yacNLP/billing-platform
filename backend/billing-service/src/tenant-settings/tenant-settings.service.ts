@@ -12,7 +12,10 @@ import { areEmailsEnabled, getBillingJobsCron } from '../config/env';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
-import { isVatNumber } from '../common/validation/legal-identity.decorator';
+import {
+  isVatNumber,
+  toCountryCode,
+} from '../common/validation/legal-identity.decorator';
 import { PLACEHOLDER_BILLING_EMAIL } from './default-settings';
 import { DEFAULT_PAYMENT_TERMS_DAYS } from './payment-terms';
 import {
@@ -169,7 +172,9 @@ export class TenantSettingsService {
       addressLine2: settings.addressLine2,
       city: settings.city,
       postalCode: settings.postalCode,
-      country: settings.country,
+      country: toCountryCode(settings.country) ?? settings.country,
+      iban: settings.iban,
+      bic: settings.bic,
       taxId: settings.taxId,
       vatNumber: settings.vatNumber,
       siren: settings.siren,

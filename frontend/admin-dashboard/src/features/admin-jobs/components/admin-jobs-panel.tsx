@@ -19,8 +19,8 @@ export function AdminJobsPanel() {
       <section className="w-full space-y-8">
         <div className="rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
           <PageHeader
-            eyebrow={t("Admin Jobs")}
-            title={t("Operations")}
+            eyebrow={t("Automatic tasks")}
+            title={t("Automatic tasks")}
             description={t(
               "Run the billing operations by hand, in this order, and follow those of the schedule.",
             )}

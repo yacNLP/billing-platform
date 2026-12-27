@@ -485,7 +485,7 @@ function AgingSection({ currency }: { currency: string | undefined }) {
           {data.totalCustomers > PAGE_SIZE ? (
             <PaginationControls
               currentPage={page}
-              displayedResults={data.customers.length}
+              total={data.totalCustomers}
               onPageChange={setPage}
               totalPages={Math.ceil(data.totalCustomers / PAGE_SIZE)}
             />

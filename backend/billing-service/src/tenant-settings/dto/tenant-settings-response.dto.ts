@@ -11,6 +11,8 @@ export class TenantSettingsResponseDto {
   city!: string;
   postalCode!: string;
   country!: string;
+  iban!: string | null;
+  bic!: string | null;
   taxId!: string | null;
   vatNumber!: string | null;
   siren!: string | null;

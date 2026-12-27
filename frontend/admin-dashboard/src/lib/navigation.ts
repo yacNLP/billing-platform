@@ -39,7 +39,7 @@ export const adminNavigation: AdminNavigationItem[] = [
   },
   {
     id: "admin-jobs",
-    label: "Admin Jobs",
+    label: "Automatic tasks",
     path: "/admin-jobs",
     permission: "jobs.run",
   },

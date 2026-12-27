@@ -44,6 +44,7 @@ Do not rely on these alone:
 - [ ] Nobody runs a billing job during the release. `BILLING_JOBS_ENABLED` is absent or `false`
 - [ ] `TRUST_PROXY_HOPS`, `FRONTEND_URL`, `CORS_ORIGIN` and `EMAIL_MODE` are set. See [operations.md](operations.md#required-production-environment)
 - [ ] The dashboard and the API are on the same site for the browser. See [Sessions And Cookies](operations.md#sessions-and-cookies). Without it, users are signed out at each reload
+- [ ] The companies to complete are told: after the release, no renewal of theirs is billed before that. `scripts/check-production.sh` lists them, with their customers, as `REVIEW` findings (`company to complete`, `customer to complete`)
 - [ ] The users know that they will have to sign in again once
 - [ ] The person who releases has access to Neon, Render, and Vercel, and `psql`
 

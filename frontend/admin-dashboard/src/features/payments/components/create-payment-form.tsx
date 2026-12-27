@@ -187,7 +187,7 @@ export function CreatePaymentForm({
       )}
       <FormField
         disabled={isLoading}
-        label={t("Provider")}
+        label={t("Payment method")}
         maxLength={100}
         onChange={setProvider}
         placeholder={t("Bank transfer, card, cheque...")}
@@ -195,7 +195,7 @@ export function CreatePaymentForm({
       />
       <FormField
         disabled={isLoading}
-        label={t("Provider reference")}
+        label={t("Reference of the payment")}
         maxLength={200}
         onChange={setProviderReference}
         value={providerReference}

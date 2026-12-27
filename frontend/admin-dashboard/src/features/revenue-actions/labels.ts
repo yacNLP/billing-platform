@@ -12,6 +12,7 @@ export const revenueActionTypeLabels: Record<RevenueActionType, MessageKey> = {
   REFUND_DUE: "Refund due",
   PAYMENT_DISPUTE: "Contested payment",
   E_INVOICE: "Electronic invoice",
+  INCOMPLETE_DETAILS: "Missing details",
   FAILED_JOB: "Failed job",
   CUSTOMER_CANCELLATION: "Ended by the customer",
   FAILED_PAYMENT: "Failed payment",

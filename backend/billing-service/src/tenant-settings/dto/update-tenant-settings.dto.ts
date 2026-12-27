@@ -1,4 +1,5 @@
 import { OperationCategory, VatRegime } from '@prisma/client';
+import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayUnique,
@@ -11,11 +12,17 @@ import {
   IsOptional,
   IsString,
   IsUrl,
+  Matches,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
-import { IsSiren } from '../../common/validation/legal-identity.decorator';
+import {
+  IsBic,
+  IsIban,
+  IsSiren,
+  toCountryCode,
+} from '../../common/validation/legal-identity.decorator';
 import {
   NotNull,
   OptionalText,
@@ -58,9 +65,21 @@ export class UpdateTenantSettingsDto {
   @MaxLength(20)
   postalCode!: string;
 
-  @IsString()
-  @MaxLength(100)
+  /** A code such as FR, or a name. Empty until the company fills it in. */
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? (toCountryCode(value) ?? value.trim()) : value,
+  )
+  @Matches(/^([A-Z]{2})?$/, { message: 'country must be a known country' })
   country!: string;
+
+  /** Where the customers send their transfers. Printed on the invoices. */
+  @IsOptional()
+  @IsIban()
+  iban?: string | null;
+
+  @IsOptional()
+  @IsBic()
+  bic?: string | null;
 
   @IsOptional()
   @IsString()

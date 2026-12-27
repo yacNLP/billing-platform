@@ -23,7 +23,7 @@ export function AutomationWarning({
     <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900 md:col-span-2">
       {areEmailsEnabled
         ? t(
-            "The schedule is off on this server: run the two sending jobs in Admin Jobs.",
+            "The schedule is off on this server: run the two sending jobs in Automatic tasks.",
           )
         : t("The emails are off on this server: nothing is sent for now.")}
     </p>

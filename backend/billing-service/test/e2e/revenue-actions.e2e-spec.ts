@@ -1,3 +1,4 @@
+import { ADDRESS } from '../utils/e2e-legal';
 import { INestApplication } from '@nestjs/common';
 import type { BillingInterval, Invoice } from '@prisma/client';
 import { Server } from 'http';
@@ -132,6 +133,7 @@ describe('Revenue actions e2e', () => {
       .post('/customers', {
         name: `Revenue Action Customer ${suffix}`,
         email: `revenue_action_customer_${suffix}@example.com`,
+        ...ADDRESS,
       })
       .expect(201);
 

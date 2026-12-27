@@ -21,7 +21,7 @@ The access ends at once when an admin removes it, when the email of the customer
 
 | | |
 |---|---|
-| Invoices | read, download with their credit notes, pay online when the company is connected to Stripe |
+| Invoices | read, download with their credit notes, pay online when the company is connected to Stripe, otherwise see where to send a transfer |
 | Payments | read their payments and refunds |
 | Payment method | save one for the automatic payments, change it, stop them |
 | Details | correct their address and their language. The name, the email, the SIREN and the VAT number stay with the company |

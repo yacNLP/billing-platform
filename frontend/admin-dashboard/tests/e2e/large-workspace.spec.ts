@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-import { createWorkspace, daysAgo, pick, signIn } from "./workspace";
+import {
+  createWorkspace,
+  customerAddress,
+  daysAgo,
+  pick,
+  signIn,
+} from "./workspace";
 
 test("every record can be found and picked, however many there are", async ({
   page,
@@ -14,6 +20,7 @@ test("every record can be found and picked, however many there are", async ({
   const oldest = await create("/customers", {
     name: "Zoé Première",
     email: `first_${suffix}@example.com`,
+    ...customerAddress,
   });
 
   for (let batch = 0; batch < 11; batch += 1) {
@@ -43,9 +50,7 @@ test("every record can be found and picked, however many there are", async ({
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await expect(page.getByRole("dialog")).toBeVisible();
   await customerField.fill("première");
-  await expect(
-    page.getByRole("listbox").getByRole("option"),
-  ).toHaveCount(1);
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(1);
   await customerField.press("ArrowDown");
   await customerField.press("Enter");
   await expect(customerField).toHaveValue(`${oldest.name} · ${oldest.email}`);
@@ -70,6 +75,8 @@ test("every record can be found and picked, however many there are", async ({
   ).toBeVisible();
   await expect(page.getByText("Customer: Client 3-4")).toBeVisible();
   await page.getByRole("searchbox", { name: "Search" }).fill("zoé");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/search=zo/);
   await page.getByRole("button", { name: "Clear customer" }).click();
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page).toHaveURL(/search=zo/);

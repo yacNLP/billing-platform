@@ -21,6 +21,8 @@ export type PrintedDocument = {
   number: string;
   issuedAt: Date;
   currency: string;
+  /** On each page of what is not, or not yet, an invoice. */
+  stamp?: 'SAMPLE' | 'DRAFT';
   /** Of the invoice, also for what credits it. */
   periodStart: Date;
   /** The last day billed, not the first one of the next period. */
@@ -50,7 +52,12 @@ const MARGIN = 48;
 const RIGHT = 547;
 const WIDTH = RIGHT - MARGIN;
 const BOTTOM = 770;
-const COLORS = { text: '#0f172a', muted: '#475569', rule: '#cbd5e1' };
+const COLORS = {
+  text: '#0f172a',
+  muted: '#475569',
+  rule: '#cbd5e1',
+  stamp: '#b91c1c',
+};
 
 export const LABELS = {
   fr: {
@@ -83,6 +90,10 @@ export const LABELS = {
     total: 'Total TTC',
     totalNoVat: 'Total',
     page: (page: number, count: number) => `Page ${page} sur ${count}`,
+    stamps: {
+      SAMPLE: 'SPÉCIMEN – document d’exemple, sans valeur',
+      DRAFT: 'PROVISOIRE – brouillon, ne vaut pas facture',
+    },
     operations: {
       SERVICES: 'Nature des opérations : prestations de services.',
       GOODS: 'Nature des opérations : livraisons de biens.',
@@ -96,6 +107,8 @@ export const LABELS = {
     latePayment:
       'Pas d’escompte pour paiement anticipé. En cas de retard, des pénalités sont dues au taux de la Banque centrale européenne majoré de 10 points, ainsi qu’une indemnité forfaitaire de 40 € pour frais de recouvrement.',
     // The same, as the separate mentions of an electronic invoice.
+    transfer: (number: string, iban: string, bic: string | null) =>
+      `Règlement par virement, avec la référence ${number} : IBAN ${iban}${bic ? `, BIC ${bic}` : ''}.`,
     noDiscount: 'Pas d’escompte pour paiement anticipé.',
     latePenalties:
       'En cas de retard, des pénalités sont dues au taux de la Banque centrale européenne majoré de 10 points.',
@@ -132,6 +145,10 @@ export const LABELS = {
     total: 'Total incl. VAT',
     totalNoVat: 'Total',
     page: (page: number, count: number) => `Page ${page} of ${count}`,
+    stamps: {
+      SAMPLE: 'SPECIMEN – example document, without value',
+      DRAFT: 'PROVISIONAL – draft, not an invoice',
+    },
     operations: {
       SERVICES: 'Type of operations: services.',
       GOODS: 'Type of operations: goods.',
@@ -144,6 +161,8 @@ export const LABELS = {
     onDebits: 'VAT payable on issue of the invoice.',
     latePayment:
       'No discount for early payment. Late payments bear interest at the rate of the European Central Bank plus 10 points, and a fixed recovery charge of €40.',
+    transfer: (number: string, iban: string, bic: string | null) =>
+      `Payment by bank transfer, quoting ${number}: IBAN ${iban}${bic ? `, BIC ${bic}` : ''}.`,
     noDiscount: 'No discount for early payment.',
     latePenalties:
       'Late payments bear interest at the rate of the European Central Bank plus 10 points.',
@@ -198,8 +217,10 @@ class DocumentWriter {
     this.writeParties();
     this.writeLines();
     this.writeTotals();
+    this.writeBankAccount();
     this.writeMentions();
     this.writePageNumbers();
+    this.writeStamp();
   }
 
   private writeTitle(): void {
@@ -427,6 +448,28 @@ class DocumentWriter {
     this.pdf.y = y + 18;
   }
 
+  private writeBankAccount(): void {
+    const { document, labels, snapshot } = this;
+
+    if (document.kind !== 'invoice' || !snapshot.bankAccount) {
+      return;
+    }
+
+    const { iban, bic } = snapshot.bankAccount;
+    const text = labels.transfer(
+      document.number,
+      iban.replace(/(.{4})(?=.)/g, '$1 '),
+      bic,
+    );
+    this.pdf.y += 14;
+    this.keepTogether(
+      this.pdf.font('regular').fontSize(9).heightOfString(text, {
+        width: WIDTH,
+      }),
+    );
+    this.text(text, MARGIN, this.pdf.y, { size: 9 });
+  }
+
   private writeMentions(): void {
     const { labels, snapshot, document } = this;
     const isInvoice = document.kind === 'invoice';
@@ -481,6 +524,38 @@ class DocumentWriter {
         802,
         { size: 8, muted: true, right: true },
       );
+    }
+  }
+
+  private writeStamp(): void {
+    const { document, labels, pdf } = this;
+
+    if (!document.stamp) {
+      return;
+    }
+
+    const text = labels.stamps[document.stamp];
+    const [word] = text.split(' ');
+    const { start, count } = pdf.bufferedPageRange();
+
+    for (let page = start; page < start + count; page += 1) {
+      pdf.switchToPage(page);
+      pdf
+        .rect(MARGIN, 18, WIDTH, 18)
+        .fill(COLORS.stamp)
+        .font('bold')
+        .fontSize(9)
+        .fillColor('#ffffff')
+        .text(text, MARGIN, 22, { width: WIDTH, align: 'center' });
+      pdf.save();
+      pdf.rotate(-50, { origin: [297, 421] });
+      pdf
+        .font('bold')
+        .fontSize(76)
+        .fillOpacity(0.08)
+        .fillColor(COLORS.stamp)
+        .text(word, -150, 375, { width: 895, align: 'center' });
+      pdf.restore();
     }
   }
 

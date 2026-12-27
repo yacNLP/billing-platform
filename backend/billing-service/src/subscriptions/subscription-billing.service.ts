@@ -9,6 +9,11 @@ import { BatchResult, processEach, summarize } from '../common/process-each';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { issueInvoice, subscriptionLineText } from '../invoices/issue-invoice';
+import {
+  describeMissing,
+  findMissingDetails,
+  isComplete,
+} from '../invoices/invoice-requirements';
 import { PrismaService } from '../prisma.service';
 import { getPaymentTermsDays } from '../tenant-settings/payment-terms';
 import { addDays, BillingPeriod, findBlockingInvoice } from './billing-period';
@@ -182,6 +187,10 @@ export class SubscriptionBillingService {
   ): Promise<boolean> {
     const tenantId = this.tenantContext.getTenantId();
 
+    if (confirmed.isIncomplete) {
+      return Promise.resolve(false);
+    }
+
     if (confirmed.error) {
       throw new Error(confirmed.error);
     }
@@ -205,6 +214,7 @@ export class SubscriptionBillingService {
               await getInvoiceTotals(tx, tenantId, [current]),
               renewalPeriods(now),
               await this.findInvoices(tx, [current]),
+              await findMissingDetails(tx, tenantId, [current.customerId]),
               assertCurrentPeriodBilled,
             ),
           ) === confirmationOf(confirmed) &&
@@ -490,12 +500,18 @@ export class SubscriptionBillingService {
       this.tenantContext.getTenantId(),
       subscriptions,
     );
+    const getMissing = await findMissingDetails(
+      this.prisma,
+      this.tenantContext.getTenantId(),
+      subscriptions.map(({ customerId }) => customerId),
+    );
     const items = subscriptions.map((subscription) =>
       this.previewItem(
         subscription,
         getTotals,
         getPeriods,
         invoices.get(subscription.id) ?? [],
+        getMissing,
         check,
       ),
     );
@@ -531,6 +547,7 @@ export class SubscriptionBillingService {
     getTotals: GetTotals,
     getPeriods: (subscription: WithTerms) => BillingPeriod[],
     invoices: InvoicedPeriod[],
+    getMissing: Awaited<ReturnType<typeof findMissingDetails>>,
     check?: typeof assertCurrentPeriodBilled,
   ): BillingPreviewItem {
     const item: BillingPreviewItem = {
@@ -542,6 +559,7 @@ export class SubscriptionBillingService {
       invoices: [],
       alreadyBilledPeriods: 0,
       error: null,
+      isIncomplete: false,
     };
 
     try {
@@ -549,6 +567,16 @@ export class SubscriptionBillingService {
       const allPeriods = getPeriods(subscription);
       const periods = allPeriods.slice(0, MAX_PERIODS_PER_RUN);
       const toBill = unbilledPeriods(invoices, periods);
+      const { missing, name } = getMissing(subscription.customerId);
+
+      if (toBill.length > 0 && !isComplete(missing)) {
+        return {
+          ...item,
+          error: describeMissing(missing, name)[0],
+          isIncomplete: true,
+        };
+      }
+
       const amountOf = ({ periodStart }: BillingPeriod) => {
         const terms =
           periodStart < subscription.currentPeriodEnd

@@ -33,7 +33,7 @@ test("admin can sign in, navigate core pages, and see job confirmation", async (
     { label: "Subscriptions", path: "/subscriptions" },
     { label: "Invoices", path: "/invoices" },
     { label: "Payments", path: "/payments" },
-    { label: "Admin Jobs", path: "/admin-jobs" },
+    { label: "Automatic tasks", path: "/admin-jobs" },
   ]) {
     await page.getByRole("link", { name: item.label }).click();
     await expect(page).toHaveURL(new RegExp(`${item.path}$`));
@@ -65,7 +65,9 @@ test("user can sign in and sees read-only navigation", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("link", { name: "Team" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Admin Jobs" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Automatic tasks" })).toHaveCount(
+    0,
+  );
 
   for (const item of [
     { label: "Customers", path: "/customers", createButton: "Create customer" },

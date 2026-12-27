@@ -1,3 +1,5 @@
+import { PrismaClient } from '@prisma/client';
+import type { E2EClient } from './e2e-client';
 import type { TestWorkspace } from './e2e-billing';
 
 /** Fictitious, with valid check digits. */
@@ -26,6 +28,30 @@ export const BUYER = {
   country: 'FR',
 };
 
+/** What an invoice needs to know about a customer. */
+export const ADDRESS = {
+  addressLine1: '5 rue des Essais',
+  postalCode: '75011',
+  city: 'Paris',
+  country: 'FR',
+};
+
+/** What a company needs to issue invoices, without any VAT on them. */
+export async function completeSettings(admin: E2EClient): Promise<void> {
+  await admin
+    .put('/tenant-settings', {
+      companyName: 'Workspace',
+      billingEmail: 'billing@example.com',
+      ...ADDRESS,
+      siren: '303265045',
+      legalForm: 'EI',
+      vatRegime: 'EXEMPT',
+      defaultCurrency: 'EUR',
+      paymentTerms: 30,
+    })
+    .expect(200);
+}
+
 export async function chooseVat(
   workspace: TestWorkspace,
   settings: Record<string, unknown> = {},
@@ -33,4 +59,20 @@ export async function chooseVat(
   await workspace.admin
     .put('/tenant-settings', { ...SELLER, vatRegime: 'STANDARD', ...settings })
     .expect(200);
+}
+
+/**
+ * Lets a test issue an invoice in the past: the numbers follow the dates, and
+ * the first invoice of the subscription is of today.
+ */
+export async function moveLastInvoiceTo(
+  subscriptionId: number,
+  issuedAt: Date,
+): Promise<void> {
+  const prisma = new PrismaClient();
+  const { tenantId } = await prisma.subscription.findUniqueOrThrow({
+    where: { id: subscriptionId },
+  });
+  await prisma.invoice.updateMany({ where: { tenantId }, data: { issuedAt } });
+  await prisma.$disconnect();
 }

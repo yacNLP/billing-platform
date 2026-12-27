@@ -10,6 +10,7 @@ import {
 } from "./workspace";
 
 const password = "password123";
+const topbar = (page: Page) => page.getByRole("banner");
 const account = (page: Page) => page.getByRole("link", { name: "My account" });
 
 test("two-factor authentication is turned on, asked, then turned off", async ({
@@ -258,7 +259,7 @@ test("somebody joins a second company, then goes from one to the other", async (
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("button", { name: "Join the workspace" }).click();
   await page.waitForURL("**/dashboard");
-  await expect(account(page)).toContainText("The other company");
+  await expect(topbar(page)).toContainText("The other company");
   await expect(account(page)).toContainText("Billing");
 
   await page.getByRole("link", { name: "Customers" }).click();
@@ -273,14 +274,14 @@ test("somebody joins a second company, then goes from one to the other", async (
   await page.getByRole("button", { name: "My companies" }).click();
   await page.getByRole("button", { name: "Open My first company" }).click();
   await page.waitForURL("**/dashboard");
-  await expect(account(page)).toContainText("My first company");
+  await expect(topbar(page)).toContainText("My first company");
   await page.getByRole("link", { name: "Customers" }).click();
   await expect(page.getByText(mine.customer.email)).toBeVisible();
   await expect(page.getByText(theirs.customer.email)).toHaveCount(0);
 
   await otherTab.getByRole("link", { name: "Products" }).click();
   await otherTab.waitForURL("**/dashboard");
-  await expect(account(otherTab)).toContainText("My first company");
+  await expect(topbar(otherTab)).toContainText("My first company");
   await otherRequest.dispose();
 });
 
@@ -296,7 +297,7 @@ test("an owner adds a company, and its journal names who did what", async ({
   await page.getByLabel("Company name").fill("A second company");
   await page.getByRole("button", { name: "Add the company" }).click();
   await page.waitForURL("**/dashboard");
-  await expect(account(page)).toContainText("A second company");
+  await expect(topbar(page)).toContainText("A second company");
 
   await page.getByRole("link", { name: "Audit Logs" }).click();
   const entry = page.getByRole("article").filter({ hasText: "Company added" });

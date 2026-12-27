@@ -26,6 +26,7 @@ import { CreateInvoiceDto } from './dto/create-invoice.dto';
 import { InvoiceEmailService } from './invoice-email.service';
 import { ResolveRegularizationDto } from './dto/resolve-regularization.dto';
 import { InvoiceRegularizationService } from './invoice-regularization.service';
+import { InvoiceRequirementsQueryDto } from './dto/invoice-requirements-query.dto';
 import { InvoicesQueryDto } from './dto/invoices-query.dto';
 import { GeneratedInvoicePdf, InvoicePdfService } from './invoice-pdf.service';
 import { InvoicesService } from './invoices.service';
@@ -53,6 +54,12 @@ export class InvoicesController {
   findAll(@Query() query: InvoicesQueryDto) {
     return this.invoicesService.findAll(query);
   }
+
+  @Get('requirements')
+  findRequirements(@Query() { customerId }: InvoiceRequirementsQueryDto) {
+    return this.invoicesService.findRequirements(customerId);
+  }
+
   @Get(':id/pdf')
   async downloadPdf(
     @Param('id', ParseIntPipe) id: number,

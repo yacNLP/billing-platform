@@ -335,7 +335,9 @@ describe('Subscription suspension e2e', () => {
       const { cycle, currentPeriod } = await resume(id, at);
 
       expect(cycle).toBe('NEW');
-      expect(currentPeriod.periodStart).toBe(at);
+      expect(currentPeriod.periodStart).toBe(
+        `${at.slice(0, 10)}T00:00:00.000Z`,
+      );
       const after = await workspace.invoices(id);
       expect(after.map((i) => i.status)).toEqual([
         'ISSUED',
@@ -344,7 +346,7 @@ describe('Subscription suspension e2e', () => {
         'VOID',
         'ISSUED',
       ]);
-      expect(after[4].periodStart).toBe(at);
+      expect(after[4].periodStart).toBe(currentPeriod.periodStart);
     });
 
     it('does not bill again the days of an invoice that is kept', async () => {

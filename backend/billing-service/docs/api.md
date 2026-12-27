@@ -246,7 +246,8 @@ Rules:
 - invoice numbers are tenant-scoped
 - overlapping invoices for the same subscription period are rejected
 - paid and void invoices are not modified by overdue jobs
-- a manual invoice takes `lines` (`description`, `quantity`, `unitAmount` without VAT, `discountAmount` for the whole line, `vatRate` in basis points), or `amountDue` when the company did not choose a VAT regime
+- a manual invoice takes `lines` (`description`, `quantity`, `unitAmount` without VAT, `discountAmount` for the whole line, `vatRate` in basis points), or `amountDue` when the company is exempted from the VAT
+- `422` with `missing` when a mandatory detail of the company or of the customer lacks. `GET /invoices/requirements?customerId=` tells it beforehand. See [invoicing.md](invoicing.md#mandatory-details)
 - an issued invoice never changes. `void` creates a full credit note, and is refused once something was paid (`409`): use a credit note, then a refund
 - `amountDue` is the total with VAT. The balance is `amountDue - amountCredited - amountPaid`; when negative, that money is to give back
 - `amountPaid` is less the refunds, including those asked online and not confirmed yet (`onlineStatus: PENDING`), whose money is reserved. The analytics and the accounting entries only count the confirmed ones
@@ -288,7 +289,7 @@ Rules:
 - provider fields are metadata only
 - create is ADMIN-only
 
-## Admin Jobs
+## Automatic tasks
 
 ```text
 POST /admin/jobs/mark-overdue-invoices

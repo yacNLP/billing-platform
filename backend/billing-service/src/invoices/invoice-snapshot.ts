@@ -10,6 +10,7 @@ import {
   DEFAULT_VAT_RATE,
   PLACEHOLDER_BILLING_EMAIL,
 } from '../tenant-settings/default-settings';
+import { toCountryCode } from '../common/validation/legal-identity.decorator';
 import { Locale, toLocale } from '../email/email-template';
 import { TaxContext } from './invoice-tax';
 
@@ -25,6 +26,8 @@ export type Party = {
   siren: string | null;
   vatNumber: string | null;
 };
+
+export type BankAccount = { iban: string; bic: string | null };
 
 /**
  * What an issued document says about the seller, the buyer and the law that
@@ -45,6 +48,8 @@ export type DocumentSnapshot = {
   operationCategory: OperationCategory;
   latePaymentTerms: string | null;
   footer: string | null;
+  /** Absent from the documents older than the bank details. */
+  bankAccount?: BankAccount | null;
 };
 
 export type DocumentContext = { snapshot: DocumentSnapshot; tax: TaxContext };
@@ -74,6 +79,9 @@ export async function getDocumentContext(
         settings?.operationCategory ?? OperationCategory.SERVICES,
       latePaymentTerms: settings?.latePaymentTerms || null,
       footer: settings?.invoiceFooter || null,
+      bankAccount: settings?.iban
+        ? { iban: settings.iban, bic: settings.bic }
+        : null,
     },
     tax: taxContextOf(settings, customer),
   };
@@ -90,7 +98,7 @@ export function taxContextOf(
   };
 }
 
-function sellerOf(
+export function sellerOf(
   settings: TenantSettings | null,
   tenantName: string,
 ): DocumentSnapshot['seller'] {
@@ -104,7 +112,10 @@ function sellerOf(
     addressLine2: settings?.addressLine2 || null,
     postalCode: settings?.postalCode || null,
     city: settings?.city || null,
-    country: settings?.country || null,
+    // Older settings can hold a name, which no electronic invoice accepts.
+    country: settings?.country
+      ? (toCountryCode(settings.country) ?? settings.country)
+      : null,
     siren: settings?.siren ?? null,
     vatNumber: settings?.vatNumber || null,
     legalForm: settings?.legalForm || null,
@@ -114,7 +125,7 @@ function sellerOf(
   };
 }
 
-function buyerOf(customer: Customer): Party {
+export function buyerOf(customer: Customer): Party {
   return {
     name: customer.name,
     email: customer.email,

@@ -6,7 +6,7 @@ What the invoicing does, the tax assumptions behind it, and what a professional 
 
 ## Choosing A VAT Regime
 
-A company starts without a regime: its invoices do not mention the VAT, as before. It chooses one in its settings, once its SIREN and address are there.
+A company starts without a regime, and issues no invoice before it chose one: see [Mandatory Details](#mandatory-details).
 
 | Regime | Effect |
 | --- | --- |
@@ -16,6 +16,33 @@ A company starts without a regime: its invoices do not mention the VAT, as befor
 It can be changed, not removed. Invoices already issued do not change.
 
 The customer decides too, with `vatTreatment`: `DOMESTIC` has the VAT of the company, `REVERSE_CHARGE` (needs a VAT number of another EU country) and `OUTSIDE_EU` have none, with the matching mention.
+
+## Bank Details
+
+The IBAN and the BIC of the settings are printed on each new invoice with its number as the reference to give, written in its electronic file, and shown to the customer in the portal when the invoice cannot be paid online. They are part of the frozen data: a new IBAN changes the next invoices only. The key of the IBAN is checked, not its owner.
+
+## Mandatory Details
+
+No invoice is issued while a mandatory detail is missing. `issueInvoice()` is the only way to issue one, manual or automatic, and checks them before it takes a number: a refusal writes nothing, creates no subscription, and leaves the sequence without a gap.
+
+| Who | Asked for |
+| --- | --- |
+| Company | Name, legal form, SIREN, address, postal code (France), city, country, VAT regime |
+| Company with a share capital (SAS, SARL, SA...) | The share capital |
+| Company with the `STANDARD` regime | Its VAT number. A company exempted by article 293 B has none to give |
+| Customer | Name, address, postal code (France), city, country |
+| Customer with the reverse charge | Their VAT number |
+| Operation | Lines with a description, a quantity, a price and, with the VAT, a rate; dates in the order of the numbers |
+
+- The answer is a `422` with the list (`missing.seller`, `missing.customer`). `GET /invoices/requirements?customerId=` gives it beforehand: the forms show it with links to complete, in another tab, and keep what was typed.
+- **A blocked renewal waits**: the subscription does not move, the job goes on with the others, and the action center shows one action for the company or for each customer, 7 days ahead. The next run bills it once completed; several missed periods still ask for a confirmed catch-up.
+- An invoice already issued is not checked again: it can be paid, credited, sent and downloaded.
+- The sample data does not go through this: its invoices are numbered `DEMO-` and each page of their PDF is marked as a specimen.
+
+Not blocking, on purpose:
+
+- **The SIREN of the customer.** It becomes mandatory on the invoices of small and medium companies on 2027-09-01, and a private person or an association can have none. The electronic invoice asks for it.
+- **The city of the register (RCS).** Craftsmen and liberal professions have none.
 
 ## Computing
 
@@ -55,7 +82,8 @@ Positive, it is due. Negative, it is to give back: the action center shows it un
 
 | Topic | Source |
 | --- | --- |
-| Mentions of an invoice | economie.gouv.fr, "Mentions obligatoires d'une facture" |
+| Mentions of an invoice | [service-public.gouv.fr, F31808](https://entreprendre.service-public.gouv.fr/vosdroits/F31808), checked by them on 2026-08-11; economie.gouv.fr, "Mentions obligatoires d'une facture" |
+| Articles of the CGI quoted on an invoice after 2027-01-01 | [BOFiP, BOI-RES-TVA-000253](https://bofip.impots.gouv.fr/bofip/14901-PGP.html/identifiant=BOI-RES-TVA-000253-20261007): the VAT moves to the CIBS, and the references to the CGI stay accepted until 2028-06-30 |
 | Continuous numbers, rate for each line, totals for each rate | BOFiP, BOI-TVA-DECLA-30-20-20-10 |
 | Corrective invoices, which refer to the original | BOFiP, BOI-TVA-DECLA-30-20-20-20 and 30; CGI, article 289 I-5 |
 | Electronic invoicing | impots.gouv.fr: every company receives since 2026-09-01, small and medium ones issue by 2027-09-01 |
@@ -74,4 +102,6 @@ With an accountant:
 4. The VAT on debits: the mention is printed, but the date when the VAT is due is not computed.
 5. The treatment of a payment canceled after a VAT return.
 6. How long the documents are kept, and where. There is no certified archive.
-7. Whether the law on cash register software (`logiciel de caisse`) applies: it targets sales to consumers.
+7. The list of the mandatory details above, for each legal form (capital, sole trader, liberal profession, company being created without a SIREN yet).
+8. The new article to quote instead of 293 B, before 2028-06-30.
+9. Whether the law on cash register software (`logiciel de caisse`) applies: it targets sales to consumers.

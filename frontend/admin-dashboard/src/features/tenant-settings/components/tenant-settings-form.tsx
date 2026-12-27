@@ -3,11 +3,13 @@
 import { FormEvent, useState } from "react";
 
 import { useI18n } from "@/i18n/i18n";
+import { CountrySelect } from "@/components/admin/country-select";
 import { CopyField } from "@/components/admin/copy-field";
 import { CheckboxField } from "@/components/admin/form-field";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatePanel } from "@/components/admin/state-panel";
 import { useToast } from "@/components/admin/toast-provider";
+import { MissingDetailsNotice } from "@/features/invoices/components/missing-details-notice";
 import { selectAuthSession } from "@/features/auth/selectors";
 import {
   useGetTenantSettingsQuery,
@@ -34,14 +36,16 @@ function optionalValue(value: string): string | undefined {
 function toFormState(settings: TenantSettings): UpdateTenantSettingsRequest {
   return {
     companyName: settings.companyName,
-    logoUrl: settings.logoUrl ?? "",
     billingEmail: settings.billingEmail,
     phone: settings.phone ?? "",
     addressLine1: settings.addressLine1,
     addressLine2: settings.addressLine2 ?? "",
     city: settings.city,
     postalCode: settings.postalCode,
-    country: settings.country,
+    // Most companies here are French, and an older name is not a code.
+    country: settings.country.length === 2 ? settings.country : "FR",
+    iban: settings.iban ?? "",
+    bic: settings.bic ?? "",
     taxId: settings.taxId ?? "",
     vatNumber: settings.vatNumber ?? "",
     defaultCurrency: settings.defaultCurrency,
@@ -67,14 +71,15 @@ function toFormState(settings: TenantSettings): UpdateTenantSettingsRequest {
 function toPayload(formState: UpdateTenantSettingsRequest) {
   return {
     companyName: formState.companyName.trim(),
-    logoUrl: optionalValue(formState.logoUrl ?? ""),
     billingEmail: formState.billingEmail.trim(),
     phone: optionalValue(formState.phone ?? ""),
     addressLine1: formState.addressLine1.trim(),
     addressLine2: optionalValue(formState.addressLine2 ?? ""),
     city: formState.city.trim(),
     postalCode: formState.postalCode.trim(),
-    country: formState.country.trim(),
+    country: formState.country,
+    iban: formState.iban?.trim() || null,
+    bic: formState.bic?.trim() || null,
     taxId: optionalValue(formState.taxId ?? ""),
     vatNumber: optionalValue(formState.vatNumber ?? ""),
     defaultCurrency: formState.defaultCurrency.trim().toUpperCase(),
@@ -187,9 +192,9 @@ export function TenantSettingsForm() {
     } catch (error) {
       setSuccessMessage(null);
       setErrorMessage(
-        getErrorMessage(error, t("Unable to save tenant settings.")),
+        getErrorMessage(error, t("Unable to save the settings.")),
       );
-      showToast(t("Unable to save tenant settings."), "error");
+      showToast(t("Unable to save the settings."), "error");
     }
   }
 
@@ -211,8 +216,8 @@ export function TenantSettingsForm() {
     return (
       <StatePanel
         eyebrow={t("Settings")}
-        title={t("Tenant settings")}
-        message={t("Loading tenant billing settings...")}
+        title={t("Settings of the company")}
+        message={t("Loading the settings...")}
       />
     );
   }
@@ -221,8 +226,8 @@ export function TenantSettingsForm() {
     return (
       <StatePanel
         eyebrow={t("Settings")}
-        title={t("Tenant settings")}
-        message={t("Unable to load tenant billing settings.")}
+        title={t("Settings of the company")}
+        message={t("Unable to load the settings.")}
       />
     );
   }
@@ -231,8 +236,8 @@ export function TenantSettingsForm() {
     return (
       <StatePanel
         eyebrow={t("Settings")}
-        title={t("Tenant settings")}
-        message={t("No tenant billing settings found.")}
+        title={t("Settings of the company")}
+        message={t("No settings found.")}
       />
     );
   }
@@ -242,7 +247,7 @@ export function TenantSettingsForm() {
       <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <PageHeader
           eyebrow={t("Settings")}
-          title={t("Tenant settings")}
+          title={t("Settings of the company")}
           description={t(
             "Manage the company information used for billing documents and invoice defaults.",
           )}
@@ -260,7 +265,7 @@ export function TenantSettingsForm() {
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-[1.25rem] border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-4 py-3">
             <p className="text-sm text-slate-600">
               {isEditing
-                ? t("You are editing tenant billing settings.")
+                ? t("You are editing the settings.")
                 : t("Settings are read-only until you choose Edit settings.")}
             </p>
             {!isEditing ? (
@@ -274,6 +279,10 @@ export function TenantSettingsForm() {
             ) : null}
           </div>
         ) : null}
+
+        <div className="mt-6">
+          <MissingDetailsNotice />
+        </div>
 
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           <SettingsSection
@@ -292,16 +301,6 @@ export function TenantSettingsForm() {
                 required
                 type="text"
                 value={settings.companyName}
-              />
-            </Field>
-            <Field label={t("Logo URL")}>
-              <input
-                className={inputClassName}
-                disabled={isFormDisabled}
-                onChange={(event) => updateField("logoUrl", event.target.value)}
-                placeholder="https://example.com/logo.png"
-                type="url"
-                value={settings.logoUrl ?? ""}
               />
             </Field>
             <Field label={t("Legal form")}>
@@ -409,15 +408,6 @@ export function TenantSettingsForm() {
                 value={settings.addressLine2 ?? ""}
               />
             </Field>
-            <Field label={t("City")}>
-              <input
-                className={inputClassName}
-                disabled={isFormDisabled}
-                onChange={(event) => updateField("city", event.target.value)}
-                type="text"
-                value={settings.city}
-              />
-            </Field>
             <Field label={t("Postal code")}>
               <input
                 className={inputClassName}
@@ -429,13 +419,51 @@ export function TenantSettingsForm() {
                 value={settings.postalCode}
               />
             </Field>
-            <Field label={t("Country")}>
+            <Field label={t("City")}>
               <input
                 className={inputClassName}
                 disabled={isFormDisabled}
-                onChange={(event) => updateField("country", event.target.value)}
+                onChange={(event) => updateField("city", event.target.value)}
                 type="text"
+                value={settings.city}
+              />
+            </Field>
+            <Field label={t("Country")}>
+              <CountrySelect
+                className={inputClassName}
+                disabled={isFormDisabled}
+                onChange={(value) => updateField("country", value)}
                 value={settings.country}
+              />
+            </Field>
+          </SettingsSection>
+
+          <SettingsSection
+            description={t(
+              "Printed on each new invoice, so that your customers know where to send their transfers.",
+            )}
+            title={t("Bank details")}
+          >
+            <Field label="IBAN">
+              <input
+                className={inputClassName}
+                disabled={isFormDisabled}
+                maxLength={42}
+                onChange={(event) => updateField("iban", event.target.value)}
+                placeholder="FR76 3000 6000 0112 3456 7890 189"
+                type="text"
+                value={settings.iban ?? ""}
+              />
+            </Field>
+            <Field label="BIC">
+              <input
+                className={inputClassName}
+                disabled={isFormDisabled}
+                maxLength={11}
+                onChange={(event) => updateField("bic", event.target.value)}
+                placeholder="AGRIFRPP"
+                type="text"
+                value={settings.bic ?? ""}
               />
             </Field>
           </SettingsSection>

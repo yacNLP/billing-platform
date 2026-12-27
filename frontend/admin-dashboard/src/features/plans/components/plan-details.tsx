@@ -93,7 +93,7 @@ export function PlanDetails({ id }: PlanDetailsProps) {
             <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
               {t("Plans")}
             </p>
-            <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
+            <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-950">
               {data.name}
             </h2>
             <div className="flex flex-wrap items-center gap-3">
@@ -110,7 +110,7 @@ export function PlanDetails({ id }: PlanDetailsProps) {
         <div className="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.75fr)]">
           <div className="space-y-6">
             <DetailSection
-              description={t("Catalog plan identity and commercial pricing.")}
+              description={t("The plan and its price.")}
               title={t("Plan overview")}
             >
               <DetailItem label={t("Code")} value={data.code} />
@@ -257,7 +257,7 @@ export function PlanDetails({ id }: PlanDetailsProps) {
       {canMutateBilling ? (
         <AdminDrawer
           description={t(
-            "Update the current plan pricing, billing interval, and metadata.",
+            "Change the price, the interval and the details of the plan.",
           )}
           isOpen={isEditDrawerOpen}
           onClose={() => setIsEditDrawerOpen(false)}
@@ -338,7 +338,7 @@ function StatePanel({ title, message }: StatePanelProps) {
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
             {t("Plans")}
           </p>
-          <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
+          <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-950">
             {title}
           </h2>
           <p className="text-base leading-7 text-slate-600">{message}</p>

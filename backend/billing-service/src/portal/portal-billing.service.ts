@@ -1,3 +1,4 @@
+import type { DocumentSnapshot } from '../invoices/invoice-snapshot';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Invoice, InvoiceStatus, Prisma } from '@prisma/client';
 import type { Paginated } from '../common/dto/paginated.type';
@@ -93,6 +94,9 @@ export class PortalBillingService {
       canPay,
       isPaymentProcessing,
       isTestMode,
+      bankAccount: canPay
+        ? null
+        : ((invoice.snapshot as DocumentSnapshot | null)?.bankAccount ?? null),
       lines: invoice.lines,
       creditNotes: invoice.creditNotes,
     };

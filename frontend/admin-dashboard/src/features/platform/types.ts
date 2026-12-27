@@ -15,6 +15,19 @@ export type Page<T> = {
 
 export type WorkspaceStatusFilter = PlanStatus | "CLOSED";
 
+export type PlatformOverview = {
+  companies: number;
+  newCompanies: number;
+  pilots: number;
+  trials: number;
+  trialsEnding: number;
+  paying: number;
+  pastDue: number;
+  ended: number;
+  leaving: number;
+  monthlyRevenue: { currency: string; amount: number }[];
+};
+
 export type PlatformWorkspace = {
   id: number;
   name: string;

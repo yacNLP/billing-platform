@@ -11,6 +11,7 @@ import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
+import { SAMPLE_PREFIX } from '../invoices/invoice-number';
 import { PrismaService } from '../prisma.service';
 import { assertWithinLimits } from '../workspace-plan/workspace-limits';
 import { LoadSampleDataResponse } from './dto/load-sample-data-response.type';
@@ -99,6 +100,10 @@ export class DemoService {
           tenantId,
           name: 'Acme Analytics',
           email: 'billing@acme-analytics.example',
+          addressLine1: '1 rue de la Démo',
+          postalCode: '75002',
+          city: 'Paris',
+          country: 'FR',
         },
       }),
       tx.customer.create({
@@ -106,6 +111,10 @@ export class DemoService {
           tenantId,
           name: 'Northstar Logistics',
           email: 'finance@northstar-logistics.example',
+          addressLine1: '2 rue de la Démo',
+          postalCode: '59000',
+          city: 'Lille',
+          country: 'FR',
         },
       }),
       tx.customer.create({
@@ -113,6 +122,10 @@ export class DemoService {
           tenantId,
           name: 'Atlas Studio',
           email: 'ops@atlas-studio.example',
+          addressLine1: '3 rue de la Démo',
+          postalCode: '44000',
+          city: 'Nantes',
+          country: 'FR',
         },
       }),
     ]);
@@ -236,7 +249,7 @@ export class DemoService {
           tenantId,
           customerId: acme.id,
           subscriptionId: paidSubscription.id,
-          invoiceNumber: `DEMO-${tenantId}-0001`,
+          invoiceNumber: `${SAMPLE_PREFIX}${tenantId}-0001`,
           status: InvoiceStatus.PAID,
           amountDue: growthPlan.amount,
           amountPaid: growthPlan.amount,
@@ -253,7 +266,7 @@ export class DemoService {
           tenantId,
           customerId: northstar.id,
           subscriptionId: failedPaymentSubscription.id,
-          invoiceNumber: `DEMO-${tenantId}-0002`,
+          invoiceNumber: `${SAMPLE_PREFIX}${tenantId}-0002`,
           status: InvoiceStatus.ISSUED,
           amountDue: starterPlan.amount,
           amountPaid: 0,
@@ -269,7 +282,7 @@ export class DemoService {
           tenantId,
           customerId: atlas.id,
           subscriptionId: pastDueSubscription.id,
-          invoiceNumber: `DEMO-${tenantId}-0003`,
+          invoiceNumber: `${SAMPLE_PREFIX}${tenantId}-0003`,
           status: InvoiceStatus.OVERDUE,
           amountDue: advisoryPlan.amount,
           amountPaid: 0,

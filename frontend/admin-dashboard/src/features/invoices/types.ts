@@ -183,3 +183,9 @@ export type InvoiceRegularization = {
     endedAt: string | null;
   };
 };
+
+/** What to complete before an invoice can be issued. */
+export type InvoiceRequirements = {
+  canIssue: boolean;
+  missing: { seller: string[]; customer: string[] };
+};

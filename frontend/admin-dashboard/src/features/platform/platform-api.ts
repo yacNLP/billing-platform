@@ -3,6 +3,7 @@ import type {
   JournalEntry,
   Page,
   PlatformOffer,
+  PlatformOverview,
   PlatformWorkspace,
   PlatformWorkspaceDetails,
   SaveOfferRequest,
@@ -18,6 +19,10 @@ export const platformApi = baseApi
   })
   .injectEndpoints({
     endpoints: (build) => ({
+      getPlatformOverview: build.query<PlatformOverview, void>({
+        query: () => "/platform/overview",
+        providesTags: ["PlatformWorkspaces"],
+      }),
       getPlatformWorkspaces: build.query<
         Page<PlatformWorkspace>,
         { page: number; search?: string; status?: WorkspaceStatusFilter }
@@ -98,6 +103,7 @@ export const {
   useGetPlatformActionsQuery,
   useGetPlatformOffersQuery,
   useGetPlatformWorkspaceQuery,
+  useGetPlatformOverviewQuery,
   useGetPlatformWorkspacesQuery,
   useLeaveWorkspaceMutation,
   useReopenWorkspaceMutation,

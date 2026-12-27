@@ -65,6 +65,16 @@ export function isSamePeriod(a: BillingPeriod, b: BillingPeriod): boolean {
   );
 }
 
+/**
+ * The first moment of a day. A period covers whole days: starting at the hour
+ * somebody clicked would print its last day on the next invoice too.
+ */
+export function startOfDay(date: Date): Date {
+  const result = new Date(date);
+  result.setUTCHours(0, 0, 0, 0);
+  return result;
+}
+
 export function addDays(date: Date, days: number): Date {
   const result = new Date(date);
   result.setUTCDate(result.getUTCDate() + days);

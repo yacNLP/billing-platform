@@ -45,7 +45,7 @@ export function AccountPanel() {
   const form = openForm ? FORMS[openForm] : null;
 
   return (
-    <section className="space-y-6">
+    <main className="space-y-6 pb-8 pt-2">
       <PageHeader
         description={t(
           "Your profile, how you sign in, and where you are signed in.",
@@ -134,7 +134,7 @@ export function AccountPanel() {
           />
         ) : null}
       </AdminDrawer>
-    </section>
+    </main>
   );
 }
 

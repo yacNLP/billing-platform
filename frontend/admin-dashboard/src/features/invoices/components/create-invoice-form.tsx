@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { MissingDetailsNotice } from "@/features/invoices/components/missing-details-notice";
 import { useI18n } from "@/i18n/i18n";
 import {
   FormError,
@@ -63,8 +64,10 @@ export function CreateInvoiceForm({ onCreated }: CreateInvoiceFormProps) {
     : settings.vatRegime === "STANDARD" && customer?.vatTreatment === "DOMESTIC"
       ? "TYPED"
       : "ZERO";
-  const missing =
-    settings?.vatRegime && customer ? getMissingMentions(customer) : [];
+  // The rest is asked for by the notice of the form.
+  const missing = customer
+    ? getMissingMentions(customer).filter((mention) => mention === "SIREN")
+    : [];
   const { errorMessage, handleSubmit } = useFormSubmit(async () => {
     if (!subscription) {
       throw new Error(t("Please select a subscription."));
@@ -153,6 +156,7 @@ export function CreateInvoiceForm({ onCreated }: CreateInvoiceFormProps) {
 
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
+      <MissingDetailsNotice customer={subscription?.customer} />
       <SubscriptionSelect
         disabled={isLoading}
         id="invoice-subscription"

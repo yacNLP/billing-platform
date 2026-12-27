@@ -18,7 +18,12 @@ import { assertConfirmed, confirmationOf } from '../common/confirmation';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
-import { BillingPeriod, firstPeriod, isSamePeriod } from './billing-period';
+import {
+  BillingPeriod,
+  firstPeriod,
+  isSamePeriod,
+  startOfDay,
+} from './billing-period';
 import { ConfirmServiceChangeDto } from './dto/service-change.dto';
 import { getPaymentTermsDays } from '../tenant-settings/payment-terms';
 import { getOutstandingDebts, OutstandingDebt } from './outstanding-debt';
@@ -529,7 +534,10 @@ export class SubscriptionSuspensionService {
       };
     }
 
-    const newPeriod = firstPeriod(withWaitingChange(subscription), resumedAt);
+    const newPeriod = firstPeriod(
+      withWaitingChange(subscription),
+      firstDayBack(subscription, resumedAt),
+    );
 
     if (billed.some((invoice) => invoice.periodStart < newPeriod.periodEnd)) {
       throw new ConflictException(
@@ -539,7 +547,7 @@ export class SubscriptionSuspensionService {
 
     if (invoices.some((invoice) => isSamePeriod(invoice, newPeriod))) {
       throw new ConflictException(
-        'A void invoice already exists for exactly this period. Confirm the resumption with another time.',
+        'A void invoice already exists for exactly this period. Confirm the resumption at another date.',
       );
     }
 
@@ -691,6 +699,18 @@ function getCycleChange(
     currentPeriodEnd: periodEnd,
     billingAnchor: cycle === 'NEW' ? periodStart : periodEnd,
   };
+}
+
+/** The day of the resumption, less what an older period already covers of it. */
+function firstDayBack(
+  { currentPeriodEnd }: Pick<Subscription, 'currentPeriodEnd'>,
+  resumedAt: Date,
+): Date {
+  const day = startOfDay(resumedAt);
+
+  return currentPeriodEnd > day && currentPeriodEnd <= resumedAt
+    ? currentPeriodEnd
+    : day;
 }
 
 function assertNotInFuture(effectiveAt: Date): void {

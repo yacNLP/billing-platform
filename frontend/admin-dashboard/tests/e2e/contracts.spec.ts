@@ -94,9 +94,10 @@ test("the delay of the suspension decision is a setting", async ({
   await expect(field).toHaveValue("15");
 
   await page.getByRole("button", { name: /Edit/ }).click();
-  for (const label of [/Address line 1/, /City/, /Postal code/, /Country/]) {
+  for (const label of [/Address line 1/, /City/, /Postal code/]) {
     await page.getByLabel(label).fill("Paris");
   }
+  await page.getByLabel("Country").selectOption("FR");
   await field.fill("30");
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(page.getByText("Settings saved.").first()).toBeVisible();

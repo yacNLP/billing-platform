@@ -12,6 +12,16 @@ import { toMinorUnits } from "@/lib/money";
 
 const intervalOptions: BillingInterval[] = ["DAY", "WEEK", "MONTH", "YEAR"];
 
+/** Capitals, digits, "-" and "_" only, which is what the API accepts. */
+function toPlanCode(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]+/g, "_")
+    .slice(0, 64);
+}
+
 type CreatePlanFormProps = {
   isEmbedded?: boolean;
   onCreated?: () => void;
@@ -21,9 +31,11 @@ export function CreatePlanForm({
   isEmbedded = false,
   onCreated,
 }: CreatePlanFormProps) {
-  const { getErrorMessage, t } = useI18n();
-  const [code, setCode] = useState("");
+  const { getErrorMessage, locale, t } = useI18n();
+  // Follows the name until somebody writes another one.
+  const [ownCode, setCode] = useState<string | null>(null);
   const [name, setName] = useState("");
+  const code = ownCode ?? toPlanCode(name.trim());
   const [description, setDescription] = useState("");
   const [product, setProduct] = useState<Product | null>(null);
   const [price, setPrice] = useState("");
@@ -68,7 +80,7 @@ export function CreatePlanForm({
 
     try {
       await createPlan({
-        code: code.trim().toUpperCase(),
+        code,
         name: name.trim(),
         description: description.trim() || undefined,
         productId: product.id,
@@ -80,7 +92,7 @@ export function CreatePlanForm({
         active,
       }).unwrap();
 
-      setCode("");
+      setCode(null);
       setName("");
       setDescription("");
       setProduct(null);
@@ -116,24 +128,6 @@ export function CreatePlanForm({
           <div className="space-y-2">
             <label
               className="text-sm font-medium text-slate-700"
-              htmlFor="plan-code"
-            >
-              {t("Code *")}
-            </label>
-            <input
-              className="w-full rounded-xl border border-[var(--color-border)] px-4 py-3 text-sm uppercase text-slate-950 outline-none transition focus:border-slate-400"
-              id="plan-code"
-              name="code"
-              onChange={(event) => setCode(event.target.value.toUpperCase())}
-              required
-              type="text"
-              value={code}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <label
-              className="text-sm font-medium text-slate-700"
               htmlFor="plan-name"
             >
               {t("Name *")}
@@ -146,6 +140,24 @@ export function CreatePlanForm({
               required
               type="text"
               value={name}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label
+              className="text-sm font-medium text-slate-700"
+              htmlFor="plan-code"
+            >
+              {t("Code *")}
+            </label>
+            <input
+              className="w-full rounded-xl border border-[var(--color-border)] px-4 py-3 text-sm uppercase text-slate-950 outline-none transition focus:border-slate-400"
+              id="plan-code"
+              name="code"
+              onChange={(event) => setCode(toPlanCode(event.target.value))}
+              required
+              type="text"
+              value={code}
             />
           </div>
         </div>
@@ -190,7 +202,7 @@ export function CreatePlanForm({
               inputMode="decimal"
               name="price"
               onChange={(event) => setPrice(event.target.value)}
-              placeholder="29.99"
+              placeholder={locale === "fr" ? "29,99" : "29.99"}
               required
               type="text"
               value={price}

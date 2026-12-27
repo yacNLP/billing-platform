@@ -18,8 +18,10 @@ export type BillingPreviewItem = {
   invoices: PlannedInvoice[];
   /** Periods that are renewed without an invoice, as one already covers them. */
   alreadyBilledPeriods: number;
-  /** Set when the periods cannot be computed. */
+  /** Why nothing can be billed, as when details are missing. */
   error: string | null;
+  /** The company or the customer has details to complete first. */
+  isIncomplete: boolean;
 };
 
 /** What a job would do, computed without writing anything. */

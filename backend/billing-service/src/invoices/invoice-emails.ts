@@ -39,7 +39,7 @@ export function invoiceEmail(
             ? [
                 `Comme convenu, ${amount} seront prélevés automatiquement à partir du ${date} avec votre moyen de paiement ${autoPayMethod}. Vous n'avez rien à faire.`,
               ]
-            : []),
+            : [`Montant à régler : ${amount}, au plus tard le ${date}.`]),
           'Merci.',
         ],
         payUrl,
@@ -55,7 +55,7 @@ export function invoiceEmail(
             ? [
                 `As agreed, ${amount} will be charged automatically from ${date} with your payment method ${autoPayMethod}. There is nothing to do.`,
               ]
-            : []),
+            : [`Amount to pay: ${amount}, by ${date}.`]),
           'Thank you.',
         ],
         payUrl,

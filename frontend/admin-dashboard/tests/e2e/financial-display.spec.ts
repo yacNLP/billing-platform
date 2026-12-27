@@ -16,7 +16,12 @@ test("a void invoice is not due any more", async ({ page, request }) => {
   await expect(page.getByText(/^Remaining amount0\.00 EUR$/)).toBeVisible();
 
   await page.goto("/invoices");
-  await expect(page.getByText("Remaining 0.00 EUR")).toBeVisible();
+  const row = page.getByRole("listitem").filter({
+    hasText: invoices[0].invoiceNumber,
+  });
+  await expect(row).toContainText("10.00 EUR");
+  // Said only when something remains.
+  await expect(row).not.toContainText("Remaining");
 });
 
 test("the dashboard separates the MRR from what was collected", async ({
@@ -39,9 +44,7 @@ test("the dashboard separates the MRR from what was collected", async ({
     page.getByText("It is not the revenue really collected."),
   ).toBeVisible();
   await expect(
-    page.getByText(
-      /^Total collectedBefore refunds made outside RevenueOps10\.00 EUR$/,
-    ),
+    page.getByText(/^Total collectedRefunds deducted10\.00 EUR$/),
   ).toBeVisible();
   await expect(page.getByLabel("Currency of the amounts")).toHaveCount(0);
 
@@ -65,9 +68,7 @@ test("the dashboard separates the MRR from what was collected", async ({
   await expect(page.getByLabel("Currency of the amounts")).toHaveValue("EUR");
   await page.getByLabel("Currency of the amounts").selectOption("USD");
   await expect(
-    page.getByText(
-      /^Total collectedBefore refunds made outside RevenueOps25\.00 USD$/,
-    ),
+    page.getByText(/^Total collectedRefunds deducted25\.00 USD$/),
   ).toBeVisible();
   await expect(page.getByText(/\d EUR/)).toHaveCount(0);
 });
@@ -113,4 +114,25 @@ test("a replaced subscription never announces a renewal", async ({
   await expect(
     page.getByRole("button", { name: "Cancel immediately" }),
   ).toBeVisible();
+});
+
+test.describe("far from Greenwich", () => {
+  test.use({ timezoneId: "America/Guadeloupe" });
+
+  test("the days are the ones of the document", async ({ page, request }) => {
+    const { email, get, subscribe } = await createWorkspace(request);
+    const { id } = await subscribe(daysAgo(3));
+    const { data: invoices } = await get(`/invoices?subscriptionId=${id}`);
+
+    await signIn(page, email, `/invoices/${invoices[0].id}`);
+    const day = (offset: number) =>
+      new Intl.DateTimeFormat("en-US", {
+        dateStyle: "medium",
+        timeZone: "UTC",
+      }).format(daysAgo(3 - offset));
+    // Ten days: the last one is the day before the next period.
+    await expect(
+      page.getByText(`${day(0)} → ${day(9)}`, { exact: true }),
+    ).toBeVisible();
+  });
 });

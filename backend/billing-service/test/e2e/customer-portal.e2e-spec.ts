@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { hashSecretToken } from '../../src/auth/secret-token';
 import { TestWorkspace, unique } from '../utils/e2e-billing';
+import { chooseVat } from '../utils/e2e-legal';
 import { Mailbox } from '../utils/e2e-mailbox';
 import { openPortal, PortalClient } from '../utils/e2e-portal';
 import { verifyWithoutEmail } from '../utils/e2e-signup';
@@ -384,6 +385,22 @@ describe('Customer portal (e2e)', () => {
           .expect(200);
         expect(pdf.headers['content-type']).toBe('application/pdf');
       }
+    });
+
+    it('tells where to send a transfer when nothing can be paid online', async () => {
+      const own = await TestWorkspace.create(test.server);
+      await chooseVat(own, { iban: 'FR7630006000011234567890189', bic: '' });
+      await openPortal(own.admin);
+      const subscription = await own.subscribe(await own.plan());
+      const [invoice] = await own.invoices(subscription.id);
+      const portal = await signIn(subscription.customerId, own);
+
+      expect(
+        (await portal.get(`/invoices/${invoice.id}`).expect(200)).body,
+      ).toMatchObject({
+        canPay: false,
+        bankAccount: { iban: 'FR7630006000011234567890189', bic: null },
+      });
     });
 
     it('never has what belongs to somebody else', async () => {

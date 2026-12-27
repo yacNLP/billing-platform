@@ -100,7 +100,7 @@ export function RenewalPreview({
 }
 
 function PreviewItem({ item }: { item: BillingPreviewItem }) {
-  const { formatDate, formatMoney, t, tApi } = useI18n();
+  const { formatPeriod, formatMoney, t, tApi } = useI18n();
   return (
     <li className="rounded-xl border border-amber-200 bg-white px-4 py-3 text-slate-700">
       <p className="font-semibold text-slate-950">
@@ -118,7 +118,7 @@ function PreviewItem({ item }: { item: BillingPreviewItem }) {
       {item.error ? <p className="text-red-700">{tApi(item.error)}</p> : null}
       {item.invoices.map(({ amount, currency, periodEnd, periodStart }) => (
         <p key={periodStart}>
-          {formatDate(periodStart)} → {formatDate(periodEnd)} ·{" "}
+          {formatPeriod(periodStart, periodEnd)} ·{" "}
           {formatMoney(amount, currency)}
         </p>
       ))}

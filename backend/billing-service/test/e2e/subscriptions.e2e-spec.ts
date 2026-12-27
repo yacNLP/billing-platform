@@ -1,3 +1,4 @@
+import { ADDRESS } from '../utils/e2e-legal';
 import { INestApplication } from '@nestjs/common';
 import { ContextIdFactory, ModuleRef } from '@nestjs/core';
 import { Server } from 'http';
@@ -119,6 +120,7 @@ async function createTestCustomer(
     .post('/customers', {
       name: `Customer ${suffix}`,
       email: `${prefix}_${suffix}@example.com`,
+      ...ADDRESS,
     })
     .expect(201);
 

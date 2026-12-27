@@ -4,7 +4,6 @@ export type OperationCategory = "SERVICES" | "GOODS" | "MIXED";
 export type TenantSettings = {
   id: number;
   companyName: string;
-  logoUrl: string | null;
   billingEmail: string;
   phone: string | null;
   addressLine1: string;
@@ -12,6 +11,8 @@ export type TenantSettings = {
   city: string;
   postalCode: string;
   country: string;
+  iban: string | null;
+  bic: string | null;
   taxId: string | null;
   vatNumber: string | null;
   defaultCurrency: string;
@@ -48,7 +49,6 @@ export type TenantSettings = {
 
 export type UpdateTenantSettingsRequest = {
   companyName: string;
-  logoUrl?: string;
   billingEmail: string;
   phone?: string;
   addressLine1: string;
@@ -56,6 +56,8 @@ export type UpdateTenantSettingsRequest = {
   city: string;
   postalCode: string;
   country: string;
+  iban?: string | null;
+  bic?: string | null;
   taxId?: string;
   vatNumber?: string;
   defaultCurrency: string;

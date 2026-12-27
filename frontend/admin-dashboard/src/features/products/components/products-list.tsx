@@ -5,6 +5,7 @@ import { FormEvent, ReactNode, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { useI18n } from "@/i18n/i18n";
+import { FilterBar } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { StatePanel } from "@/components/admin/state-panel";
@@ -16,6 +17,12 @@ import { parsePositiveInteger } from "@/lib/query-params";
 type ProductsListProps = {
   action?: ReactNode;
 };
+
+const sortLabels = {
+  name: "Name",
+  createdAt: "Created date",
+  updatedAt: "Updated date",
+} as const;
 
 function getQueryParams(searchParams: URLSearchParams): ProductsQueryParams {
   const page = parsePositiveInteger(searchParams.get("page")) ?? 1;
@@ -66,17 +73,10 @@ export function ProductsList({ action }: ProductsListProps) {
 
     const nextParams = new URLSearchParams(searchParams.toString());
     const formData = new FormData(event.currentTarget);
-    const normalizedSearch = String(formData.get("q") ?? "").trim();
     const normalizedIsActive = String(formData.get("isActive") ?? "").trim();
     const normalizedSortBy = String(formData.get("sortBy") ?? "").trim();
     const normalizedOrder = String(formData.get("order") ?? "").trim();
     const normalizedPageSize = String(formData.get("pageSize") ?? "").trim();
-
-    if (normalizedSearch) {
-      nextParams.set("q", normalizedSearch);
-    } else {
-      nextParams.delete("q");
-    }
 
     if (normalizedIsActive) {
       nextParams.set("isActive", normalizedIsActive);
@@ -143,17 +143,7 @@ export function ProductsList({ action }: ProductsListProps) {
   const hasFilters = hasActiveFilters(queryParams);
   const isEmptyDataset = data?.total === 0;
   const isEmptyCurrentPage = products.length === 0;
-  const activeFilterCount = [
-    queryParams.q,
-    queryParams.isActive,
-    queryParams.sortBy,
-    queryParams.order,
-  ].filter(Boolean).length;
-  const filterSummaryItems = [
-    {
-      label: t("Search"),
-      value: queryParams.q || t("Any product"),
-    },
+  const filters = [
     {
       label: t("Status"),
       value:
@@ -161,19 +151,17 @@ export function ProductsList({ action }: ProductsListProps) {
           ? t("Active")
           : queryParams.isActive === "false"
             ? t("Inactive")
-            : t("All statuses"),
+            : undefined,
     },
     {
       label: t("Sort"),
-      value: queryParams.sortBy ?? t("Default"),
+      value: queryParams.sortBy && t(sortLabels[queryParams.sortBy]),
     },
     {
       label: t("Order"),
-      value: queryParams.order ?? t("Default"),
-    },
-    {
-      label: t("Page size"),
-      value: `${queryParams.pageSize ?? 20} / page`,
+      value:
+        queryParams.order &&
+        t(queryParams.order === "asc" ? "Ascending" : "Descending"),
     },
   ];
 
@@ -194,10 +182,8 @@ export function ProductsList({ action }: ProductsListProps) {
         <PageHeader
           action={action}
           eyebrow={t("Products")}
-          title={t("Listing")}
-          description={t(
-            "Paginated product listing with backend search, status filters, and URL state.",
-          )}
+          title={t("Products")}
+          description={t("What you sell, each product grouping its plans.")}
         />
 
         {isFetching ? (
@@ -206,78 +192,20 @@ export function ProductsList({ action }: ProductsListProps) {
           </p>
         ) : null}
 
-        <section className="mt-6 overflow-hidden rounded-[1.25rem] border border-[var(--color-border)] bg-white shadow-[0_14px_38px_rgba(15,23,42,0.04)]">
-          <div className="flex flex-col gap-3 px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <p className="text-sm font-semibold text-slate-950">
-                  {t("Product filters")}
-                </p>
-                <span className="hidden h-4 w-px bg-[var(--color-border)] sm:inline-block" />
-                {activeFilterCount > 0 ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-accent)]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]" />
-                    {t("{activeFilterCount} active", { activeFilterCount })}
-                  </span>
-                ) : (
-                  <span className="text-xs font-medium text-slate-600">
-                    {t("No active filters")}
-                  </span>
-                )}
-              </div>
-
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
-                {filterSummaryItems.map((item, index) => (
-                  <span
-                    className="inline-flex items-center gap-x-2"
-                    key={item.label}
-                  >
-                    {index > 0 ? (
-                      <span className="text-slate-300">·</span>
-                    ) : null}
-                    <span>
-                      <span className="font-medium text-slate-800">
-                        {t("{label}:", { label: item.label })}
-                      </span>{" "}
-                      {item.value}
-                    </span>
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <button
-              className="self-start rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 lg:self-center"
-              onClick={() => setAreFiltersOpen((value) => !value)}
-              type="button"
-            >
-              {areFiltersOpen ? t("Hide filters") : t("Adjust filters")}
-            </button>
-          </div>
-
+        <FilterBar
+          filters={filters}
+          isOpen={areFiltersOpen}
+          onToggle={() => setAreFiltersOpen((value) => !value)}
+          searchLabel={t("Search")}
+          searchParam="q"
+          searchPlaceholder={t("Product name")}
+        >
           {areFiltersOpen ? (
             <form
               key={searchParams.toString()}
               className="grid grid-cols-1 gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-3"
               onSubmit={handleFiltersSubmit}
             >
-              <div className="space-y-2 xl:col-span-2">
-                <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
-                  htmlFor="filter-product-search"
-                >
-                  {t("Search")}
-                </label>
-                <input
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-                  defaultValue={queryParams.q ?? ""}
-                  id="filter-product-search"
-                  name="q"
-                  placeholder={t("Product name")}
-                  type="search"
-                />
-              </div>
-
               <div className="space-y-2">
                 <label
                   className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
@@ -381,7 +309,7 @@ export function ProductsList({ action }: ProductsListProps) {
               </div>
             </form>
           ) : null}
-        </section>
+        </FilterBar>
 
         {isEmptyCurrentPage ? (
           <p className="mt-8 rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4 text-sm text-slate-600">
@@ -412,7 +340,7 @@ export function ProductsList({ action }: ProductsListProps) {
                   className="bg-white px-5 py-4 transition hover:bg-slate-50/80"
                   key={product.id}
                 >
-                  <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.7fr)_minmax(0,0.8fr)_110px] xl:items-center">
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3 xl:gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.7fr)_minmax(0,0.8fr)_110px] xl:items-center">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-slate-950">
                         {product.name}
@@ -472,7 +400,7 @@ export function ProductsList({ action }: ProductsListProps) {
         <PaginationControls
           currentPage={data?.page ?? 1}
           totalPages={data?.totalPages ?? 1}
-          displayedResults={products.length}
+          total={data?.total ?? 0}
           onPageChange={handlePageChange}
         />
       </section>

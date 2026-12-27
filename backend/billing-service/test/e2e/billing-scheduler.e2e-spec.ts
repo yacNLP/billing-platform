@@ -282,7 +282,7 @@ describe('Billing scheduler e2e', () => {
         await finishQueuedJobs(app);
       } finally {
         job.mockRestore();
-        process.env.EMAIL_MODE = mode;
+        process.env.EMAIL_MODE = mode ?? 'noop';
       }
 
       // The reason is for the logs: it can quote personal data.

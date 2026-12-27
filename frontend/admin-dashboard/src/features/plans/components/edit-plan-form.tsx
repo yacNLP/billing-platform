@@ -88,9 +88,7 @@ export function EditPlanForm({
           </h3>
         ) : null}
         <p className="text-sm text-slate-600">
-          {t(
-            "Update the current plan pricing, billing interval, and metadata.",
-          )}
+          {t("Change the price, the interval and the details of the plan.")}
         </p>
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
           {t(

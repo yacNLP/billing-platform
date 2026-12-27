@@ -715,6 +715,9 @@ model TenantSettings {
   // Days of delay after which the action center asks to decide on a suspension.
   suspensionDecisionDays Int @default(15)
   invoiceFooter   String?  @db.Text
+  // Where the customers send their transfers.
+  iban            String?  @db.VarChar(34)
+  bic             String?  @db.VarChar(11)
 
   // Set when the company turns the automatic sending on: the invoices already
   // there are not sent. Null when it is off.

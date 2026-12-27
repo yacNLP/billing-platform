@@ -338,6 +338,31 @@ found ("rank", "severity", "check", "id") AS (
   SELECT 29, 'REVIEW', 'invoice waiting for a regularization', i."id"
   FROM "Invoice" i WHERE i."id" IN (:pending_ids)
 
+  -- Their next invoice waits until the settings or the customer are completed.
+  -- Before the migrations the columns are missing, and so are the details.
+  UNION ALL
+  SELECT 30, 'REVIEW', 'company to complete before its next invoice', t."id"
+  FROM "Tenant" t
+  LEFT JOIN "TenantSettings" ts ON ts."tenantId" = t."id"
+  WHERE t."id" IN (SELECT "tenantId" FROM renewable)
+    AND (
+      coalesce(to_jsonb(ts)->>'siren', '') = ''
+      OR coalesce(to_jsonb(ts)->>'legalForm', '') = ''
+      OR coalesce(to_jsonb(ts)->>'vatRegime', '') = ''
+      OR coalesce(ts."addressLine1", '') = ''
+      OR coalesce(ts."city", '') = ''
+    )
+
+  UNION ALL
+  SELECT 31, 'REVIEW', 'customer to complete before their next invoice', c."id"
+  FROM "Customer" c
+  WHERE c."id" IN (SELECT "customerId" FROM renewable)
+    AND (
+      coalesce(to_jsonb(c)->>'addressLine1', '') = ''
+      OR coalesce(to_jsonb(c)->>'city', '') = ''
+      OR coalesce(to_jsonb(c)->>'country', '') = ''
+    )
+
   UNION ALL
   SELECT 41, 'INFO', 'tenant that bills in several currencies', "tenantId"
   FROM "Invoice" GROUP BY "tenantId" HAVING count(DISTINCT "currency") > 1

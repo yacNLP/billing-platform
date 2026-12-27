@@ -355,12 +355,12 @@ function PeriodList({
   currency: string;
   periods: BilledPeriod[];
 }) {
-  const { formatDate, formatMoney } = useI18n();
+  const { formatPeriod, formatMoney } = useI18n();
   return (
     <ul className="list-disc pl-5">
       {periods.map(({ amount, periodEnd, periodStart }) => (
         <li key={periodStart}>
-          {formatDate(periodStart)} → {formatDate(periodEnd)} ·{" "}
+          {formatPeriod(periodStart, periodEnd)} ·{" "}
           {formatMoney(amount, currency)}
         </li>
       ))}
@@ -369,7 +369,7 @@ function PeriodList({
 }
 
 function InvoiceList({ invoices }: { invoices: InvoiceSummary[] }) {
-  const { formatDate, formatMoney, t } = useI18n();
+  const { formatPeriod, formatMoney, t } = useI18n();
   return (
     <ul className="list-disc pl-5">
       {invoices.map((invoice) => (
@@ -380,8 +380,8 @@ function InvoiceList({ invoices }: { invoices: InvoiceSummary[] }) {
           >
             {invoice.invoiceNumber}
           </Link>{" "}
-          · {t(invoice.status)} · {formatDate(invoice.periodStart)} →{" "}
-          {formatDate(invoice.periodEnd)} ·{" "}
+          · {t(invoice.status)} ·{" "}
+          {formatPeriod(invoice.periodStart, invoice.periodEnd)} ·{" "}
           {formatMoney(invoice.amountDue, invoice.currency)}
         </li>
       ))}

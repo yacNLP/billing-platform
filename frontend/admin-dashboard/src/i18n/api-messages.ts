@@ -3,6 +3,10 @@
  * shown in English: a test reads the sources of the API to find those.
  */
 const messages: Record<string, string> = {
+  "Your invoices are blocked: the settings are incomplete":
+    "Vos factures sont bloquées\u00a0: les paramètres sont incomplets",
+  "Complete them: the next run of the automatic tasks bills what waited":
+    "Complétez-les\u00a0: les prochaines tâches automatiques factureront ce qui attendait",
   "Your role does not allow it": "Votre rôle ne le permet pas",
   "The code is not correct": "Le code est incorrect",
   "Sign in again": "Reconnectez-vous",
@@ -151,8 +155,8 @@ const messages: Record<string, string> = {
     "Un abonnement suspendu ne peut être résilié qu'immédiatement",
   "A valid VAT number is needed to bill the VAT, like FR40303265045":
     "Un numéro de TVA valide, comme FR40303265045, est nécessaire pour facturer la TVA",
-  "A void invoice already exists for exactly this period. Confirm the resumption with another time.":
-    "Une facture annulée existe déjà pour cette même période. Confirmez la reprise à une autre heure.",
+  "A void invoice already exists for exactly this period. Confirm the resumption at another date.":
+    "Une facture annulée existe déjà pour cette même période. Confirmez la reprise à une autre date.",
   "An email was just sent. Wait a minute before asking for another one.":
     "Un e-mail vient de partir. Attendez une minute avant d'en demander un autre.",
   "An ended subscription cannot be kept":
@@ -172,8 +176,8 @@ const messages: Record<string, string> = {
     "Une facture annulée ne peut pas recevoir de paiement",
   "Cannot create a payment for an already paid invoice":
     "Cette facture est déjà payée",
-  "Choose the VAT regime of the company before a rate":
-    "Choisissez le régime de TVA de l'entreprise avant un taux",
+  "The company does not bill the VAT: no line can have a rate":
+    "L'entreprise ne facture pas la TVA\u00a0: aucune ligne ne peut avoir de taux",
   "Choose the lines to credit instead of an amount":
     "Choisissez les lignes de l'avoir plutôt qu'un montant",
   "Code already exists": "Ce code existe déjà",
@@ -325,10 +329,11 @@ const messages: Record<string, string> = {
     "Rétablir le service, puis confirmer la date ici",
   "Give the money back, then record the refund":
     "Rendre l'argent, puis enregistrer le remboursement",
-  "Review the renewal preview in Admin Jobs, then confirm the catch-up":
-    "Vérifier la simulation dans « Traitements », puis confirmer le rattrapage",
+  "Review the renewal preview in Automatic tasks, then confirm the catch-up":
+    "Vérifier la simulation dans « Tâches automatiques », puis confirmer le rattrapage",
   "The job stopped before the end.": "Le traitement s'est arrêté avant la fin.",
-  "Run the job again in Admin Jobs": "Le relancer dans « Traitements »",
+  "Run the job again in Automatic tasks":
+    "Le relancer dans « Tâches automatiques »",
   "Review failed payment and follow up with customer":
     "Vérifier le paiement et contacter le client",
   "Online payments are not available":
@@ -438,6 +443,23 @@ const patterns: [RegExp, string][] = [
   [/^Session with id=(\d+) not found$/, "Session n° $1 introuvable"],
   [/^Subscription with id=(\d+) not found$/, "Abonnement n° $1 introuvable"],
   [/^Team member with id=(\d+) not found$/, "Membre n° $1 introuvable"],
+  [
+    /^No invoice can be issued before the settings are complete: (.+)$/,
+    "Aucune facture ne peut être émise tant que les paramètres sont incomplets. Il manque\u00a0: $1",
+  ],
+  [
+    /^No invoice can be issued before the customer (.+) is complete: (.+)$/,
+    "Aucune facture ne peut être émise tant que la fiche du client $1 est incomplète. Il manque\u00a0: $2",
+  ],
+  [/^The invoices of (.+) are blocked$/, "Les factures de $1 sont bloquées"],
+  [
+    /^Missing from the settings: (.+)$/,
+    "Il manque dans les paramètres\u00a0: $1",
+  ],
+  [
+    /^Missing from the customer: (.+)$/,
+    "Il manque sur la fiche du client\u00a0: $1",
+  ],
   [
     /^Needed to choose a VAT regime: (.+)$/,
     "Nécessaire pour choisir un régime de TVA : $1",
@@ -569,10 +591,29 @@ const patterns: [RegExp, string][] = [
     /^(\w+) must be the ISO code of a currency, like EUR$/,
     "« $1 » doit être le code d'une devise, comme EUR",
   ],
+  [
+    /^(\w+) must be a known country$/,
+    "« $1 » : choisissez un pays de la liste",
+  ],
+  [
+    /^(\w+) must be an IBAN, like .*$/,
+    "« $1 » n'est pas valable : vérifiez chaque chiffre",
+  ],
+  [
+    /^(\w+) must be a BIC of 8 or 11 characters$/,
+    "« $1 » n'est pas valable : un BIC a 8 ou 11 caractères",
+  ],
 ];
 
 /** The names of the fields in the rules above. */
 const fields: Record<string, string> = {
+  "company name": "nom de l'entreprise",
+  "legal form": "forme juridique",
+  "share capital": "capital social",
+  address: "adresse",
+  "postal code": "code postal",
+  "VAT regime": "régime de TVA",
+  "VAT number": "numéro de TVA",
   salesJournal: "Journal des ventes",
   bankJournal: "Journal de banque",
   customersAccount: "Compte clients",
@@ -601,7 +642,8 @@ const fields: Record<string, string> = {
   dueAt: "Échéance",
   email: "E-mail",
   issuedAt: "Date d'émission",
-  logoUrl: "Adresse du logo",
+  iban: "IBAN",
+  bic: "BIC",
   name: "Nom",
   newPassword: "Nouveau mot de passe",
   paidAt: "Date de paiement",
@@ -625,8 +667,11 @@ export function findApiTranslation(message: string): string | undefined {
 
     if (match) {
       return translation.replace(/\$(\d)/g, (_, index: string) => {
-        const part = match[Number(index)];
-        return Object.hasOwn(fields, part) ? fields[part] : part;
+        // One field, or a list of them.
+        return match[Number(index)]
+          .split(", ")
+          .map((part) => (Object.hasOwn(fields, part) ? fields[part] : part))
+          .join(", ");
       });
     }
   }

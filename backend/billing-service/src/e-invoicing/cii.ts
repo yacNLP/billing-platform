@@ -274,6 +274,21 @@ function delivery({ snapshot }: PrintedDocument): string | null {
     : null;
 }
 
+/** Code 30: a credit transfer, to the account printed on the invoice. */
+function paymentMeans({ bankAccount }: DocumentSnapshot): string | null {
+  return bankAccount
+    ? element('ram:SpecifiedTradeSettlementPaymentMeans', [
+        element('ram:TypeCode', '30'),
+        element('ram:PayeePartyCreditorFinancialAccount', [
+          element('ram:IBANID', bankAccount.iban),
+        ]),
+        element('ram:PayeeSpecifiedCreditorFinancialInstitution', [
+          element('ram:BICID', bankAccount.bic),
+        ]),
+      ])
+    : null;
+}
+
 function settlement(document: PrintedDocument): string | null {
   const { currency, snapshot, totals } = document;
   const { code, reason, reasonCode } = vatCategory(snapshot);
@@ -282,6 +297,7 @@ function settlement(document: PrintedDocument): string | null {
 
   return element('ram:ApplicableHeaderTradeSettlement', [
     element('ram:InvoiceCurrencyCode', currency),
+    document.kind === 'invoice' ? paymentMeans(snapshot) : null,
     ...totals.groups.map(({ vatRate, amount, tax }) =>
       element('ram:ApplicableTradeTax', [
         element('ram:CalculatedAmount', decimal(tax, currency)),

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import type { MessageKey } from "@/i18n/create-i18n";
 import { useI18n } from "@/i18n/i18n";
+import { CountrySelect } from "@/components/admin/country-select";
 import {
   CheckboxField,
   FormError,
@@ -131,12 +132,13 @@ export function CustomerForm({ customer, onSaved }: CustomerFormProps) {
         />
         <FormField label={t("City")} maxLength={100} {...bind("city")} />
       </div>
-      <FormField
-        hint={t("Two letters: FR for France, BE for Belgium.")}
-        label={t("Country code")}
-        maxLength={2}
-        {...bind("country")}
-      />
+      <label className="block space-y-2 text-sm font-medium text-slate-700">
+        <span>{t("Country")}</span>
+        <CountrySelect
+          className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm font-normal text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
+          {...bind("country")}
+        />
+      </label>
 
       <h3 className="border-t border-[var(--color-border)] pt-5 text-lg font-semibold text-slate-950">
         {t("Company and VAT")}
