@@ -15,6 +15,8 @@ import {
   useGetInvitationQuery,
 } from "@/features/auth/auth-api";
 import { AuthCard } from "@/features/auth/components/auth-card";
+import { JoinWithAccount } from "@/features/auth/components/join-with-account";
+import { roleLabels } from "@/features/auth/permissions";
 import { buildSessionFromToken } from "@/features/auth/session";
 import { useAppDispatch } from "@/store/hooks";
 
@@ -81,13 +83,19 @@ export function AcceptInvitation() {
     );
   }
 
+  if (data.hasAccount) {
+    return (
+      <JoinWithAccount
+        invitation={data}
+        onJoined={() => setIsAccepted(true)}
+        token={token}
+      />
+    );
+  }
+
   return (
     <AuthCard
-      description={
-        data.role === "ADMIN"
-          ? t("You are invited as an administrator.")
-          : t("You are invited with read-only access.")
-      }
+      description={t(roleLabels[data.role].description)}
       title={t("Join {companyName}", { companyName: data.companyName })}
     >
       <form className="space-y-5" onSubmit={handleSubmit}>

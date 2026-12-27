@@ -1,14 +1,36 @@
 import { baseApi } from "@/store/api/base-api";
 
-export const workspaceApi = baseApi.injectEndpoints({
-  endpoints: (build) => ({
-    closeWorkspace: build.mutation<
-      void,
-      { currentPassword: string; companyName: string }
-    >({
-      query: (body) => ({ url: "/workspace/close", method: "POST", body }),
-    }),
-  }),
-});
+type WorkspaceSecurity = {
+  requiresTwoFactor: boolean;
+  membersWithoutTwoFactor: number;
+};
 
-export const { useCloseWorkspaceMutation } = workspaceApi;
+export const workspaceApi = baseApi
+  .enhanceEndpoints({ addTagTypes: ["Account", "WorkspaceSecurity"] })
+  .injectEndpoints({
+    endpoints: (build) => ({
+      closeWorkspace: build.mutation<
+        void,
+        { currentPassword: string; companyName: string }
+      >({
+        query: (body) => ({ url: "/workspace/close", method: "POST", body }),
+      }),
+      getWorkspaceSecurity: build.query<WorkspaceSecurity, void>({
+        query: () => "/workspace/security",
+        providesTags: ["WorkspaceSecurity"],
+      }),
+      updateWorkspaceSecurity: build.mutation<
+        WorkspaceSecurity,
+        { requiresTwoFactor: boolean }
+      >({
+        query: (body) => ({ url: "/workspace/security", method: "PUT", body }),
+        invalidatesTags: ["Account", "WorkspaceSecurity"],
+      }),
+    }),
+  });
+
+export const {
+  useCloseWorkspaceMutation,
+  useGetWorkspaceSecurityQuery,
+  useUpdateWorkspaceSecurityMutation,
+} = workspaceApi;

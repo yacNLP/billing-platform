@@ -1,3 +1,4 @@
+import { AUTH_ROLES, type AuthRole } from "@/features/auth/permissions";
 import type { JwtPayload } from "@/features/auth/types";
 
 function decodeBase64Url(value: string): string {
@@ -24,7 +25,8 @@ function isJwtPayload(value: unknown): value is JwtPayload {
   return (
     typeof payload.sub === "number" &&
     typeof payload.tenantId === "number" &&
-    (payload.role === "ADMIN" || payload.role === "USER") &&
+    AUTH_ROLES.includes(payload.role as AuthRole) &&
+    Array.isArray(payload.permissions) &&
     typeof payload.iat === "number" &&
     typeof payload.exp === "number"
   );

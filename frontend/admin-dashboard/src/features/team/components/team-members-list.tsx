@@ -9,17 +9,21 @@ import { StatePanel } from "@/components/admin/state-panel";
 import { useToast } from "@/components/admin/toast-provider";
 import { useGetAccountQuery } from "@/features/account/account-api";
 import { selectAuthSession } from "@/features/auth/selectors";
-import type { AuthRole } from "@/features/auth/types";
+import {
+  type AuthRole,
+  grantablePermissions,
+  roleLabels,
+} from "@/features/auth/permissions";
 import {
   useDeleteTeamMemberMutation,
   useGetTeamMembersQuery,
-  useUpdateTeamMemberRoleMutation,
 } from "@/features/team/team-api";
 import type { TeamMember } from "@/features/team/types";
 import { useAppSelector } from "@/store/hooks";
 
 type TeamMembersListProps = {
   action?: ReactNode;
+  onEditAccess: (member: TeamMember) => void;
   onTransfer: (member: TeamMember) => void;
 };
 
@@ -60,6 +64,7 @@ type TeamMemberRowProps = {
   canTransfer: boolean;
   currentUserId?: number;
   member: TeamMember;
+  onEditAccess: (member: TeamMember) => void;
   onTransfer: (member: TeamMember) => void;
 };
 
@@ -67,41 +72,25 @@ function TeamMemberRow({
   canTransfer,
   currentUserId,
   member,
+  onEditAccess,
   onTransfer,
 }: TeamMemberRowProps) {
   const { formatDate, getErrorMessage, t } = useI18n();
   const { showToast } = useToast();
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
-  const [pendingRole, setPendingRole] = useState<AuthRole | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
-  const [updateRole, { isLoading: isUpdatingRole }] =
-    useUpdateTeamMemberRoleMutation();
   const [deleteMember, { isLoading: isDeleting }] =
     useDeleteTeamMemberMutation();
 
   const isCurrentUser = currentUserId === member.id;
+  const extras = grantablePermissions.filter(({ permission }) =>
+    member.extraPermissions.includes(permission),
+  );
 
   function explain(error: unknown, fallback: string) {
     const known = getTeamActionErrorMessage(error);
 
     return known ? t(known) : getErrorMessage(error, fallback);
-  }
-
-  async function handleConfirmRoleChange() {
-    if (!pendingRole || pendingRole === member.role) {
-      setPendingRole(null);
-      return;
-    }
-
-    setRowError(null);
-
-    try {
-      await updateRole({ id: member.id, role: pendingRole }).unwrap();
-      setPendingRole(null);
-      showToast(t("Team member role updated."));
-    } catch (error) {
-      setRowError(explain(error, t("Unable to update team member role.")));
-    }
   }
 
   async function handleDelete() {
@@ -118,7 +107,7 @@ function TeamMemberRow({
 
   return (
     <article className="rounded-[1.5rem] border border-[var(--color-border)] bg-white p-5 shadow-[0_18px_50px_rgba(15,23,42,0.06)]">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_180px_220px] lg:items-center">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
             <h3 className="truncate text-base font-semibold text-slate-950">
@@ -130,11 +119,16 @@ function TeamMemberRow({
                 getRoleBadgeClass(member.role),
               ].join(" ")}
             >
-              {t(member.role)}
+              {t(roleLabels[member.role].name)}
             </span>
             {member.isOwner ? (
               <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
                 {t("Owner")}
+              </span>
+            ) : null}
+            {member.hasTwoFactor ? (
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                {t("Two-factor on")}
               </span>
             ) : null}
           </div>
@@ -144,59 +138,25 @@ function TeamMemberRow({
               createdAt: formatDate(member.createdAt),
             })}
           </p>
-        </div>
-
-        <div className="space-y-2">
-          <label
-            className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-600"
-            htmlFor={`team-role-${member.id}`}
-          >
-            {t("Role")}
-          </label>
-          <select
-            className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-medium text-slate-800 outline-none transition focus:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={
-              isUpdatingRole || isDeleting || isCurrentUser || member.isOwner
-            }
-            id={`team-role-${member.id}`}
-            onChange={(event) => setPendingRole(event.target.value as AuthRole)}
-            value={pendingRole ?? member.role}
-          >
-            <option value="ADMIN">{t("ADMIN")}</option>
-            <option value="USER">{t("USER")}</option>
-          </select>
-          {isCurrentUser ? (
-            <p className="text-xs leading-5 text-slate-600">
-              {t("You cannot change your own role from here.")}
+          {extras.length > 0 ? (
+            <p className="mt-1 text-sm text-slate-600">
+              {t("Also allowed: {permissions}", {
+                permissions: extras.map(({ label }) => t(label)).join(" · "),
+              })}
             </p>
           ) : null}
-          {pendingRole && pendingRole !== member.role ? (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3">
-              <p className="text-sm font-medium text-amber-950">
-                {t("Change role to {pendingRole}?", { pendingRole })}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  className="rounded-xl bg-slate-950 px-3 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-                  disabled={isUpdatingRole}
-                  onClick={handleConfirmRoleChange}
-                  type="button"
-                >
-                  {isUpdatingRole ? t("Saving...") : t("Confirm")}
-                </button>
-                <button
-                  className="rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm font-medium text-amber-800 transition hover:bg-amber-100"
-                  onClick={() => setPendingRole(null)}
-                  type="button"
-                >
-                  {t("Cancel")}
-                </button>
-              </div>
-            </div>
-          ) : null}
         </div>
 
-        <div className="flex flex-col gap-2 lg:items-end">
+        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+          {isCurrentUser || member.isOwner ? null : (
+            <button
+              className="w-fit rounded-xl border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+              onClick={() => onEditAccess(member)}
+              type="button"
+            >
+              {t("Change the access")}
+            </button>
+          )}
           {canTransfer && member.role === "ADMIN" && !member.isOwner ? (
             <button
               className="w-fit rounded-xl border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
@@ -213,7 +173,7 @@ function TeamMemberRow({
           ) : member.isOwner ? null : !isConfirmingDelete ? (
             <button
               className="w-fit rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
-              disabled={isUpdatingRole || isDeleting}
+              disabled={isDeleting}
               onClick={() => setIsConfirmingDelete(true)}
               type="button"
             >
@@ -255,7 +215,11 @@ function TeamMemberRow({
   );
 }
 
-export function TeamMembersList({ action, onTransfer }: TeamMembersListProps) {
+export function TeamMembersList({
+  action,
+  onEditAccess,
+  onTransfer,
+}: TeamMembersListProps) {
   const { t } = useI18n();
   const session = useAppSelector(selectAuthSession);
   const { data: account } = useGetAccountQuery();
@@ -305,6 +269,7 @@ export function TeamMembersList({ action, onTransfer }: TeamMembersListProps) {
             <TeamMemberRow
               canTransfer={account?.isOwner ?? false}
               key={member.id}
+              onEditAccess={onEditAccess}
               onTransfer={onTransfer}
               currentUserId={session?.userId}
               member={member}

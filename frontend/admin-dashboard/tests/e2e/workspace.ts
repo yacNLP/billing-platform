@@ -4,6 +4,12 @@ import { promisify } from "node:util";
 
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 
+import {
+  totpCode,
+  totpStep,
+} from "../../../../backend/billing-service/src/auth/totp";
+import { receivedLink } from "./mailbox";
+
 const apiUrl = process.env.E2E_API_URL ?? "http://localhost:3000";
 const password = "password123";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -14,11 +20,12 @@ export const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
 export async function createWorkspace(
   request: APIRequestContext,
   locale: "en" | "fr" = "en",
+  companyName = "Suspension workspace",
 ) {
   const suffix = `${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
   const email = `suspension_${suffix}@example.com`;
   const signup = await request.post(`${apiUrl}/auth/signup`, {
-    data: { companyName: "Suspension workspace", email, locale, password },
+    data: { companyName, email, locale, password },
   });
   const { accessToken } = await signup.json();
   const headers = { authorization: `Bearer ${accessToken}` };
@@ -46,6 +53,32 @@ export async function createWorkspace(
     expect(response.status(), await response.text()).toBe(200);
   }
 
+  async function post<T>(path: string, data: object): Promise<T> {
+    const response = await request.post(`${apiUrl}${path}`, { data, headers });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json() as Promise<T>;
+  }
+
+  /** As after a click on the link of the email. */
+  async function verifyEmail() {
+    const link = await receivedLink(email, "verify-email");
+    await post("/auth/verify-email", { token: link.split("token=")[1] });
+  }
+
+  /** Gives the recovery codes: each one signs in once, without waiting. */
+  async function turnOnTwoFactor(): Promise<string[]> {
+    const { secret } = await post<{ secret: string }>(
+      "/account/two-factor/setup",
+      { currentPassword: password },
+    );
+    const { recoveryCodes } = await post<{ recoveryCodes: string[] }>(
+      "/account/two-factor/confirm",
+      { code: phoneCode(secret) },
+    );
+
+    return recoveryCodes;
+  }
+
   const product = await create("/products", { name: "Product" });
   const plan = await create("/plans", {
     code: `PLAN_${suffix}`,
@@ -68,15 +101,42 @@ export async function createWorkspace(
       startDate: startDate.toISOString(),
     });
 
-  return { create, customer, email, get, patch, plan, product, put, subscribe };
+  return {
+    create,
+    customer,
+    email,
+    get,
+    patch,
+    plan,
+    product,
+    put,
+    subscribe,
+    turnOnTwoFactor,
+    verifyEmail,
+  };
 }
 
-/** Works at RevenueOps: only a script on the server gives this right. */
-export async function makeStaff(email: string) {
+/** What the authentication app shows, now or some periods of 30 s later. */
+export const phoneCode = (secret: string, offset = 0) =>
+  totpCode(secret, totpStep() + offset);
+
+/**
+ * Works at RevenueOps: only a script on the server gives this right. Gives the
+ * recovery codes, as the internal administration asks for a second factor.
+ */
+export async function makeStaff({
+  email,
+  turnOnTwoFactor,
+  verifyEmail,
+}: Awaited<ReturnType<typeof createWorkspace>>): Promise<string[]> {
+  await verifyEmail();
+  const recoveryCodes = await turnOnTwoFactor();
   await promisify(execFile)("npm", ["run", "db:set-staff"], {
     cwd: join(__dirname, "../../../../backend/billing-service"),
     env: { ...process.env, STAFF_EMAIL: email },
   });
+
+  return recoveryCodes;
 }
 
 /** The accounts of the development data are in French. */
@@ -104,10 +164,22 @@ export async function pick(page: Page, label: string, text: string) {
   expect(await field.inputValue()).toContain(text);
 }
 
-export async function signIn(page: Page, email: string, next: string) {
+export async function signIn(
+  page: Page,
+  email: string,
+  next: string,
+  recoveryCode?: string,
+) {
   await page.goto(`/login?next=${encodeURIComponent(next)}`);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
+
+  if (recoveryCode) {
+    await page.getByRole("button", { name: /use a recovery code/ }).click();
+    await page.getByLabel("Recovery code").fill(recoveryCode);
+    await page.getByRole("button", { name: "Sign in" }).click();
+  }
+
   await page.waitForURL(`**${next}`);
 }

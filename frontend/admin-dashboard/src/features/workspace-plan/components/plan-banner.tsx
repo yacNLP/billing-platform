@@ -3,12 +3,11 @@
 import Link from "next/link";
 
 import { useGetAccountQuery } from "@/features/account/account-api";
-import { selectIsAdmin } from "@/features/auth/selectors";
+import { useCan } from "@/features/auth/use-can";
 import type { WorkspacePlan } from "@/features/workspace-plan/types";
 import { useGetWorkspacePlanQuery } from "@/features/workspace-plan/workspace-plan-api";
 import type { MessageKey } from "@/i18n/create-i18n";
 import { useI18n } from "@/i18n/i18n";
-import { useAppSelector } from "@/store/hooks";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SHOWN_BEFORE_MS = 7 * DAY_MS;
@@ -61,7 +60,7 @@ function describe(
 /** What will stop, or has stopped, for want of a subscription to RevenueOps. */
 export function PlanBanner() {
   const { formatDate, t } = useI18n();
-  const isAdmin = useAppSelector(selectIsAdmin);
+  const isAdmin = useCan()("workspace.manage");
   const { data: account } = useGetAccountQuery();
   const { data: plan } = useGetWorkspacePlanQuery();
   const notice = plan ? describe(plan) : null;

@@ -1,11 +1,11 @@
-import type { AuthRole } from "@/features/auth/types";
+import type { Permission } from "@/features/auth/permissions";
 import type { MessageKey } from "@/i18n/create-i18n";
 
 export type AdminNavigationItem = {
   id: string;
   label: MessageKey;
   path: string;
-  roles?: AuthRole[];
+  permission?: Permission;
   /** Internal to RevenueOps. */
   isStaffOnly?: boolean;
 };
@@ -19,26 +19,36 @@ export const adminNavigation: AdminNavigationItem[] = [
   { id: "subscriptions", label: "Subscriptions", path: "/subscriptions" },
   { id: "invoices", label: "Invoices", path: "/invoices" },
   { id: "payments", label: "Payments", path: "/payments" },
-  { id: "reports", label: "Reports", path: "/reports" },
+  {
+    id: "reports",
+    label: "Reports",
+    path: "/reports",
+    permission: "reports.read",
+  },
   {
     id: "accounting",
     label: "Accounting",
     path: "/accounting",
-    roles: ["ADMIN"],
+    permission: "accounting.manage",
   },
-  { id: "revenue-actions", label: "Action Center", path: "/revenue-actions" },
+  {
+    id: "revenue-actions",
+    label: "Action Center",
+    path: "/revenue-actions",
+    permission: "reports.read",
+  },
   {
     id: "admin-jobs",
     label: "Admin Jobs",
     path: "/admin-jobs",
-    roles: ["ADMIN"],
+    permission: "jobs.run",
   },
-  { id: "team", label: "Team", path: "/team", roles: ["ADMIN"] },
+  { id: "team", label: "Team", path: "/team", permission: "team.manage" },
   {
     id: "audit-logs",
     label: "Audit Logs",
     path: "/audit-logs",
-    roles: ["ADMIN"],
+    permission: "audit.read",
   },
   // Opened from the settings.
   {
@@ -88,20 +98,13 @@ export function getNavigationItemByPath(pathname: string) {
   );
 }
 
-export function canAccessNavigationItem(
-  item: AdminNavigationItem,
-  role?: AuthRole,
-) {
-  if (!item.roles) {
-    return true;
-  }
-
-  return role ? item.roles.includes(role) : false;
-}
-
-export function getNavigationForRole(role?: AuthRole, isStaff = false) {
+export function getNavigation(
+  permissions: Permission[] = [],
+  isStaff = false,
+): AdminNavigationItem[] {
   return adminNavigation.filter(
-    (item) =>
-      canAccessNavigationItem(item, role) && (isStaff || !item.isStaffOnly),
+    ({ isStaffOnly, permission }) =>
+      (!permission || permissions.includes(permission)) &&
+      (isStaff || !isStaffOnly),
   );
 }

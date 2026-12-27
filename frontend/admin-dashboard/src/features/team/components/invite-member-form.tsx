@@ -8,9 +8,9 @@ import {
   FormField,
   SubmitButton,
 } from "@/components/admin/form-field";
-import type { AuthRole } from "@/features/auth/types";
+import { AccessFields } from "@/features/team/components/access-fields";
 import { useCreateInvitationMutation } from "@/features/team/team-api";
-import type { SentInvitation } from "@/features/team/types";
+import type { Access, SentInvitation } from "@/features/team/types";
 
 type InviteMemberFormProps = {
   onInvited: (invitation: SentInvitation) => void;
@@ -19,7 +19,10 @@ type InviteMemberFormProps = {
 export function InviteMemberForm({ onInvited }: InviteMemberFormProps) {
   const { getErrorMessage, t } = useI18n();
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<AuthRole>("USER");
+  const [access, setAccess] = useState<Access>({
+    role: "USER",
+    extraPermissions: [],
+  });
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [createInvitation, { isLoading }] = useCreateInvitationMutation();
 
@@ -28,7 +31,7 @@ export function InviteMemberForm({ onInvited }: InviteMemberFormProps) {
     setErrorMessage(null);
 
     try {
-      onInvited(await createInvitation({ email, role }).unwrap());
+      onInvited(await createInvitation({ email, ...access }).unwrap());
     } catch (error) {
       setErrorMessage(
         getErrorMessage(error, t("Unable to send the invitation.")),
@@ -46,23 +49,7 @@ export function InviteMemberForm({ onInvited }: InviteMemberFormProps) {
         type="email"
         value={email}
       />
-      <div className="space-y-2">
-        <label
-          className="text-sm font-medium text-slate-700"
-          htmlFor="invitation-role"
-        >
-          {t("Role")}
-        </label>
-        <select
-          className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950"
-          id="invitation-role"
-          onChange={(event) => setRole(event.target.value as AuthRole)}
-          value={role}
-        >
-          <option value="USER">{t("USER · read-only staff")}</option>
-          <option value="ADMIN">{t("ADMIN · billing operator")}</option>
-        </select>
-      </div>
+      <AccessFields onChange={setAccess} value={access} />
       <FormError message={errorMessage} />
       <SubmitButton isLoading={isLoading}>{t("Invite")}</SubmitButton>
     </form>

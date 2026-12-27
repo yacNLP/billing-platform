@@ -10,6 +10,7 @@ export function buildSessionFromToken(accessToken: string): AuthSession | null {
         userId: payload.sub,
         tenantId: payload.tenantId,
         role: payload.role,
+        permissions: payload.permissions,
       }
     : null;
 }

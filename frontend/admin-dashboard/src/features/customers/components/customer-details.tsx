@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
-import { selectCanMutateBilling } from "@/features/auth/selectors";
+import { useCan } from "@/features/auth/use-can";
 import { CustomerForm } from "@/features/customers/components/customer-form";
 import { CustomerPortalAccess } from "@/features/customers/components/customer-portal-access";
 import { CustomerPrivacy } from "@/features/customers/components/customer-privacy";
@@ -25,7 +25,6 @@ import type { CustomerBalance } from "@/features/customers/types";
 import { CustomerAutoPay } from "@/features/online-payments/components/customer-auto-pay";
 import { formatSubscriptionPricing } from "@/features/subscriptions/pricing";
 import { useGetTenantSettingsQuery } from "@/features/tenant-settings/tenant-settings-api";
-import { useAppSelector } from "@/store/hooks";
 
 type CustomerDetailsProps = {
   id: number;
@@ -35,7 +34,9 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
   const i18n = useI18n();
   const { countryName, formatDate, formatMoney, t } = i18n;
   const router = useRouter();
-  const canMutateBilling = useAppSelector(selectCanMutateBilling);
+  const can = useCan();
+  const canManage = can("customers.manage");
+  const canErase = can("privacy.manage");
   const { showToast } = useToast();
   const { data, error, isLoading } = useGetCustomerByIdQuery(id);
   const { data: activity, isError: isActivityError } =
@@ -260,11 +261,11 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
             </DetailSection>
 
             <CustomerAutoPay customerId={id} />
-            {canMutateBilling && settings?.isPortalEnabled ? (
+            {can("customers.contact") && settings?.isPortalEnabled ? (
               <CustomerPortalAccess customer={data} />
             ) : null}
 
-            {canMutateBilling ? (
+            {canManage || canErase ? (
               <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
                 <div className="space-y-2">
                   <h3 className="text-xl font-semibold tracking-tight text-slate-950">
@@ -284,7 +285,7 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
                 ) : null}
 
                 <div className="mt-5 flex flex-wrap gap-3">
-                  {data.anonymizedAt ? null : (
+                  {data.anonymizedAt || !canManage ? null : (
                     <button
                       className="rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800"
                       onClick={() => setIsEditDrawerOpen(true)}
@@ -294,7 +295,7 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
                     </button>
                   )}
 
-                  {!isDeleteConfirmationOpen ? (
+                  {canErase && !isDeleteConfirmationOpen ? (
                     <button
                       className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
                       disabled={isDeleting}
@@ -342,12 +343,12 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
                 ) : null}
               </section>
             ) : null}
-            {canMutateBilling ? <CustomerPrivacy customer={data} /> : null}
+            {canErase ? <CustomerPrivacy customer={data} /> : null}
           </aside>
         </div>
       </section>
 
-      {canMutateBilling ? (
+      {canManage ? (
         <AdminDrawer
           description={t(
             "The invoices already issued keep the information of their day.",

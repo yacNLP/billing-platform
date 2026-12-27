@@ -5,7 +5,7 @@ import { useState } from "react";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { ConfirmActionPanel } from "@/components/admin/confirm-action-panel";
 import { useToast } from "@/components/admin/toast-provider";
-import { selectCanMutateBilling } from "@/features/auth/selectors";
+import { useCan } from "@/features/auth/use-can";
 import { EInvoicingAccountForm } from "@/features/e-invoicing/components/e-invoicing-account-form";
 import { MissingItems } from "@/features/e-invoicing/components/missing-items";
 import {
@@ -14,7 +14,6 @@ import {
   useSyncEInvoicingMutation,
 } from "@/features/e-invoicing/e-invoicing-api";
 import { useI18n } from "@/i18n/i18n";
-import { useAppSelector } from "@/store/hooks";
 
 const secondaryClassName =
   "rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60";
@@ -23,7 +22,7 @@ const secondaryClassName =
 export function EInvoicingCard() {
   const { formatDateTime, getErrorMessage, t } = useI18n();
   const { showToast } = useToast();
-  const isAdmin = useAppSelector(selectCanMutateBilling);
+  const isAdmin = useCan()("settings.manage");
   const { data } = useGetEInvoicingQuery();
   const [sync, { isLoading: isSyncing }] = useSyncEInvoicingMutation();
   const [disconnect, { isLoading: isDisconnecting }] =

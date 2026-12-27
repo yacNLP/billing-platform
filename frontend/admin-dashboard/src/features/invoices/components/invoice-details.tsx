@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
-import { selectCanMutateBilling } from "@/features/auth/selectors";
+import { useCan } from "@/features/auth/use-can";
 import { EInvoiceSection } from "@/features/e-invoicing/components/e-invoice-section";
 import { CreditNoteForm } from "@/features/invoices/components/credit-note-form";
 import { InvoiceEmails } from "@/features/invoices/components/invoice-emails";
@@ -34,7 +34,6 @@ import { OnlineRefundForm } from "@/features/online-payments/components/online-r
 import { PaymentLink } from "@/features/online-payments/components/payment-link";
 import { usePdfDownload } from "@/features/invoices/use-pdf-download";
 import { CreatePaymentForm } from "@/features/payments/components/create-payment-form";
-import { useAppSelector } from "@/store/hooks";
 import { formatSubscriptionPricing } from "@/features/subscriptions/pricing";
 
 const statusClassNameMap: Record<InvoiceStatus, string> = {
@@ -53,7 +52,10 @@ type InvoiceDetailsProps = {
 export function InvoiceDetails({ id }: InvoiceDetailsProps) {
   const i18n = useI18n();
   const { formatDate, formatMoney, getErrorMessage, t } = i18n;
-  const canMutateBilling = useAppSelector(selectCanMutateBilling);
+  const can = useCan();
+  const canManage = can("invoices.manage");
+  const canContact = can("customers.contact");
+  const canRecordMoney = can("payments.manage");
   const { showToast } = useToast();
   const { data, error, isLoading } = useGetInvoiceByIdQuery(id);
   const [actionMode, setActionMode] = useState<
@@ -181,12 +183,14 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
   );
   const balance = getBalance(data);
   const isCreditable =
-    data.status !== "VOID" && data.amountCredited < data.amountDue;
-  const canMarkPaid = data.status === "ISSUED" || data.status === "OVERDUE";
-  const canVoid = data.status === "ISSUED";
-  const canMarkOverdue = data.status === "ISSUED";
+    canManage && data.status !== "VOID" && data.amountCredited < data.amountDue;
+  const canMarkPaid =
+    canRecordMoney && (data.status === "ISSUED" || data.status === "OVERDUE");
+  const canRefund = canRecordMoney && balance < 0;
+  const canVoid = canManage && data.status === "ISSUED";
+  const canMarkOverdue = canManage && data.status === "ISSUED";
   const showActions =
-    canMarkPaid || canVoid || canMarkOverdue || isCreditable || balance < 0;
+    canMarkPaid || canVoid || canMarkOverdue || isCreditable || canRefund;
   const { customer, subscription } = data;
   const customerLabel = `${customer.name} · ${customer.email}`;
   const subscriptionLabel = t("Subscription #{id} · {name} · {subscription}", {
@@ -273,7 +277,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
             <InvoiceLines invoice={data} />
 
             <InvoiceHistory
-              canMutateBilling={canMutateBilling}
+              canMutateBilling={canRecordMoney}
               invoice={data}
               onCancel={setCanceledMoney}
               onRefund={setRefundedPaymentId}
@@ -282,7 +286,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
 
           <aside className="space-y-6">
             <InvoiceRegularizationPanel
-              canMutateBilling={canMutateBilling}
+              canMutateBilling={canManage}
               invoice={data}
             />
 
@@ -341,7 +345,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                 >
                   {isDownloadingPdf ? t("Downloading...") : t("Download PDF")}
                 </button>
-                {canMutateBilling ? (
+                {canContact ? (
                   <button
                     className="rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
                     disabled={isSendingEmail}
@@ -352,16 +356,13 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                   </button>
                 ) : null}
               </div>
-              {canMutateBilling ? <PaymentLink invoice={data} /> : null}
-              {canMutateBilling ? <InvoiceEmails invoiceId={id} /> : null}
+              {canContact ? <PaymentLink invoice={data} /> : null}
+              {canContact ? <InvoiceEmails invoiceId={id} /> : null}
             </section>
 
-            <EInvoiceSection
-              canMutateBilling={canMutateBilling}
-              invoice={data}
-            />
+            <EInvoiceSection canMutateBilling={canManage} invoice={data} />
 
-            {canMutateBilling ? (
+            {canManage || canRecordMoney ? (
               <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
                 <div className="space-y-2">
                   <h3 className="text-xl font-semibold tracking-tight text-slate-950">
@@ -380,7 +381,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                   </p>
                 ) : null}
 
-                {canMutateBilling && actionMode ? (
+                {actionMode ? (
                   <div className="mt-5">
                     <p className="text-sm leading-6 text-slate-600">
                       {actionMode === "paid"
@@ -424,7 +425,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                         {t("Record payment")}
                       </OperationButton>
                     ) : null}
-                    {balance < 0 ? (
+                    {canRefund ? (
                       <OperationButton onClick={() => setOpenForm("refund")}>
                         {t("Record refund")}
                       </OperationButton>

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { useI18n } from "@/i18n/i18n";
 import { useToast } from "@/components/admin/toast-provider";
+import { roleLabels } from "@/features/auth/permissions";
 import {
   useGetInvitationsQuery,
   useResendInvitationMutation,
@@ -97,7 +98,8 @@ function InvitationRow({
         <p
           className={`text-sm ${isExpired ? "text-red-700" : "text-slate-600"}`}
         >
-          {role} · {isExpired ? t("Expired on") : t("Valid until")}{" "}
+          {t(roleLabels[role].name)} ·{" "}
+          {isExpired ? t("Expired on") : t("Valid until")}{" "}
           {formatDate(expiresAt)}
         </p>
       </div>

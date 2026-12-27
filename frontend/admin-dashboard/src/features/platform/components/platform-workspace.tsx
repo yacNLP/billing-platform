@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { AdminDrawer } from "@/components/admin/admin-drawer";
@@ -15,8 +14,6 @@ import { PageHeader } from "@/components/admin/page-header";
 import { StatePanel } from "@/components/admin/state-panel";
 import { useToast } from "@/components/admin/toast-provider";
 import { useFormSubmit } from "@/components/admin/use-form-submit";
-import { applyAuthenticatedSession } from "@/features/auth/auth-actions";
-import { buildSessionFromToken } from "@/features/auth/session";
 import { PlanBadge } from "@/features/platform/components/plan-badge";
 import { getActionLabel } from "@/features/platform/labels";
 import {
@@ -28,8 +25,8 @@ import {
   useSyncPlatformPlanMutation,
 } from "@/features/platform/platform-api";
 import type { SetPlanRequest } from "@/features/platform/types";
+import { useOpenSession } from "@/features/auth/use-open-session";
 import { useI18n } from "@/i18n/i18n";
-import { useAppDispatch } from "@/store/hooks";
 
 const buttonClassName =
   "rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60";
@@ -366,27 +363,16 @@ function ReopenForm({ id, onSaved }: { id: number; onSaved: () => void }) {
 
 function VisitForm({ id }: { id: number }) {
   const { t } = useI18n();
-  const dispatch = useAppDispatch();
-  const router = useRouter();
+  const openSession = useOpenSession();
   const [reason, setReason] = useState("");
   const [enter, { isLoading }] = useEnterWorkspaceMutation();
-  const { errorMessage, handleSubmit } = useFormSubmit(
-    async () => {
-      const { accessToken } = await enter({
-        id,
-        reason: reason.trim(),
-      }).unwrap();
-      return accessToken;
-    },
-    (accessToken) => {
-      const session = buildSessionFromToken(accessToken);
-      router.push("/dashboard");
-
-      if (session) {
-        applyAuthenticatedSession(dispatch, session);
-      }
-    },
-  );
+  const { errorMessage, handleSubmit } = useFormSubmit(async () => {
+    const { accessToken } = await enter({
+      id,
+      reason: reason.trim(),
+    }).unwrap();
+    return accessToken;
+  }, openSession);
 
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>

@@ -7,14 +7,23 @@ import type {
   LoginResponse,
   OkResponse,
   ResetPasswordRequest,
+  SecondFactorRequest,
+  SecondFactorResponse,
   SignupRequest,
 } from "@/features/auth/types";
 
 export const authApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    login: build.mutation<LoginResponse, LoginRequest>({
+    login: build.mutation<LoginResponse | SecondFactorResponse, LoginRequest>({
       query: (body) => ({
         url: "/auth/login",
+        method: "POST",
+        body,
+      }),
+    }),
+    confirmSecondFactor: build.mutation<LoginResponse, SecondFactorRequest>({
+      query: (body) => ({
+        url: "/auth/login/second-factor",
         method: "POST",
         body,
       }),
@@ -72,6 +81,7 @@ export const authApi = baseApi.injectEndpoints({
 
 export const {
   useAcceptInvitationMutation,
+  useConfirmSecondFactorMutation,
   useForgotPasswordMutation,
   useGetInvitationQuery,
   useLoginMutation,

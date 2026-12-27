@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
-import { selectCanMutateBilling } from "@/features/auth/selectors";
+import { useCan } from "@/features/auth/use-can";
 import { formatInterval } from "@/features/plans/pricing";
 import { ChangeForm } from "@/features/subscriptions/components/change-form";
 import { DiscountForm } from "@/features/subscriptions/components/discount-form";
@@ -20,7 +20,6 @@ import type {
   SubscriptionChange,
 } from "@/features/subscriptions/types";
 import { useI18n } from "@/i18n/i18n";
-import { useAppSelector } from "@/store/hooks";
 
 /** What the subscription costs, now and next, and how it changes. */
 export function SubscriptionPriceSection({
@@ -31,7 +30,7 @@ export function SubscriptionPriceSection({
   const i18n = useI18n();
   const { formatDate, formatMoney, getErrorMessage, t } = i18n;
   const { showToast } = useToast();
-  const canMutate = useAppSelector(selectCanMutateBilling);
+  const canMutate = useCan()("subscriptions.manage");
   const [drawer, setDrawer] = useState<"change" | "discount" | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [cancelWaiting, { isLoading }] = useCancelWaitingChangeMutation();

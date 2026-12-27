@@ -1,22 +1,17 @@
 "use client";
 
 import { useI18n } from "@/i18n/i18n";
-import { StatePanel } from "@/components/admin/state-panel";
+import { AccessRequired } from "@/components/admin/access-required";
 import { AccountingPage } from "@/features/accounting/components/accounting-page";
-import { selectIsAdmin } from "@/features/auth/selectors";
-import { useAppSelector } from "@/store/hooks";
+import { useCan } from "@/features/auth/use-can";
 
 export default function Page() {
   const { t } = useI18n();
-  const isAdmin = useAppSelector(selectIsAdmin);
+  const can = useCan();
 
-  return isAdmin ? (
+  return can("accounting.manage") ? (
     <AccountingPage />
   ) : (
-    <StatePanel
-      eyebrow={t("Accounting")}
-      message={t("The accounting entries are only available to admins.")}
-      title={t("Admin access required")}
-    />
+    <AccessRequired eyebrow={t("Accounting")} />
   );
 }

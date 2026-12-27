@@ -6,6 +6,7 @@ import { useI18n } from "@/i18n/i18n";
 import { Sidebar } from "@/components/navigation/sidebar";
 import { Topbar } from "@/components/navigation/topbar";
 import { AccountLocale } from "@/features/account/components/account-locale";
+import { TwoFactorGate } from "@/features/account/components/two-factor-gate";
 import { SupportBanner } from "@/features/platform/components/support-banner";
 import { PlanBanner } from "@/features/workspace-plan/components/plan-banner";
 import { EmailVerificationBanner } from "@/features/account/components/email-verification-banner";
@@ -30,7 +31,7 @@ export function AppShell({ children }: PropsWithChildren) {
           <SupportBanner />
           <PlanBanner />
           <EmailVerificationBanner />
-          {children}
+          <TwoFactorGate>{children}</TwoFactorGate>
         </div>
       </div>
     </div>

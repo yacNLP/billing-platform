@@ -6,7 +6,7 @@ It is mainly an internal dashboard used by an admin to manage the billing lifecy
 
 The frontend is built with **Next.js**, **React**, **Redux Toolkit**, and **RTK Query**. The application follows production-oriented frontend practices: authenticated API calls, paginated resources, URL-driven filters, and predictable cache refresh after mutations, while keeping the codebase readable and maintainable.
 
-`ADMIN` users manage the workspace. `USER` accounts see the same data without the actions. The customers of a company have their own pages, under `/portal`: they have no account in the dashboard.
+The menu and the buttons follow the permissions of the user (`useCan`), and the API checks them again. The customers of a company have their own pages, under `/portal`: they have no account in the dashboard.
 
 ## Current Scope
 

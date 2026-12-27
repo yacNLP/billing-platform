@@ -110,7 +110,7 @@ export function TenantSettingsForm() {
   const [formState, setFormState] =
     useState<UpdateTenantSettingsRequest | null>(null);
 
-  const isReadOnly = session?.role !== "ADMIN";
+  const isReadOnly = !session?.permissions.includes("settings.manage");
   const canEdit = !isReadOnly;
   const isFormDisabled = isReadOnly || !isEditing || isSaving;
   const settings = formState ?? (data ? toFormState(data) : null);

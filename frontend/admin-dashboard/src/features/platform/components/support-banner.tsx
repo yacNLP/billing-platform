@@ -1,20 +1,15 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-
 import { useToast } from "@/components/admin/toast-provider";
 import { useGetAccountQuery } from "@/features/account/account-api";
-import { applyAuthenticatedSession } from "@/features/auth/auth-actions";
-import { buildSessionFromToken } from "@/features/auth/session";
+import { useOpenSession } from "@/features/auth/use-open-session";
 import { useLeaveWorkspaceMutation } from "@/features/platform/platform-api";
 import { useI18n } from "@/i18n/i18n";
-import { useAppDispatch } from "@/store/hooks";
 
 /** Reminds the staff that they are in the workspace of a company. */
 export function SupportBanner() {
   const { formatDateTime, getErrorMessage, t } = useI18n();
-  const dispatch = useAppDispatch();
-  const router = useRouter();
+  const openSession = useOpenSession();
   const { showToast } = useToast();
   const { data: account } = useGetAccountQuery();
   const [leave, { isLoading }] = useLeaveWorkspaceMutation();
@@ -28,12 +23,7 @@ export function SupportBanner() {
   async function handleLeave() {
     try {
       const { accessToken } = await leave().unwrap();
-      const session = buildSessionFromToken(accessToken);
-      router.push(`/platform/workspaces/${workspace.id}`);
-
-      if (session) {
-        applyAuthenticatedSession(dispatch, session);
-      }
+      openSession(accessToken, `/platform/workspaces/${workspace.id}`);
     } catch (error) {
       showToast(
         getErrorMessage(error, t("Unable to leave the workspace.")),

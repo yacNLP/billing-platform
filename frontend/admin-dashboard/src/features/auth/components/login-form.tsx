@@ -6,16 +6,31 @@ import Link from "next/link";
 import { useI18n } from "@/i18n/i18n";
 import { applyAuthenticatedSession } from "@/features/auth/auth-actions";
 import { useLoginMutation } from "@/features/auth/auth-api";
+import { SecondFactorForm } from "@/features/auth/components/second-factor-form";
 import { buildSessionFromToken } from "@/features/auth/session";
+import { getErrorStatus } from "@/lib/error-status";
 import { useAppDispatch } from "@/store/hooks";
 
 export function LoginForm() {
-  const { t } = useI18n();
+  const { getErrorMessage, t } = useI18n();
   const dispatch = useAppDispatch();
   const [login, { isLoading }] = useLoginMutation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [secondFactorToken, setSecondFactorToken] = useState<string | null>(
+    null,
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  function openSession(accessToken: string) {
+    const session = buildSessionFromToken(accessToken);
+
+    if (session) {
+      applyAuthenticatedSession(dispatch, session);
+    } else {
+      setErrorMessage(t("Received an invalid access token."));
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -23,17 +38,34 @@ export function LoginForm() {
 
     try {
       const response = await login({ email, password }).unwrap();
-      const session = buildSessionFromToken(response.accessToken);
 
-      if (!session) {
-        setErrorMessage(t("Received an invalid access token."));
-        return;
+      if ("secondFactorToken" in response) {
+        setSecondFactorToken(response.secondFactorToken);
+      } else {
+        openSession(response.accessToken);
       }
-
-      applyAuthenticatedSession(dispatch, session);
-    } catch {
-      setErrorMessage(t("Unable to sign in with these credentials."));
+    } catch (error) {
+      const fallback = t("Unable to sign in with these credentials.");
+      setErrorMessage(
+        getErrorStatus(error) === 401
+          ? fallback
+          : getErrorMessage(error, fallback),
+      );
     }
+  }
+
+  if (secondFactorToken) {
+    return (
+      <SecondFactorForm
+        onExpired={(message) => {
+          setSecondFactorToken(null);
+          setPassword("");
+          setErrorMessage(message);
+        }}
+        onSignedIn={openSession}
+        token={secondFactorToken}
+      />
+    );
   }
 
   return (
@@ -89,7 +121,10 @@ export function LoginForm() {
         </div>
 
         {errorMessage ? (
-          <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <p
+            className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            role="alert"
+          >
             {errorMessage}
           </p>
         ) : null}

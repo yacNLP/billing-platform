@@ -41,6 +41,17 @@ const actionLabelMap: Record<string, MessageKey | undefined> =
 const entityTypeLabelMap: Record<string, MessageKey | undefined> =
   Object.fromEntries(auditLogEntityTypes);
 
+/** The fields of the form, named as in the address of the page. */
+const FILTERS = [
+  "action",
+  "entityType",
+  "entityId",
+  "actor",
+  "from",
+  "to",
+  "pageSize",
+];
+
 function getQueryParams(searchParams: URLSearchParams): AuditLogsQueryParams {
   return {
     page: parsePositiveInteger(searchParams.get("page")) ?? 1,
@@ -48,7 +59,18 @@ function getQueryParams(searchParams: URLSearchParams): AuditLogsQueryParams {
     action: searchParams.get("action") || undefined,
     entityType: searchParams.get("entityType") || undefined,
     entityId: parsePositiveInteger(searchParams.get("entityId")),
+    actor: searchParams.get("actor") || undefined,
+    from: toInstant(searchParams.get("from")),
+    to: toInstant(searchParams.get("to"), 1),
   };
+}
+
+/** Midnight of a day where the user is, or of the day after with 1. */
+function toInstant(day: string | null, addedDays = 0): string | undefined {
+  const [year, month, date] = (day ?? "").split("-").map(Number);
+  const instant = new Date(year, month - 1, date + addedDays);
+
+  return Number.isNaN(instant.getTime()) ? undefined : instant.toISOString();
 }
 
 function formatAction(action: string, { t }: I18n) {
@@ -81,7 +103,12 @@ function formatMetadata(metadata: unknown, { t }: I18n): string {
 
 function hasActiveFilters(queryParams: AuditLogsQueryParams) {
   return Boolean(
-    queryParams.action || queryParams.entityType || queryParams.entityId,
+    queryParams.action ||
+    queryParams.entityType ||
+    queryParams.entityId ||
+    queryParams.actor ||
+    queryParams.from ||
+    queryParams.to,
   );
 }
 
@@ -92,7 +119,7 @@ function AuditLogRow({ log }: { log: AuditLog }) {
 
   return (
     <article className="rounded-[1.5rem] border border-[var(--color-border)] bg-white p-5 shadow-[0_18px_50px_rgba(15,23,42,0.05)]">
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[220px_minmax(0,1.2fr)_180px_140px_minmax(0,1fr)] xl:items-start">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[130px_minmax(0,1.2fr)_120px_minmax(0,1fr)_minmax(0,1.4fr)] xl:items-start">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
             {t("Created")}
@@ -106,7 +133,7 @@ function AuditLogRow({ log }: { log: AuditLog }) {
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
             {t("Action")}
           </p>
-          <p className="mt-1 truncate text-base font-semibold text-slate-950">
+          <p className="mt-1 break-words text-base font-semibold text-slate-950">
             {formatAction(log.action, i18n)}
           </p>
           <p className="mt-1 truncate text-xs text-slate-600">{log.action}</p>
@@ -130,9 +157,12 @@ function AuditLogRow({ log }: { log: AuditLog }) {
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
             {t("Actor")}
           </p>
-          <p className="mt-1 text-sm font-medium text-slate-800">
-            {log.actorUserId
-              ? t("User #{actorUserId}", { actorUserId: log.actorUserId })
+          <p
+            className="mt-1 truncate text-sm font-medium text-slate-800"
+            title={log.actor?.email}
+          >
+            {log.actor
+              ? (log.actor.name ?? log.actor.email)
               : isByCustomer(log.metadata)
                 ? t("Customer")
                 : t("System")}
@@ -175,35 +205,15 @@ export function AuditLogsList() {
 
     const nextParams = new URLSearchParams(searchParams.toString());
     const formData = new FormData(event.currentTarget);
-    const normalizedAction = String(formData.get("action") ?? "").trim();
-    const normalizedEntityType = String(
-      formData.get("entityType") ?? "",
-    ).trim();
-    const normalizedEntityId = String(formData.get("entityId") ?? "").trim();
-    const normalizedPageSize = String(formData.get("pageSize") ?? "").trim();
 
-    if (normalizedAction) {
-      nextParams.set("action", normalizedAction);
-    } else {
-      nextParams.delete("action");
-    }
+    for (const name of FILTERS) {
+      const value = String(formData.get(name) ?? "").trim();
 
-    if (normalizedEntityType) {
-      nextParams.set("entityType", normalizedEntityType);
-    } else {
-      nextParams.delete("entityType");
-    }
-
-    if (normalizedEntityId) {
-      nextParams.set("entityId", normalizedEntityId);
-    } else {
-      nextParams.delete("entityId");
-    }
-
-    if (normalizedPageSize) {
-      nextParams.set("pageSize", normalizedPageSize);
-    } else {
-      nextParams.delete("pageSize");
+      if (value) {
+        nextParams.set(name, value);
+      } else {
+        nextParams.delete(name);
+      }
     }
 
     nextParams.set("page", "1");
@@ -282,7 +292,7 @@ export function AuditLogsList() {
         />
 
         <form
-          className="mt-6 grid grid-cols-1 gap-3 rounded-[1.5rem] border border-[var(--color-border)] bg-white px-5 py-4 shadow-[0_14px_38px_rgba(15,23,42,0.04)] md:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_190px_150px_150px_auto_auto] xl:items-end"
+          className="mt-6 grid grid-cols-1 gap-3 rounded-[1.5rem] border border-[var(--color-border)] bg-white px-5 py-4 shadow-[0_14px_38px_rgba(15,23,42,0.04)] md:grid-cols-2 xl:grid-cols-4 xl:items-end"
           onSubmit={handleFiltersSubmit}
         >
           <label className="space-y-1.5">
@@ -332,6 +342,43 @@ export function AuditLogsList() {
               name="entityId"
               placeholder={t("Any")}
               type="number"
+            />
+          </label>
+
+          <label className="space-y-1.5">
+            <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
+              {t("Actor")}
+            </span>
+            <input
+              className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-[var(--color-accent)] focus:ring-4 focus:ring-[var(--color-accent-soft)]"
+              defaultValue={searchParams.get("actor") ?? ""}
+              name="actor"
+              placeholder={t("Name or email")}
+              type="search"
+            />
+          </label>
+
+          <label className="space-y-1.5">
+            <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
+              {t("From")}
+            </span>
+            <input
+              className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-[var(--color-accent)] focus:ring-4 focus:ring-[var(--color-accent-soft)]"
+              defaultValue={searchParams.get("from") ?? ""}
+              name="from"
+              type="date"
+            />
+          </label>
+
+          <label className="space-y-1.5">
+            <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
+              {t("To")}
+            </span>
+            <input
+              className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-[var(--color-accent)] focus:ring-4 focus:ring-[var(--color-accent-soft)]"
+              defaultValue={searchParams.get("to") ?? ""}
+              name="to"
+              type="date"
             />
           </label>
 

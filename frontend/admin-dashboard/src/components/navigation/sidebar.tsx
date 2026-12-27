@@ -10,7 +10,7 @@ import { useGetAccountQuery } from "@/features/account/account-api";
 import { selectAuthSession } from "@/features/auth/selectors";
 import { useAppSelector } from "@/store/hooks";
 
-import { getNavigationForRole, isNavigationItemActive } from "@/lib/navigation";
+import { getNavigation, isNavigationItemActive } from "@/lib/navigation";
 
 const navigationGroups: { label: MessageKey; itemIds: string[] }[] = [
   {
@@ -68,8 +68,8 @@ export function Sidebar() {
   const pathname = usePathname();
   const session = useAppSelector(selectAuthSession);
   const { data: account } = useGetAccountQuery();
-  const navigationItems = getNavigationForRole(
-    session?.role,
+  const navigationItems = getNavigation(
+    session?.permissions,
     account?.isStaff && !account.supportUntil,
   );
   // On a small screen, the menu is folded above the page.

@@ -12,6 +12,7 @@ import {
   finishAuthBootstrap,
   setSession,
 } from "@/features/auth/auth-slice";
+import { DEFAULT_REDIRECT_PATH } from "@/features/auth/redirect-path";
 import { buildSessionFromToken } from "@/features/auth/session";
 import type { AuthSession, LoginResponse } from "@/features/auth/types";
 import { env } from "@/lib/env";
@@ -114,9 +115,22 @@ const baseQueryWithSession: BaseQueryFn<
   if (current?.accessToken === session.accessToken) {
     const refresh = await refreshSession(api);
 
-    // Another tab may have signed in as somebody else: this tab must not go on
-    // in another workspace.
-    if (refresh.isRefused || (refresh.session && !isSameUser(refresh.session))) {
+    // Another tab opened another workspace: this one shows data of the previous
+    // one, and its requests must not be sent again there.
+    if (
+      refresh.session?.userId === session.userId &&
+      refresh.session.tenantId !== session.tenantId &&
+      isSameUser(getSession(api.getState))
+    ) {
+      window.location.assign(DEFAULT_REDIRECT_PATH);
+      return result;
+    }
+
+    // Another tab may have signed in as somebody else.
+    if (
+      refresh.isRefused ||
+      (refresh.session && !isSameUser(refresh.session))
+    ) {
       return end();
     }
 

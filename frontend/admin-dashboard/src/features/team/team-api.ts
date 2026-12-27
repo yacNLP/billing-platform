@@ -52,10 +52,10 @@ export const teamApi = baseApi
         TeamMember,
         UpdateTeamMemberRoleRequest
       >({
-        query: ({ id, role }) => ({
+        query: ({ id, ...body }) => ({
           url: `/team/members/${id}/role`,
           method: "PATCH",
-          body: { role },
+          body,
         }),
         invalidatesTags: (_result, _error, { id }) => [
           { type: "TeamMembers", id: "LIST" },

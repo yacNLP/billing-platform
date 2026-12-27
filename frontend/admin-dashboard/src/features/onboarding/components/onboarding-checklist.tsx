@@ -6,11 +6,10 @@ import { useState } from "react";
 import type { MessageKey } from "@/i18n/create-i18n";
 import { useI18n } from "@/i18n/i18n";
 import { useToast } from "@/components/admin/toast-provider";
-import { selectCanMutateBilling } from "@/features/auth/selectors";
+import { useCan } from "@/features/auth/use-can";
 import { useLoadSampleDataMutation } from "@/features/demo/demo-api";
 import { useGetOnboardingStatusQuery } from "@/features/onboarding/onboarding-api";
 import type { OnboardingStep } from "@/features/onboarding/types";
-import { useAppSelector } from "@/store/hooks";
 
 function getStepState(
   step: OnboardingStep,
@@ -46,7 +45,7 @@ export function OnboardingChecklist() {
   const { tApi, t } = useI18n();
   const [isConfirmingSampleData, setIsConfirmingSampleData] = useState(false);
   const [sampleDataError, setSampleDataError] = useState<string | null>(null);
-  const canMutateBilling = useAppSelector(selectCanMutateBilling);
+  const canMutateBilling = useCan()("workspace.manage");
   const { showToast } = useToast();
   const { data, error, isLoading } = useGetOnboardingStatusQuery();
   const [loadSampleData, { isLoading: isLoadingSampleData }] =

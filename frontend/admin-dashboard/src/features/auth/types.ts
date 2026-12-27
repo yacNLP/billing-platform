@@ -1,11 +1,13 @@
 import type { Locale } from "@/i18n/locale";
+import type { AuthRole, Permission } from "@/features/auth/permissions";
 
-export type AuthRole = "ADMIN" | "USER";
+export type { AuthRole };
 
 export type JwtPayload = {
   sub: number;
   tenantId: number;
   role: AuthRole;
+  permissions: Permission[];
   iat: number;
   exp: number;
 };
@@ -15,6 +17,7 @@ export type AuthSession = {
   userId: number;
   tenantId: number;
   role: AuthRole;
+  permissions: Permission[];
 };
 
 export type LoginRequest = {
@@ -24,6 +27,16 @@ export type LoginRequest = {
 
 export type LoginResponse = {
   accessToken: string;
+};
+
+/** The password is right: a code of the phone is still expected. */
+export type SecondFactorResponse = {
+  secondFactorToken: string;
+};
+
+export type SecondFactorRequest = {
+  secondFactorToken: string;
+  code: string;
 };
 
 export type OkResponse = {
@@ -56,6 +69,8 @@ export type InvitationPreview = {
   companyName: string;
   email: string;
   role: AuthRole;
+  /** They sign in, instead of choosing a password. */
+  hasAccount: boolean;
 };
 
 export type AcceptInvitationRequest = {

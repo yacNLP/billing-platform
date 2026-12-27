@@ -17,8 +17,8 @@ test("an offer is published, tried, bought, then not paid", async ({
 }) => {
   test.setTimeout(90_000);
   const staff = await createWorkspace(request);
-  await makeStaff(staff.email);
-  await signIn(page, staff.email, "/platform/offers");
+  const [recoveryCode] = await makeStaff(staff);
+  await signIn(page, staff.email, "/platform/offers", recoveryCode);
   const name = `Offer ${Date.now()}`;
   const code = name.toLowerCase().replace(" ", "-");
 
@@ -121,12 +121,12 @@ test("the support visits a company that let it in, and only reads", async ({
 }) => {
   test.setTimeout(60_000);
   const staff = await createWorkspace(request);
-  await makeStaff(staff.email);
+  const recoveryCodes = await makeStaff(staff);
   const company = await createWorkspace(request);
   const { workspace } = await company.get("/account");
   const url = `/platform/workspaces/${workspace.id}`;
 
-  await signIn(page, staff.email, url);
+  await signIn(page, staff.email, url, recoveryCodes[0]);
   await expect(
     page.getByRole("button", { name: "Visit the workspace" }),
   ).toBeDisabled();
@@ -141,7 +141,7 @@ test("the support visits a company that let it in, and only reads", async ({
   await expect(page.getByText(/^Open until/)).toBeVisible();
   await page.getByRole("button", { name: "Logout" }).click();
 
-  await signIn(page, staff.email, url);
+  await signIn(page, staff.email, url, recoveryCodes[1]);
   await page.getByRole("button", { name: "Visit the workspace" }).click();
   await giveReason(page, "Start the visit");
   await page.waitForURL("**/dashboard");

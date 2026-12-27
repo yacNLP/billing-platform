@@ -15,6 +15,8 @@ import {
   PasswordForm,
   ProfileForm,
 } from "@/features/account/components/account-forms";
+import { TwoFactorSection } from "@/features/account/components/two-factor-section";
+import { roleLabels } from "@/features/auth/permissions";
 import { SessionsList } from "@/features/account/components/sessions-list";
 
 const FORMS = {
@@ -66,9 +68,7 @@ export function AccountPanel() {
           />
           <AccountRow
             label={t("Role")}
-            value={
-              account.role === "ADMIN" ? t("Administrator") : t("Read-only")
-            }
+            value={t(roleLabels[account.role].name)}
           />
         </dl>
       </AccountSection>
@@ -90,6 +90,12 @@ export function AccountPanel() {
           />
         </dl>
       </AccountSection>
+
+      {account.twoFactor.isAvailable || account.twoFactor.isEnabled ? (
+        <AccountSection title={t("Two-factor authentication")}>
+          <TwoFactorSection account={account} />
+        </AccountSection>
+      ) : null}
 
       <AccountSection title={t("Sessions")}>
         <SessionsList />

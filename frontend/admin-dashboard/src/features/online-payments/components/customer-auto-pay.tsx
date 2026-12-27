@@ -4,19 +4,18 @@ import { useState } from "react";
 
 import { ConfirmActionPanel } from "@/components/admin/confirm-action-panel";
 import { useToast } from "@/components/admin/toast-provider";
-import { selectCanMutateBilling } from "@/features/auth/selectors";
+import { useCan } from "@/features/auth/use-can";
 import {
   useGetAutoPayQuery,
   useGetPaymentAccountQuery,
   useStopAutoPayMutation,
 } from "@/features/online-payments/online-payments-api";
 import { useI18n } from "@/i18n/i18n";
-import { useAppSelector } from "@/store/hooks";
 
 /** Only the customer can accept the automatic payments. An admin can stop them. */
 export function CustomerAutoPay({ customerId }: { customerId: number }) {
   const { formatDate, getErrorMessage, t } = useI18n();
-  const isAdmin = useAppSelector(selectCanMutateBilling);
+  const isAdmin = useCan()("payments.manage");
   const { showToast } = useToast();
   const { data: account } = useGetPaymentAccountQuery();
   const { data: autoPay } = useGetAutoPayQuery(customerId);

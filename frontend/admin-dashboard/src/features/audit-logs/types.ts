@@ -70,6 +70,15 @@ export type AuditLogAction =
   | "team.member_role_updated"
   | "team.member_deleted"
   | "demo.sample_data_loaded"
+  | "workspace.created"
+  | "workspace.entered"
+  | "workspace.security_updated"
+  | "auth.signed_in"
+  | "auth.two_factor_enabled"
+  | "auth.two_factor_disabled"
+  | "auth.two_factor_blocked"
+  | "auth.recovery_codes_renewed"
+  | "auth.recovery_code_used"
   | "auth.email_verified"
   | "auth.email_changed"
   | "auth.password_changed"
@@ -100,7 +109,8 @@ export type AuditLog = {
   entityType: string;
   entityId: number | null;
   metadata: unknown;
-  actorUserId: number | null;
+  /** Nobody for what the server or a customer did. */
+  actor: { name: string | null; email: string } | null;
   createdAt: string;
 };
 
@@ -110,6 +120,11 @@ export type AuditLogsQueryParams = {
   action?: string;
   entityType?: string;
   entityId?: number;
+  /** A part of the name or the email of the author. */
+  actor?: string;
+  from?: string;
+  /** Not included. */
+  to?: string;
 };
 
 export type AuditLogsListResponse = {

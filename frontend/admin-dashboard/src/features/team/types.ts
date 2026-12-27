@@ -1,18 +1,23 @@
-import type { AuthRole } from "@/features/auth/types";
+import type { AuthRole, Permission } from "@/features/auth/permissions";
 
-export type TeamMember = {
+/** A role, and what is added to it. */
+export type Access = {
+  role: AuthRole;
+  extraPermissions: Permission[];
+};
+
+export type TeamMember = Access & {
   id: number;
   name: string | null;
   email: string;
-  role: AuthRole;
   isOwner: boolean;
+  hasTwoFactor: boolean;
   createdAt: string;
 };
 
-export type Invitation = {
+export type Invitation = Access & {
   id: number;
   email: string;
-  role: AuthRole;
   sentAt: string;
   expiresAt: string;
   isExpired: boolean;
@@ -21,12 +26,6 @@ export type Invitation = {
 /** The link is set only when the server sends no email. */
 export type SentInvitation = Invitation & { link: string | null };
 
-export type CreateInvitationRequest = {
-  email: string;
-  role: AuthRole;
-};
+export type CreateInvitationRequest = Access & { email: string };
 
-export type UpdateTeamMemberRoleRequest = {
-  id: number;
-  role: AuthRole;
-};
+export type UpdateTeamMemberRoleRequest = Access & { id: number };

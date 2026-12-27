@@ -66,7 +66,7 @@ test("a new workspace verifies its address, then invites a colleague", async ({
   await guestPage.waitForURL("**/dashboard");
   await expect(
     guestPage.getByRole("link", { name: "My account" }),
-  ).toContainText("USER");
+  ).toContainText("Read-only");
   await guestContext.close();
 
   await page.reload();
@@ -196,7 +196,9 @@ test("the address changes once the link of the new one is opened", async ({
   await page.getByRole("button", { name: "Confirm my address" }).click();
   await page.getByRole("link", { name: "Open RevenueOps" }).click();
   await page.goto("/account");
-  await expect(page.getByRole("definition").filter({ hasText: next })).toHaveCount(1);
+  await expect(
+    page.getByRole("definition").filter({ hasText: next }),
+  ).toHaveCount(1);
 });
 
 test("an invoice shows the emails sent, and downloads its PDF", async ({

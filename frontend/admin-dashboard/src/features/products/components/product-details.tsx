@@ -7,14 +7,13 @@ import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
-import { selectCanMutateBilling } from "@/features/auth/selectors";
+import { useCan } from "@/features/auth/use-can";
 import { useGetPlansQuery } from "@/features/plans/plans-api";
 import { EditProductForm } from "@/features/products/components/edit-product-form";
 import {
   useDeleteProductMutation,
   useGetProductByIdQuery,
 } from "@/features/products/products-api";
-import { useAppSelector } from "@/store/hooks";
 
 type ProductDetailsProps = {
   id: number;
@@ -23,7 +22,7 @@ type ProductDetailsProps = {
 export function ProductDetails({ id }: ProductDetailsProps) {
   const { formatDate, formatMoney, getErrorMessage, t } = useI18n();
   const router = useRouter();
-  const canMutateBilling = useAppSelector(selectCanMutateBilling);
+  const canMutateBilling = useCan()("catalog.manage");
   const { showToast } = useToast();
   const { data, error, isLoading } = useGetProductByIdQuery(id);
   const { data: plans } = useGetPlansQuery({

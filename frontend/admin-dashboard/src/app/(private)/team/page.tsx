@@ -4,32 +4,27 @@ import { useState } from "react";
 
 import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
-import { StatePanel } from "@/components/admin/state-panel";
+import { AccessRequired } from "@/components/admin/access-required";
 import { useToast } from "@/components/admin/toast-provider";
-import { selectIsAdmin } from "@/features/auth/selectors";
+import { useCan } from "@/features/auth/use-can";
+import { EditAccessForm } from "@/features/team/components/edit-access-form";
 import { InvitationLink } from "@/features/team/components/invitation-link";
 import { InvitationsList } from "@/features/team/components/invitations-list";
 import { InviteMemberForm } from "@/features/team/components/invite-member-form";
 import { TeamMembersList } from "@/features/team/components/team-members-list";
 import { TransferOwnershipForm } from "@/features/team/components/transfer-ownership-form";
 import type { SentInvitation, TeamMember } from "@/features/team/types";
-import { useAppSelector } from "@/store/hooks";
 
 export default function TeamPage() {
   const { t } = useI18n();
   const [drawer, setDrawer] = useState<"invite" | SentInvitation | null>(null);
+  const [editedMember, setEditedMember] = useState<TeamMember | null>(null);
   const [nextOwner, setNextOwner] = useState<TeamMember | null>(null);
   const { showToast } = useToast();
-  const isAdmin = useAppSelector(selectIsAdmin);
+  const can = useCan();
 
-  if (!isAdmin) {
-    return (
-      <StatePanel
-        eyebrow={t("Workspace")}
-        title={t("Admin access required")}
-        message={t("Team management is available to workspace admins only.")}
-      />
-    );
+  if (!can("team.manage")) {
+    return <AccessRequired eyebrow={t("Workspace")} />;
   }
 
   function handleSent(invitation: SentInvitation) {
@@ -45,6 +40,7 @@ export default function TeamPage() {
   return (
     <>
       <TeamMembersList
+        onEditAccess={setEditedMember}
         onTransfer={setNextOwner}
         action={
           <button
@@ -70,6 +66,25 @@ export default function TeamPage() {
           <InviteMemberForm onInvited={handleSent} />
         ) : drawer ? (
           <InvitationLink invitation={drawer} />
+        ) : null}
+      </AdminDrawer>
+
+      <AdminDrawer
+        description={t(
+          "It applies at once, wherever this person is signed in.",
+        )}
+        isOpen={editedMember !== null}
+        onClose={() => setEditedMember(null)}
+        title={t("Change the access")}
+      >
+        {editedMember ? (
+          <EditAccessForm
+            member={editedMember}
+            onSaved={(message) => {
+              setEditedMember(null);
+              showToast(message);
+            }}
+          />
         ) : null}
       </AdminDrawer>
 

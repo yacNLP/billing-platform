@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 
 import { useI18n } from "@/i18n/i18n";
 import { useGetAccountQuery } from "@/features/account/account-api";
+import { WorkspaceSwitcher } from "@/features/account/components/workspace-switcher";
+import { roleLabels } from "@/features/auth/permissions";
 import { LogoutButton } from "@/features/auth/components/logout-button";
 import { getNavigationItemByPath } from "@/lib/navigation";
 import { selectAuthSession } from "@/features/auth/selectors";
@@ -39,13 +41,15 @@ export function Topbar() {
             >
               <span className="sr-only">{t("My account")}</span>
               <p className="truncate text-xs font-medium text-[var(--color-text-subtle)]">
-                {account?.workspace.name ?? t("Workspace")} · {t(session.role)}
+                {account?.workspace.name ?? t("Workspace")} ·{" "}
+                {t(roleLabels[session.role].name)}
               </p>
               <p className="truncate text-sm font-semibold text-slate-950">
                 {account?.name ?? account?.email ?? t("My account")}
               </p>
             </Link>
           ) : null}
+          {account && !account.supportUntil ? <WorkspaceSwitcher /> : null}
           <LogoutButton />
         </div>
       </div>

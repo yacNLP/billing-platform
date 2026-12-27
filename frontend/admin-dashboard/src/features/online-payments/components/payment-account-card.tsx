@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ConfirmActionPanel } from "@/components/admin/confirm-action-panel";
 import { useToast } from "@/components/admin/toast-provider";
-import { selectCanMutateBilling } from "@/features/auth/selectors";
+import { useCan } from "@/features/auth/use-can";
 import {
   useDisconnectPaymentAccountMutation,
   useGetPaymentAccountQuery,
@@ -15,7 +15,6 @@ import {
 import type { PaymentAccount } from "@/features/online-payments/types";
 import type { MessageKey } from "@/i18n/create-i18n";
 import { useI18n } from "@/i18n/i18n";
-import { useAppSelector } from "@/store/hooks";
 
 const primaryClassName =
   "rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60";
@@ -58,7 +57,7 @@ function describe(account: PaymentAccount): {
 /** Where the company connects the account that receives its money. */
 export function PaymentAccountCard() {
   const { getErrorMessage, t } = useI18n();
-  const isAdmin = useAppSelector(selectCanMutateBilling);
+  const isAdmin = useCan()("settings.manage");
   const { showToast } = useToast();
   const isBack = useSearchParams().has("stripe");
   const { data: account } = useGetPaymentAccountQuery();

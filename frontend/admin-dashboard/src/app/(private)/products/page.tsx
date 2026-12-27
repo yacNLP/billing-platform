@@ -5,15 +5,14 @@ import { useState } from "react";
 import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
-import { selectCanMutateBilling } from "@/features/auth/selectors";
+import { useCan } from "@/features/auth/use-can";
 import { CreateProductForm } from "@/features/products/components/create-product-form";
 import { ProductsList } from "@/features/products/components/products-list";
-import { useAppSelector } from "@/store/hooks";
 
 export default function ProductsPage() {
   const { t } = useI18n();
   const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
-  const canMutateBilling = useAppSelector(selectCanMutateBilling);
+  const canMutateBilling = useCan()("catalog.manage");
   const { showToast } = useToast();
 
   return (

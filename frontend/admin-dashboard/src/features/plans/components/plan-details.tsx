@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
-import { selectCanMutateBilling } from "@/features/auth/selectors";
+import { useCan } from "@/features/auth/use-can";
 import { EditPlanForm } from "@/features/plans/components/edit-plan-form";
 import {
   useDeletePlanMutation,
@@ -15,7 +15,6 @@ import {
 } from "@/features/plans/plans-api";
 import { formatInterval, formatPricing } from "@/features/plans/pricing";
 import { useGetSubscriptionsQuery } from "@/features/subscriptions/subscriptions-api";
-import { useAppSelector } from "@/store/hooks";
 
 type PlanDetailsProps = {
   id: number;
@@ -25,7 +24,7 @@ export function PlanDetails({ id }: PlanDetailsProps) {
   const i18n = useI18n();
   const { formatDate, t } = i18n;
   const router = useRouter();
-  const canMutateBilling = useAppSelector(selectCanMutateBilling);
+  const canMutateBilling = useCan()("catalog.manage");
   const { showToast } = useToast();
   const { data, error, isLoading } = useGetPlanByIdQuery(id);
   const { data: activeSubscriptions } = useGetSubscriptionsQuery({

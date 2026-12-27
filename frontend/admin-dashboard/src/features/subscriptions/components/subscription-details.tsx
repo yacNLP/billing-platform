@@ -7,7 +7,7 @@ import type { MessageKey } from "@/i18n/create-i18n";
 import { useI18n } from "@/i18n/i18n";
 import { ConfirmActionPanel } from "@/components/admin/confirm-action-panel";
 import { useToast } from "@/components/admin/toast-provider";
-import { selectCanMutateBilling } from "@/features/auth/selectors";
+import { useCan } from "@/features/auth/use-can";
 import { formatInterval } from "@/features/plans/pricing";
 import { ServiceChangePanel } from "@/features/subscriptions/components/service-change-panel";
 import { SubscriptionHistory } from "@/features/subscriptions/components/subscription-history";
@@ -24,7 +24,6 @@ import {
   useUndoCancellationMutation,
 } from "@/features/subscriptions/subscriptions-api";
 import { isInTrial } from "@/features/subscriptions/trial";
-import { useAppSelector } from "@/store/hooks";
 
 const statusClassNameMap: Record<SubscriptionStatus, string> = {
   ACTIVE:
@@ -68,7 +67,7 @@ type SubscriptionDetailsProps = {
 export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
   const i18n = useI18n();
   const { formatDate, getErrorMessage, t } = i18n;
-  const canMutateBilling = useAppSelector(selectCanMutateBilling);
+  const canMutateBilling = useCan()("subscriptions.manage");
   const { showToast } = useToast();
   const { data, error, isLoading } = useGetSubscriptionByIdQuery(id);
   const [cancelMode, setCancelMode] = useState<

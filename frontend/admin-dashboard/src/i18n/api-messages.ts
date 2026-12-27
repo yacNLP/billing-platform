@@ -3,6 +3,28 @@
  * shown in English: a test reads the sources of the API to find those.
  */
 const messages: Record<string, string> = {
+  "Your role does not allow it": "Votre rôle ne le permet pas",
+  "The code is not correct": "Le code est incorrect",
+  "Sign in again": "Reconnectez-vous",
+  "Too many wrong codes. Try again in 15 minutes.":
+    "Trop de codes incorrects. Réessayez dans 15 minutes.",
+  "Two-factor authentication is already on":
+    "La double authentification est déjà active",
+  "Start the two-factor authentication again":
+    "Recommencez l'activation de la double authentification",
+  "Turn on two-factor authentication in your account first":
+    "Activez d'abord la double authentification dans votre compte",
+  "Turn on two-factor authentication for your own account first":
+    "Activez d'abord la double authentification sur votre propre compte",
+  "This invitation is for another email address":
+    "Cette invitation est pour une autre adresse email",
+  "You are already in this workspace": "Vous faites déjà partie de cet espace",
+  "You are not a member of any workspace":
+    "Vous ne faites partie d'aucun espace",
+  "Sign in to accept this invitation":
+    "Connectez-vous pour accepter cette invitation",
+  "This person is already in the team":
+    "Cette personne fait déjà partie de l'équipe",
   "This page is already being opened":
     "Cette page est déjà en cours d'ouverture",
   "This customer area does not exist": "Cet espace client n'existe pas",

@@ -5,15 +5,14 @@ import { useState } from "react";
 import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
-import { selectCanMutateBilling } from "@/features/auth/selectors";
+import { useCan } from "@/features/auth/use-can";
 import { CreateSubscriptionForm } from "@/features/subscriptions/components/create-subscription-form";
 import { SubscriptionsList } from "@/features/subscriptions/components/subscriptions-list";
-import { useAppSelector } from "@/store/hooks";
 
 export default function SubscriptionsPage() {
   const { t } = useI18n();
   const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
-  const canMutateBilling = useAppSelector(selectCanMutateBilling);
+  const canMutateBilling = useCan()("subscriptions.manage");
   const { showToast } = useToast();
 
   return (
