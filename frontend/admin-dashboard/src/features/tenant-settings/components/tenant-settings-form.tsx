@@ -11,7 +11,9 @@ import {
   useUpdateTenantSettingsMutation,
 } from "@/features/tenant-settings/tenant-settings-api";
 import type {
+  OperationCategory,
   TenantSettings,
+  VatRegime,
   UpdateTenantSettingsRequest,
 } from "@/features/tenant-settings/types";
 import { useAppSelector } from "@/store/hooks";
@@ -39,6 +41,15 @@ function toFormState(settings: TenantSettings): UpdateTenantSettingsRequest {
     paymentTerms: settings.paymentTerms,
     suspensionDecisionDays: settings.suspensionDecisionDays,
     invoiceFooter: settings.invoiceFooter ?? "",
+    siren: settings.siren ?? "",
+    legalForm: settings.legalForm ?? "",
+    shareCapital: settings.shareCapital ?? "",
+    registerCity: settings.registerCity ?? "",
+    vatRegime: settings.vatRegime ?? undefined,
+    vatRate: settings.vatRate,
+    isVatOnDebits: settings.isVatOnDebits,
+    operationCategory: settings.operationCategory,
+    latePaymentTerms: settings.latePaymentTerms ?? "",
   };
 }
 
@@ -59,6 +70,15 @@ function toPayload(formState: UpdateTenantSettingsRequest) {
     paymentTerms: Number(formState.paymentTerms),
     suspensionDecisionDays: Number(formState.suspensionDecisionDays),
     invoiceFooter: optionalValue(formState.invoiceFooter ?? ""),
+    siren: formState.siren?.trim() || null,
+    legalForm: formState.legalForm?.trim() || null,
+    shareCapital: formState.shareCapital?.trim() || null,
+    registerCity: formState.registerCity?.trim() || null,
+    vatRegime: formState.vatRegime,
+    vatRate: formState.vatRate,
+    isVatOnDebits: formState.isVatOnDebits,
+    operationCategory: formState.operationCategory,
+    latePaymentTerms: formState.latePaymentTerms?.trim() || null,
   } satisfies UpdateTenantSettingsRequest;
 }
 
@@ -260,6 +280,52 @@ export function TenantSettingsForm() {
                 value={settings.logoUrl ?? ""}
               />
             </Field>
+            <Field label="Legal form">
+              <input
+                className={inputClassName}
+                disabled={isFormDisabled}
+                maxLength={100}
+                onChange={(event) => updateField("legalForm", event.target.value)}
+                placeholder="SAS, SARL, EI..."
+                type="text"
+                value={settings.legalForm ?? ""}
+              />
+            </Field>
+            <Field label="Share capital">
+              <input
+                className={inputClassName}
+                disabled={isFormDisabled}
+                maxLength={50}
+                onChange={(event) =>
+                  updateField("shareCapital", event.target.value)
+                }
+                placeholder="10 000 €"
+                type="text"
+                value={settings.shareCapital ?? ""}
+              />
+            </Field>
+            <Field label="SIREN">
+              <input
+                className={inputClassName}
+                disabled={isFormDisabled}
+                inputMode="numeric"
+                onChange={(event) => updateField("siren", event.target.value)}
+                type="text"
+                value={settings.siren ?? ""}
+              />
+            </Field>
+            <Field label="Trade register (RCS)">
+              <input
+                className={inputClassName}
+                disabled={isFormDisabled}
+                maxLength={100}
+                onChange={(event) =>
+                  updateField("registerCity", event.target.value)
+                }
+                type="text"
+                value={settings.registerCity ?? ""}
+              />
+            </Field>
           </SettingsSection>
 
           <SettingsSection
@@ -339,9 +405,91 @@ export function TenantSettingsForm() {
           </SettingsSection>
 
           <SettingsSection
-            description="Optional tax identifiers for invoice documents."
+            description="How your invoices mention the VAT. The invoices already issued do not change."
             title="Tax information"
           >
+            <Field label="VAT">
+              <select
+                className={inputClassName}
+                disabled={isFormDisabled}
+                onChange={(event) =>
+                  updateField(
+                    "vatRegime",
+                    (event.target.value || undefined) as VatRegime | undefined,
+                  )
+                }
+                value={settings.vatRegime ?? ""}
+              >
+                {data?.vatRegime ? null : (
+                  <option value="">Not chosen: not mentioned</option>
+                )}
+                <option value="STANDARD">The company bills VAT</option>
+                <option value="EXEMPT">
+                  Small business exemption (art. 293 B)
+                </option>
+              </select>
+              {isEditing && settings.vatRegime !== data?.vatRegime ? (
+                <span className="block text-sm leading-6 text-amber-900" role="status">
+                  {settings.vatRegime === "STANDARD"
+                    ? "The prices of your plans become amounts excluding VAT: from the next invoice, the VAT is added to them."
+                    : settings.vatRegime === "EXEMPT"
+                      ? "From the next invoice, no VAT is billed, and the exemption is mentioned."
+                      : null}
+                </span>
+              ) : null}
+            </Field>
+            {settings.vatRegime === "STANDARD" ? (
+              <>
+                <Field label="Usual VAT rate (%)" required>
+                  <input
+                    className={inputClassName}
+                    disabled={isFormDisabled}
+                    max={50}
+                    min={0.01}
+                    onChange={(event) =>
+                      updateField(
+                        "vatRate",
+                        Math.round(Number(event.target.value) * 100),
+                      )
+                    }
+                    required
+                    step={0.01}
+                    type="number"
+                    value={settings.vatRate / 100 || ""}
+                  />
+                </Field>
+                <label className="flex items-center gap-3 text-sm font-medium text-slate-700">
+                  <input
+                    checked={settings.isVatOnDebits}
+                    disabled={isFormDisabled}
+                    onChange={(event) =>
+                      updateField("isVatOnDebits", event.target.checked)
+                    }
+                    type="checkbox"
+                  />
+                  VAT paid on debits
+                </label>
+              </>
+            ) : null}
+            {settings.vatRegime ? (
+              <Field label="What the company sells">
+                <select
+                  className={inputClassName}
+                  disabled={isFormDisabled}
+                  onChange={(event) =>
+                    updateField(
+                      "operationCategory",
+                      event.target.value as OperationCategory,
+                    )
+                  }
+                  value={settings.operationCategory}
+                >
+                  <option value="SERVICES">Services</option>
+                  <option value="GOODS">Goods</option>
+                  <option value="MIXED">Goods and services</option>
+                </select>
+              </Field>
+            ) : null}
             <Field label="Tax ID / SIRET">
               <input
                 className={inputClassName}
@@ -412,6 +560,21 @@ export function TenantSettingsForm() {
               <span className="block text-sm leading-6 text-slate-500">
                 The action center then asks you to decide. Nothing is suspended
                 automatically.
+              </span>
+            </Field>
+            <Field label="Late payment terms">
+              <textarea
+                className={`${inputClassName} min-h-28`}
+                disabled={isFormDisabled}
+                maxLength={1000}
+                onChange={(event) =>
+                  updateField("latePaymentTerms", event.target.value)
+                }
+                value={settings.latePaymentTerms ?? ""}
+              />
+              <span className="block text-sm leading-6 text-slate-500">
+                Leave empty for the usual text: late payment interest, and the
+                40 € recovery fee.
               </span>
             </Field>
             <Field label="Invoice footer">

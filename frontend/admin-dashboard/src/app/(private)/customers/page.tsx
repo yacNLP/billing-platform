@@ -5,7 +5,7 @@ import { useState } from "react";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
 import { selectCanMutateBilling } from "@/features/auth/selectors";
-import { CreateCustomerForm } from "@/features/customers/components/create-customer-form";
+import { CustomerForm } from "@/features/customers/components/customer-form";
 import { CustomersList } from "@/features/customers/components/customers-list";
 import { useAppSelector } from "@/store/hooks";
 
@@ -32,16 +32,15 @@ export default function CustomersPage() {
 
       {canMutateBilling ? (
         <AdminDrawer
-          description="Add a customer with a name and email."
+          description="Only the name and email are required now. An invoice also needs the address."
           isOpen={isCreateDrawerOpen}
           onClose={() => setIsCreateDrawerOpen(false)}
           title="Create customer"
         >
-          <CreateCustomerForm
-            isEmbedded
-            onCreated={() => {
+          <CustomerForm
+            onSaved={(message) => {
               setIsCreateDrawerOpen(false);
-              showToast("Customer created.");
+              showToast(message);
             }}
           />
         </AdminDrawer>

@@ -14,6 +14,8 @@ export type CustomerBalance = {
   due: number;
   /** The part of what is due whose date has passed. */
   overdue: number;
+  /** Paid in excess of what was billed. */
+  toRefund: number;
 };
 
 export type CustomerActivity = {
@@ -27,10 +29,26 @@ export type CustomerActivity = {
   balances: CustomerBalance[];
 };
 
-export type Customer = {
-  id: number;
+export type VatTreatment = "DOMESTIC" | "REVERSE_CHARGE" | "OUTSIDE_EU";
+
+export type CustomerInput = {
   name: string;
   email: string;
+  siren: string | null;
+  vatNumber: string | null;
+  addressLine1: string | null;
+  addressLine2: string | null;
+  postalCode: string | null;
+  city: string | null;
+  /** ISO 3166, 2 letters. */
+  country: string | null;
+  vatTreatment: VatTreatment;
+  /** Of the documents and emails that they receive. */
+  locale: "fr" | "en";
+};
+
+export type Customer = CustomerInput & {
+  id: number;
   createdAt: string;
 };
 

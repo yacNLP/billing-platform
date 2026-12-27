@@ -37,6 +37,8 @@ export const paymentsApi = baseApi
           failureReason?: string;
           provider?: string;
           providerReference?: string;
+          /** What the customer owes after it. */
+          remainingAfter?: number;
         }
       >({
         query: (body) => ({
@@ -46,10 +48,19 @@ export const paymentsApi = baseApi
         }),
         invalidatesTags: BILLING_TAGS,
       }),
+      cancelPayment: build.mutation<Payment, { id: number; reason: string }>({
+        query: ({ id, reason }) => ({
+          url: `/payments/${id}/cancel`,
+          method: "PATCH",
+          body: { reason },
+        }),
+        invalidatesTags: BILLING_TAGS,
+      }),
     }),
   });
 
 export const {
+  useCancelPaymentMutation,
   useCreatePaymentMutation,
   useGetPaymentByIdQuery,
   useGetPaymentsQuery,

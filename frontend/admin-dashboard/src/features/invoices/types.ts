@@ -1,4 +1,5 @@
 import type { CustomerSummary } from "@/features/customers/types";
+import type { Payment } from "@/features/payments/types";
 import type { Subscription } from "@/features/subscriptions/types";
 import type { OneOrTwo } from "@/lib/query-params";
 
@@ -49,8 +50,14 @@ export type Invoice = {
   invoiceNumber: string;
   status: InvoiceStatus;
   currency: string;
+  /** The total, VAT included. */
   amountDue: number;
+  /** Null when the VAT is not specified. */
+  amountExclTax: number | null;
+  amountTax: number | null;
+  /** Payments, less what was given back. */
   amountPaid: number;
+  amountCredited: number;
   periodStart: string;
   periodEnd: string;
   issuedAt: string;
@@ -59,6 +66,71 @@ export type Invoice = {
   voidedAt: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type InvoiceLine = {
+  id: number;
+  description: string;
+  quantity: number;
+  unitAmount: number;
+  amount: number;
+  /** In basis points: 2000 is 20%. */
+  vatRate: number | null;
+};
+
+export type CreditNote = {
+  id: number;
+  creditNoteNumber: string;
+  reason: string;
+  amount: number;
+  issuedAt: string;
+  lines: { invoiceLineId: number | null; amount: number }[];
+};
+
+export type Refund = {
+  id: number;
+  amount: number;
+  reason: string;
+  reference: string | null;
+  refundedAt: string;
+  canceledAt: string | null;
+  cancelReason: string | null;
+};
+
+type Party = {
+  name: string;
+  addressLine1: string | null;
+  city: string | null;
+  country: string | null;
+  siren: string | null;
+  vatNumber: string | null;
+};
+
+export type InvoiceDetails = Invoice & {
+  lines: InvoiceLine[];
+  creditNotes: CreditNote[];
+  payments: Omit<Payment, "invoice">[];
+  refunds: Refund[];
+  /** The seller and the buyer on the day of the issue. */
+  snapshot: { seller: Party; buyer: Party } | null;
+};
+
+export type NewInvoiceLine = Pick<
+  InvoiceLine,
+  "description" | "quantity" | "unitAmount"
+> & { vatRate?: number };
+
+export type CreditNoteRequest = {
+  lines?: { invoiceLineId: number; amount: number }[];
+  /** For the invoices without lines. */
+  amount?: number;
+};
+
+export type CreditNotePreview = {
+  amountExclTax: number | null;
+  amountTax: number | null;
+  amount: number;
+  remainingAfter: number;
 };
 
 export type InvoicesListResponse = {

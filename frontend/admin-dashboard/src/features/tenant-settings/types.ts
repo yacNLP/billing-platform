@@ -1,3 +1,6 @@
+export type VatRegime = "STANDARD" | "EXEMPT";
+export type OperationCategory = "SERVICES" | "GOODS" | "MIXED";
+
 export type TenantSettings = {
   id: number;
   companyName: string;
@@ -16,6 +19,17 @@ export type TenantSettings = {
   /** Days of delay before the action center asks to decide on a suspension. */
   suspensionDecisionDays: number;
   invoiceFooter: string | null;
+  siren: string | null;
+  legalForm: string | null;
+  shareCapital: string | null;
+  registerCity: string | null;
+  /** Null until it is chosen: the invoices then do not mention the VAT. */
+  vatRegime: VatRegime | null;
+  /** In basis points: 2000 is 20%. */
+  vatRate: number;
+  isVatOnDebits: boolean;
+  operationCategory: OperationCategory;
+  latePaymentTerms: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -37,4 +51,15 @@ export type UpdateTenantSettingsRequest = {
   /** Days of delay before the action center asks to decide on a suspension. */
   suspensionDecisionDays: number;
   invoiceFooter?: string;
+  siren: string | null;
+  legalForm: string | null;
+  shareCapital: string | null;
+  registerCity: string | null;
+  /** Once chosen, it can be changed but not removed. */
+  vatRegime?: VatRegime;
+  /** In basis points: 2000 is 20%. */
+  vatRate: number;
+  isVatOnDebits: boolean;
+  operationCategory: OperationCategory;
+  latePaymentTerms: string | null;
 };

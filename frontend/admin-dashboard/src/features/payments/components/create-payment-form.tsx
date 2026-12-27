@@ -1,383 +1,201 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useState } from "react";
 
+import {
+  FormError,
+  FormField,
+  SelectField,
+  SubmitButton,
+} from "@/components/admin/form-field";
+import { useFormSubmit } from "@/components/admin/use-form-submit";
 import { InvoiceSelect } from "@/features/invoices/components/invoice-select";
+import { Total } from "@/features/invoices/components/invoice-lines";
+import { getBalance } from "@/features/invoices/remaining-amount";
 import type { Invoice } from "@/features/invoices/types";
 import { useCreatePaymentMutation } from "@/features/payments/payments-api";
 import type { PaymentStatus } from "@/features/payments/types";
-import { getErrorMessage } from "@/lib/api-error";
 import { formatDate } from "@/lib/formatters";
-import { formatMoney, toAmountInput } from "@/lib/money";
+import { formatMoney, toAmountInput, toMinorUnits } from "@/lib/money";
 
-function toIsoDateString(dateValue: string): string | undefined {
-  if (!dateValue) {
-    return undefined;
-  }
-
-  return new Date(`${dateValue}T00:00:00.000Z`).toISOString();
-}
-
-function getTodayInputValue(): string {
-  return new Date().toISOString().slice(0, 10);
-}
+const getToday = () => new Date().toISOString().slice(0, 10);
 
 type CreatePaymentFormProps = {
-  isEmbedded?: boolean;
-  onCreated?: () => void;
+  /** Shown without a choice when it is given. */
+  initialInvoice?: Invoice;
+  onCreated: () => void;
 };
 
 export function CreatePaymentForm({
-  isEmbedded = false,
+  initialInvoice,
   onCreated,
 }: CreatePaymentFormProps) {
-  const [invoice, setInvoice] = useState<Invoice | null>(null);
+  const [invoice, setInvoice] = useState<Invoice | null>(
+    initialInvoice ?? null,
+  );
+  const [amount, setAmount] = useState(() => getAmountInput(invoice));
   const [status, setStatus] = useState<PaymentStatus>("SUCCESS");
-  const [paidAt, setPaidAt] = useState("");
+  const [paidAt, setPaidAt] = useState(getToday);
   const [failureReason, setFailureReason] = useState("");
   const [provider, setProvider] = useState("");
   const [providerReference, setProviderReference] = useState("");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [createPayment, { isLoading, isSuccess }] = useCreatePaymentMutation();
+  const [createPayment, { isLoading }] = useCreatePaymentMutation();
+  const paid = invoice ? toMinorUnits(amount, invoice.currency) : null;
+  const remainingAfter =
+    invoice && paid !== null ? getBalance(invoice) - paid : null;
+  const { errorMessage, handleSubmit } = useFormSubmit(async () => {
+    if (!invoice) {
+      throw new Error("Please select an invoice.");
+    }
+
+    if (paid === null || remainingAfter === null) {
+      throw new Error("Please enter a valid amount.");
+    }
+
+    await createPayment({
+      invoiceId: invoice.id,
+      amount: paid,
+      currency: invoice.currency,
+      status,
+      ...(status === "SUCCESS"
+        ? { paidAt: `${paidAt}T00:00:00.000Z`, remainingAfter }
+        : { failureReason: failureReason.trim() }),
+      provider: provider.trim() || undefined,
+      providerReference: providerReference.trim() || undefined,
+    }).unwrap();
+
+    return "";
+  }, onCreated);
+
   function handleInvoiceChange(nextInvoice: Invoice | null) {
     setInvoice(nextInvoice);
-    setPaidAt(
-      nextInvoice && status === "SUCCESS" ? getTodayInputValue() : "",
-    );
-  }
-
-  function handleStatusChange(nextStatus: PaymentStatus) {
-    setStatus(nextStatus);
-
-    if (nextStatus === "SUCCESS") {
-      setFailureReason("");
-      setPaidAt((currentValue) => currentValue || getTodayInputValue());
-      return;
-    }
-
-    setPaidAt("");
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setErrorMessage(null);
-
-    const paidAtIso = toIsoDateString(paidAt);
-    const normalizedFailureReason = failureReason.trim();
-    const normalizedProvider = provider.trim();
-    const normalizedProviderReference = providerReference.trim();
-
-    if (!invoice) {
-      setErrorMessage("Please select an invoice.");
-      return;
-    }
-
-    if (status === "SUCCESS" && !paidAtIso) {
-      setErrorMessage("Paid at is required for successful payments.");
-      return;
-    }
-
-    if (status === "FAILED" && !normalizedFailureReason) {
-      setErrorMessage("Failure reason is required for failed payments.");
-      return;
-    }
-
-    try {
-      await createPayment({
-        invoiceId: invoice.id,
-        amount: invoice.amountDue,
-        currency: invoice.currency,
-        status,
-        paidAt: status === "SUCCESS" ? paidAtIso : undefined,
-        failureReason:
-          status === "FAILED" ? normalizedFailureReason : undefined,
-        provider: normalizedProvider || undefined,
-        providerReference: normalizedProviderReference || undefined,
-      }).unwrap();
-
-      setInvoice(null);
-      setStatus("SUCCESS");
-      setPaidAt("");
-      setFailureReason("");
-      setProvider("");
-      setProviderReference("");
-      onCreated?.();
-    } catch (error) {
-      setErrorMessage(getErrorMessage(error, "Unable to create payment."));
-    }
-  }
-
-  const formContent = (
-    <>
-      {!isEmbedded ? (
-        <div className="space-y-2">
-          <h2 className="text-2xl font-semibold tracking-tight text-slate-950">
-            Create payment
-          </h2>
-          <p className="text-sm text-slate-600">
-            Select an open invoice, review the payment details, and record the
-            payment outcome.
-          </p>
-        </div>
-      ) : null}
-
-      <form className={isEmbedded ? "space-y-4" : "mt-6 space-y-4"} onSubmit={handleSubmit}>
-          <InvoiceSelect
-            disabled={isLoading}
-            id="payment-invoice"
-            label="Invoice *"
-            onChange={handleInvoiceChange}
-            placeholder="Search by number or customer"
-            required
-            status="ISSUED,OVERDUE"
-            value={invoice}
-          />
-
-          {invoice ? (
-            <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-              <div className="space-y-2">
-                <p className="text-sm font-medium uppercase tracking-[0.2em] text-[var(--color-accent)]">
-                  Summary
-                </p>
-                <h3 className="text-xl font-semibold tracking-tight text-slate-950">
-                  Payment for {invoice.invoiceNumber}
-                </h3>
-                <p className="text-sm leading-6 text-slate-600">
-                  {invoice.customer.name} · {invoice.customer.email}
-                </p>
-              </div>
-
-              <dl className="mt-4 grid gap-3 text-sm text-slate-600 md:grid-cols-4">
-                <div>
-                  <dt className="font-medium text-slate-500">Invoice status</dt>
-                  <dd>{invoice.status}</dd>
-                </div>
-                <div>
-                  <dt className="font-medium text-slate-500">Amount due</dt>
-                  <dd>
-                    {formatMoney(invoice.amountDue, invoice.currency)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-medium text-slate-500">Amount paid</dt>
-                  <dd>
-                    {formatMoney(invoice.amountPaid, invoice.currency)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-medium text-slate-500">Payment amount</dt>
-                  <dd>
-                    {formatMoney(invoice.amountDue, invoice.currency)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-medium text-slate-500">Due date</dt>
-                  <dd>{formatDate(invoice.dueAt)}</dd>
-                </div>
-              </dl>
-            </section>
-          ) : null}
-
-          <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-            <div className="space-y-2">
-              <h3 className="text-lg font-semibold tracking-tight text-slate-950">
-                Payment details
-              </h3>
-              <p className="text-sm leading-6 text-slate-600">
-                Payment amount and currency must match the selected invoice.
-              </p>
-            </div>
-
-            <div className="mt-5 grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <label
-                  className="text-sm font-medium text-slate-700"
-                  htmlFor="payment-amount"
-                >
-                  Amount *
-                </label>
-                <input
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
-                  disabled
-                  id="payment-amount"
-                  inputMode="decimal"
-                  placeholder="49.00"
-                  required
-                  type="text"
-                  value={
-                    invoice
-                      ? toAmountInput(invoice.amountDue, invoice.currency)
-                      : ""
-                  }
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label
-                  className="text-sm font-medium text-slate-700"
-                  htmlFor="payment-currency"
-                >
-                  Currency *
-                </label>
-                <input
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm uppercase text-slate-950 outline-none transition focus:border-slate-400"
-                  disabled
-                  id="payment-currency"
-                  maxLength={3}
-                  required
-                  type="text"
-                  value={invoice?.currency ?? ""}
-                />
-              </div>
-            </div>
-
-            <div className="mt-4 grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <label
-                  className="text-sm font-medium text-slate-700"
-                  htmlFor="payment-status"
-                >
-                  Status *
-                </label>
-                <select
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
-                  disabled={isLoading}
-                  id="payment-status"
-                  onChange={(event) =>
-                    handleStatusChange(event.target.value as PaymentStatus)
-                  }
-                  value={status}
-                >
-                  <option value="SUCCESS">SUCCESS</option>
-                  <option value="FAILED">FAILED</option>
-                </select>
-              </div>
-
-              {status === "SUCCESS" ? (
-                <div className="space-y-2">
-                  <label
-                    className="text-sm font-medium text-slate-700"
-                    htmlFor="payment-paid-at"
-                  >
-                    Paid at *
-                  </label>
-                  <input
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
-                    disabled={isLoading}
-                    id="payment-paid-at"
-                    max={getTodayInputValue()}
-                    onChange={(event) => setPaidAt(event.target.value)}
-                    required
-                    type="date"
-                    value={paidAt}
-                  />
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <label
-                    className="text-sm font-medium text-slate-700"
-                    htmlFor="payment-failure-reason"
-                  >
-                    Failure reason *
-                  </label>
-                  <input
-                    className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
-                    disabled={isLoading}
-                    id="payment-failure-reason"
-                    maxLength={1000}
-                    onChange={(event) => setFailureReason(event.target.value)}
-                    required
-                    type="text"
-                    value={failureReason}
-                  />
-                </div>
-              )}
-            </div>
-          </section>
-
-          <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-            <div className="space-y-2">
-              <h3 className="text-lg font-semibold tracking-tight text-slate-950">
-                Provider details
-              </h3>
-              <p className="text-sm leading-6 text-slate-600">
-                Optional metadata for manual reconciliation or external payment
-                provider references.
-              </p>
-            </div>
-
-            <div className="mt-5 grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <label
-                  className="text-sm font-medium text-slate-700"
-                  htmlFor="payment-provider"
-                >
-                  Provider
-                </label>
-                <input
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
-                  disabled={isLoading}
-                  id="payment-provider"
-                  maxLength={100}
-                  onChange={(event) => setProvider(event.target.value)}
-                  placeholder="Bank transfer, card, cheque..."
-                  type="text"
-                  value={provider}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label
-                  className="text-sm font-medium text-slate-700"
-                  htmlFor="payment-provider-reference"
-                >
-                  Provider reference
-                </label>
-                <input
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
-                  disabled={isLoading}
-                  id="payment-provider-reference"
-                  maxLength={200}
-                  onChange={(event) => setProviderReference(event.target.value)}
-                  type="text"
-                  value={providerReference}
-                />
-              </div>
-            </div>
-          </section>
-
-          {errorMessage ? (
-            <p className="text-sm text-red-600" role="alert">
-              {errorMessage}
-            </p>
-          ) : null}
-
-          {isSuccess ? (
-            <p className="text-sm text-emerald-600" role="status">
-              Payment created.
-            </p>
-          ) : null}
-
-          <button
-            className="rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={isLoading}
-            type="submit"
-          >
-            {isLoading ? "Creating..." : "Create payment"}
-          </button>
-        </form>
-    </>
-  );
-
-  if (isEmbedded) {
-    return formContent;
+    setAmount(getAmountInput(nextInvoice));
   }
 
   return (
-    <section className="pb-8 pt-2">
-      <div className="mx-auto w-full max-w-5xl rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-6 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
-        {formContent}
-      </div>
-    </section>
+    <form className="space-y-5" onSubmit={handleSubmit}>
+      {initialInvoice ? null : (
+        <InvoiceSelect
+          disabled={isLoading}
+          id="payment-invoice"
+          label="Invoice *"
+          onChange={handleInvoiceChange}
+          placeholder="Search by number or customer"
+          required
+          status="ISSUED,OVERDUE"
+          value={invoice}
+        />
+      )}
+
+      {invoice ? (
+        <section className="rounded-[1.25rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+          <h3 className="text-lg font-semibold text-slate-950">
+            {invoice.invoiceNumber}
+          </h3>
+          <p className="mt-1 text-sm text-slate-600">
+            {invoice.customer.name} · due {formatDate(invoice.dueAt)}
+          </p>
+          <dl className="mt-4 space-y-2 text-sm">
+            <Total
+              label="Total of the invoice"
+              value={formatMoney(invoice.amountDue, invoice.currency)}
+            />
+            {invoice.amountCredited > 0 ? (
+              <Total
+                label="Credited"
+                value={formatMoney(invoice.amountCredited, invoice.currency)}
+              />
+            ) : null}
+            <Total
+              label="Already paid"
+              value={formatMoney(invoice.amountPaid, invoice.currency)}
+            />
+            <Total
+              isStrong
+              label="Still due"
+              value={formatMoney(getBalance(invoice), invoice.currency)}
+            />
+          </dl>
+        </section>
+      ) : null}
+
+      <SelectField
+        disabled={isLoading}
+        label="Status *"
+        onChange={setStatus}
+        options={[
+          { label: "Received", value: "SUCCESS" },
+          { label: "Failed", value: "FAILED" },
+        ]}
+        value={status}
+      />
+      <FormField
+        disabled={isLoading || !invoice}
+        hint={invoice ? `In ${invoice.currency}.` : undefined}
+        inputMode="decimal"
+        label="Amount *"
+        onChange={setAmount}
+        required
+        value={amount}
+      />
+      {invoice &&
+      status === "SUCCESS" &&
+      remainingAfter !== null &&
+      remainingAfter !== 0 ? (
+        <p
+          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900"
+          role="status"
+        >
+          {remainingAfter > 0
+            ? `Partial payment: ${formatMoney(remainingAfter, invoice.currency)} will still be due.`
+            : `More than what is due: ${formatMoney(-remainingAfter, invoice.currency)} will be to give back to the customer.`}
+        </p>
+      ) : null}
+
+      {status === "SUCCESS" ? (
+        <FormField
+          disabled={isLoading}
+          label="Paid at *"
+          max={getToday()}
+          onChange={setPaidAt}
+          required
+          type="date"
+          value={paidAt}
+        />
+      ) : (
+        <FormField
+          disabled={isLoading}
+          label="Failure reason *"
+          maxLength={1000}
+          onChange={setFailureReason}
+          required
+          value={failureReason}
+        />
+      )}
+      <FormField
+        disabled={isLoading}
+        label="Provider"
+        maxLength={100}
+        onChange={setProvider}
+        placeholder="Bank transfer, card, cheque..."
+        value={provider}
+      />
+      <FormField
+        disabled={isLoading}
+        label="Provider reference"
+        maxLength={200}
+        onChange={setProviderReference}
+        value={providerReference}
+      />
+
+      <FormError message={errorMessage} />
+      <SubmitButton isLoading={isLoading}>
+        {initialInvoice ? "Record payment" : "Create payment"}
+      </SubmitButton>
+    </form>
   );
+}
+
+function getAmountInput(invoice: Invoice | null): string {
+  return invoice ? toAmountInput(getBalance(invoice), invoice.currency) : "";
 }

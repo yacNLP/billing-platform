@@ -1,0 +1,106 @@
+import type { InvoiceDetails } from "@/features/invoices/types";
+import { formatMoney } from "@/lib/money";
+import { formatVatRate, getTotals } from "@/lib/vat";
+
+export function InvoiceLines({ invoice }: { invoice: InvoiceDetails }) {
+  const { currency, lines } = invoice;
+  const hasVat = invoice.amountTax !== null;
+  const { groups } = getTotals(lines);
+
+  if (lines.length === 0) {
+    return null;
+  }
+
+  return (
+    <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+      <h3 className="text-xl font-semibold tracking-tight text-slate-950">
+        Lines
+      </h3>
+      <div className="mt-5 overflow-x-auto rounded-[1.25rem] border border-[var(--color-border)] bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="text-xs text-slate-600">
+            <tr className="border-b border-[var(--color-border)]">
+              <th className="px-4 py-3 font-medium" scope="col">
+                Description
+              </th>
+              <th className="px-4 py-3 text-right font-medium" scope="col">
+                Quantity
+              </th>
+              <th className="px-4 py-3 text-right font-medium" scope="col">
+                Unit price
+              </th>
+              {hasVat ? (
+                <th className="px-4 py-3 text-right font-medium" scope="col">
+                  VAT
+                </th>
+              ) : null}
+              <th className="px-4 py-3 text-right font-medium" scope="col">
+                {hasVat ? "Excl. VAT" : "Amount"}
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--color-border)]">
+            {lines.map((line) => (
+              <tr key={line.id}>
+                <td className="px-4 py-3 text-slate-950">{line.description}</td>
+                <td className="px-4 py-3 text-right">{line.quantity}</td>
+                <td className="whitespace-nowrap px-4 py-3 text-right">
+                  {formatMoney(line.unitAmount, currency)}
+                </td>
+                {hasVat ? (
+                  <td className="px-4 py-3 text-right">
+                    {formatVatRate(line.vatRate ?? 0)}
+                  </td>
+                ) : null}
+                <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-slate-950">
+                  {formatMoney(line.amount, currency)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <dl className="ml-auto mt-4 max-w-sm space-y-2 text-sm">
+        {hasVat ? (
+          <>
+            <Total
+              label="Total excl. VAT"
+              value={formatMoney(invoice.amountExclTax ?? 0, currency)}
+            />
+            {groups.map(({ vatRate, tax }) => (
+              <Total
+                key={vatRate}
+                label={`VAT ${formatVatRate(vatRate)}`}
+                value={formatMoney(tax, currency)}
+              />
+            ))}
+          </>
+        ) : null}
+        <Total
+          isStrong
+          label={hasVat ? "Total incl. VAT" : "Total"}
+          value={formatMoney(invoice.amountDue, currency)}
+        />
+      </dl>
+    </section>
+  );
+}
+
+export function Total({
+  isStrong = false,
+  label,
+  value,
+}: {
+  isStrong?: boolean;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div
+      className={`flex justify-between gap-4 ${isStrong ? "text-base font-semibold text-slate-950" : "text-slate-600"}`}
+    >
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}

@@ -3,6 +3,7 @@ import { baseApi } from "@/store/api/base-api";
 import type {
   Customer,
   CustomerActivity,
+  CustomerInput,
   CustomersListResponse,
   CustomersQueryParams,
 } from "@/features/customers/types";
@@ -35,7 +36,7 @@ export const customersApi = baseApi
         }),
         providesTags: ["Invoices", "Subscriptions"],
       }),
-      createCustomer: build.mutation<Customer, { name: string; email: string }>({
+      createCustomer: build.mutation<Customer, CustomerInput>({
         query: (body) => ({
           url: "/customers",
           method: "POST",
@@ -49,7 +50,7 @@ export const customersApi = baseApi
       }),
       updateCustomer: build.mutation<
         Customer,
-        { id: number; name: string; email: string }
+        CustomerInput & { id: number }
       >({
         query: ({ id, ...body }) => ({
           url: `/customers/${id}`,

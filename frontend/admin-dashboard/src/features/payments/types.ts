@@ -23,6 +23,8 @@ export type Payment = {
   failureReason: string | null;
   provider: string | null;
   providerReference: string | null;
+  canceledAt: string | null;
+  cancelReason: string | null;
   createdAt: string;
   updatedAt: string;
 };

@@ -34,6 +34,11 @@ export async function createWorkspace(request: APIRequestContext) {
     return response.json();
   }
 
+  async function put(path: string, data: object) {
+    const response = await request.put(`${apiUrl}${path}`, { data, headers });
+    expect(response.status(), await response.text()).toBe(200);
+  }
+
   const product = await create("/products", { name: "Product" });
   const plan = await create("/plans", {
     code: `PLAN_${suffix}`,
@@ -56,7 +61,7 @@ export async function createWorkspace(request: APIRequestContext) {
       startDate: startDate.toISOString(),
     });
 
-  return { create, customer, email, get, patch, plan, product, subscribe };
+  return { create, customer, email, get, patch, plan, product, put, subscribe };
 }
 
 /** Searches in a field that looks the records up on the server, and picks one. */

@@ -1,0 +1,200 @@
+import type { ReactNode } from "react";
+
+import type { CanceledMoney } from "@/features/invoices/components/money-forms";
+import type { InvoiceDetails } from "@/features/invoices/types";
+import { usePdfDownload } from "@/features/invoices/use-pdf-download";
+import { formatDate } from "@/lib/formatters";
+import { formatMoney } from "@/lib/money";
+
+type InvoiceHistoryProps = {
+  canMutateBilling: boolean;
+  invoice: InvoiceDetails;
+  onCancel: (money: CanceledMoney) => void;
+};
+
+/** Everything that changed what the customer owes, canceled entries included. */
+export function InvoiceHistory({
+  canMutateBilling,
+  invoice,
+  onCancel,
+}: InvoiceHistoryProps) {
+  const { currency } = invoice;
+  const { download, isLoading } = usePdfDownload();
+
+  return (
+    <>
+      <HistorySection title="Payments">
+        {invoice.payments.length === 0 ? (
+          <li className="px-4 py-3 text-sm text-slate-600">
+            No payment recorded yet.
+          </li>
+        ) : (
+          invoice.payments.map((payment) => (
+            <HistoryItem
+              action={
+                canMutateBilling &&
+                payment.status === "SUCCESS" &&
+                !payment.canceledAt ? (
+                  <ItemButton
+                    label={`Cancel the payment of ${formatMoney(payment.amount, currency)}`}
+                    onClick={() => onCancel({ type: "payment", id: payment.id })}
+                  >
+                    Cancel
+                  </ItemButton>
+                ) : null
+              }
+              badge={payment.canceledAt ? "CANCELED" : payment.status}
+              details={
+                payment.cancelReason ??
+                payment.failureReason ??
+                [payment.provider ?? "Manual", payment.providerReference]
+                  .filter(Boolean)
+                  .join(" · ")
+              }
+              key={payment.id}
+              title={`${formatMoney(payment.amount, currency)} · ${formatDate(payment.paidAt ?? payment.createdAt)}`}
+            />
+          ))
+        )}
+      </HistorySection>
+
+      {invoice.creditNotes.length > 0 ? (
+        <HistorySection title="Credit notes">
+          {invoice.creditNotes.map((creditNote) => (
+            <HistoryItem
+              action={
+                <ItemButton
+                  isDisabled={isLoading}
+                  label={`Download ${creditNote.creditNoteNumber}`}
+                  onClick={() =>
+                    download(
+                      `/invoices/${invoice.id}/credit-notes/${creditNote.id}/pdf`,
+                      creditNote.creditNoteNumber,
+                    )
+                  }
+                >
+                  PDF
+                </ItemButton>
+              }
+              details={creditNote.reason}
+              key={creditNote.id}
+              title={`${creditNote.creditNoteNumber} · ${formatMoney(creditNote.amount, currency)} · ${formatDate(creditNote.issuedAt)}`}
+            />
+          ))}
+        </HistorySection>
+      ) : null}
+
+      {invoice.refunds.length > 0 ? (
+        <HistorySection title="Refunds">
+          {invoice.refunds.map((refund) => (
+            <HistoryItem
+              action={
+                canMutateBilling && !refund.canceledAt ? (
+                  <ItemButton
+                    label={`Cancel the refund of ${formatMoney(refund.amount, currency)}`}
+                    onClick={() => onCancel({ type: "refund", id: refund.id })}
+                  >
+                    Cancel
+                  </ItemButton>
+                ) : null
+              }
+              badge={refund.canceledAt ? "CANCELED" : undefined}
+              details={
+                refund.cancelReason ??
+                [refund.reason, refund.reference].filter(Boolean).join(" · ")
+              }
+              key={refund.id}
+              title={`${formatMoney(refund.amount, currency)} · ${formatDate(refund.refundedAt)}`}
+            />
+          ))}
+        </HistorySection>
+      ) : null}
+    </>
+  );
+}
+
+function HistorySection({
+  children,
+  title,
+}: {
+  children: ReactNode;
+  title: string;
+}) {
+  return (
+    <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+      <h3 className="text-xl font-semibold tracking-tight text-slate-950">
+        {title}
+      </h3>
+      <ul className="mt-5 divide-y divide-[var(--color-border)] rounded-[1.25rem] border border-[var(--color-border)] bg-white">
+        {children}
+      </ul>
+    </section>
+  );
+}
+
+type Badge = "SUCCESS" | "FAILED" | "CANCELED";
+
+const badgeClassNames: Record<Badge, string> = {
+  SUCCESS: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  FAILED: "border-red-200 bg-red-50 text-red-700",
+  CANCELED: "border-slate-200 bg-slate-100 text-slate-700",
+};
+
+function HistoryItem({
+  action,
+  badge,
+  details,
+  title,
+}: {
+  action: ReactNode;
+  badge?: Badge;
+  details: string;
+  title: string;
+}) {
+  return (
+    <li className="flex items-center justify-between gap-4 px-4 py-3">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <p
+            className={`text-sm font-semibold ${badge === "CANCELED" ? "text-slate-500 line-through" : "text-slate-950"}`}
+          >
+            {title}
+          </p>
+          {badge ? (
+            <span
+              className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${badgeClassNames[badge]}`}
+            >
+              {badge}
+            </span>
+          ) : null}
+        </div>
+        <p className="mt-1 break-words text-sm text-slate-600">{details}</p>
+      </div>
+      {action}
+    </li>
+  );
+}
+
+function ItemButton({
+  children,
+  isDisabled = false,
+  label,
+  onClick,
+}: {
+  children: string;
+  isDisabled?: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      aria-label={label}
+      className="shrink-0 rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+      disabled={isDisabled}
+      onClick={onClick}
+      type="button"
+    >
+      {children}
+    </button>
+  );
+}

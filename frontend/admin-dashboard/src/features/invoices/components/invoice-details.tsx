@@ -3,23 +3,31 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 
+import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
 import { selectCanMutateBilling } from "@/features/auth/selectors";
+import { CreditNoteForm } from "@/features/invoices/components/credit-note-form";
 import { InvoiceEmails } from "@/features/invoices/components/invoice-emails";
+import { InvoiceHistory } from "@/features/invoices/components/invoice-history";
+import { InvoiceLines } from "@/features/invoices/components/invoice-lines";
 import { InvoiceRegularizationPanel } from "@/features/invoices/components/invoice-regularization-panel";
+import {
+  CancelMoneyForm,
+  RefundForm,
+  type CanceledMoney,
+} from "@/features/invoices/components/money-forms";
 import type { InvoiceStatus } from "@/features/invoices/types";
 import {
-  useDownloadInvoicePdfMutation,
   useGetInvoiceByIdQuery,
   useMarkInvoiceOverdueMutation,
   useMarkInvoicePaidMutation,
   useMarkInvoiceVoidMutation,
   useSendInvoiceEmailMutation,
 } from "@/features/invoices/invoices-api";
-import { getRemainingAmount } from "@/features/invoices/remaining-amount";
-import { useGetPaymentsQuery } from "@/features/payments/payments-api";
+import { getBalance, getRemainingAmount } from "@/features/invoices/remaining-amount";
+import { usePdfDownload } from "@/features/invoices/use-pdf-download";
+import { CreatePaymentForm } from "@/features/payments/components/create-payment-form";
 import { useAppSelector } from "@/store/hooks";
-import type { PaymentStatus } from "@/features/payments/types";
 import { formatSubscriptionPricing } from "@/features/subscriptions/pricing";
 import { getErrorMessage } from "@/lib/api-error";
 import { formatMoney } from "@/lib/money";
@@ -39,21 +47,6 @@ const statusClassNameMap: Record<InvoiceStatus, string> = {
     "inline-flex rounded-full border border-red-200 bg-red-50 px-3 py-1 text-sm font-medium text-red-700",
 };
 
-const paymentStatusClassNameMap: Record<PaymentStatus, string> = {
-  SUCCESS:
-    "inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700",
-  FAILED:
-    "inline-flex rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-red-700",
-};
-
-function formatProviderLabel(provider: string | null): string {
-  if (!provider) {
-    return "Manual";
-  }
-
-  return provider.charAt(0).toUpperCase() + provider.slice(1);
-}
-
 type InvoiceDetailsProps = {
   id: number;
 };
@@ -62,21 +55,15 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
   const canMutateBilling = useAppSelector(selectCanMutateBilling);
   const { showToast } = useToast();
   const { data, error, isLoading } = useGetInvoiceByIdQuery(id);
-  const {
-    data: payments,
-    error: paymentsError,
-    isLoading: isLoadingPayments,
-  } = useGetPaymentsQuery(
-    {
-      invoiceId: id,
-      page: 1,
-      pageSize: 10,
-    },
-    { skip: !data },
-  );
   const [actionMode, setActionMode] = useState<
     "paid" | "void" | "overdue" | null
   >(null);
+  const [openForm, setOpenForm] = useState<
+    "payment" | "credit" | "refund" | null
+  >(null);
+  const [canceledMoney, setCanceledMoney] = useState<CanceledMoney | null>(
+    null,
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [markInvoicePaid, { isLoading: isMarkingPaid }] =
     useMarkInvoicePaidMutation();
@@ -84,27 +71,11 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
     useMarkInvoiceVoidMutation();
   const [markInvoiceOverdue, { isLoading: isMarkingOverdue }] =
     useMarkInvoiceOverdueMutation();
-  const [downloadInvoicePdf, { isLoading: isDownloadingPdf }] =
-    useDownloadInvoicePdfMutation();
+  const { download, isLoading: isDownloadingPdf } = usePdfDownload();
   const [sendInvoiceEmail, { isLoading: isSendingEmail }] =
     useSendInvoiceEmailMutation();
 
   const isSubmittingAction = isMarkingPaid || isVoiding || isMarkingOverdue;
-
-  async function handleDownloadPdf() {
-    try {
-      const url = await downloadInvoicePdf(id).unwrap();
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${data?.invoiceNumber ?? `invoice-${id}`}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    } catch {
-      showToast("Unable to download invoice PDF.", "error");
-    }
-  }
 
   async function handleSendInvoiceEmail() {
     try {
@@ -134,6 +105,12 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
     }
   }
 
+  function handleSaved(message: string) {
+    setOpenForm(null);
+    setCanceledMoney(null);
+    showToast(message);
+  }
+
   async function handleInvoiceAction() {
     if (!actionMode) {
       return;
@@ -147,7 +124,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
         showToast("Invoice marked as paid.");
       } else if (actionMode === "void") {
         await markInvoiceVoid(id).unwrap();
-        showToast("Invoice voided.");
+        showToast("Invoice voided, with a credit note.");
       } else {
         await markInvoiceOverdue(id).unwrap();
         showToast("Invoice marked as overdue.");
@@ -175,11 +152,13 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
     return <StatePanel title="Invoice details" message="Invoice not found." />;
   }
 
+  const balance = getBalance(data);
+  const isCreditable = data.status !== "VOID" && data.amountCredited < data.amountDue;
   const canMarkPaid = data.status === "ISSUED" || data.status === "OVERDUE";
   const canVoid = data.status === "ISSUED";
   const canMarkOverdue = data.status === "ISSUED";
   const showActions =
-    canMutateBilling && (canMarkPaid || canVoid || canMarkOverdue);
+    canMarkPaid || canVoid || canMarkOverdue || isCreditable || balance < 0;
   const { customer, subscription } = data;
   const customerLabel = `${customer.name} · ${customer.email}`;
   const subscriptionLabel = `Subscription #${subscription.id} · ${subscription.plan.name} · ${formatSubscriptionPricing(subscription)}`;
@@ -191,7 +170,6 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
   const periodEndLabel = dateFormatter.format(new Date(data.periodEnd));
   const billingPeriodLabel = `${periodStartLabel} → ${periodEndLabel}`;
   const dueDateLabel = dateFormatter.format(new Date(data.dueAt));
-  const paymentAttempts = payments?.data ?? [];
 
   return (
     <main className="pb-8 pt-2">
@@ -234,77 +212,33 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
               title="Payment position"
             >
               <DetailItem label="Amount due" value={amountDueLabel} />
+              {data.amountCredited > 0 ? (
+                <DetailItem
+                  label="Amount credited"
+                  value={formatMoney(data.amountCredited, data.currency)}
+                />
+              ) : null}
               <DetailItem label="Amount paid" value={amountPaidLabel} />
               <DetailItem
                 label="Remaining amount"
                 value={remainingAmountLabel}
               />
+              {balance < 0 ? (
+                <DetailItem
+                  label="To give back to the customer"
+                  value={formatMoney(-balance, data.currency)}
+                />
+              ) : null}
               <DetailItem label="Due date" value={dueDateLabel} />
             </DetailSection>
 
-            <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
-              <div className="space-y-2">
-                <h3 className="text-xl font-semibold tracking-tight text-slate-950">
-                  Payment attempts
-                </h3>
-                <p className="text-sm leading-6 text-slate-600">
-                  Payment attempts recorded against this invoice, including
-                  failed collection attempts.
-                </p>
-              </div>
+            <InvoiceLines invoice={data} />
 
-              {isLoadingPayments ? (
-                <p className="mt-5 rounded-[1.25rem] border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-600">
-                  Loading payment attempts...
-                </p>
-              ) : paymentsError ? (
-                <p className="mt-5 rounded-[1.25rem] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                  Unable to load payment attempts.
-                </p>
-              ) : paymentAttempts.length === 0 ? (
-                <p className="mt-5 rounded-[1.25rem] border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-600">
-                  No payment attempts recorded yet.
-                </p>
-              ) : (
-                <ul className="mt-5 divide-y divide-[var(--color-border)] rounded-[1.25rem] border border-[var(--color-border)] bg-white">
-                  {paymentAttempts.map((payment) => (
-                    <li
-                      className="flex flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:justify-between"
-                      key={payment.id}
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={
-                              paymentStatusClassNameMap[payment.status]
-                            }
-                          >
-                            {payment.status}
-                          </span>
-                          <p className="text-sm font-semibold text-slate-950">
-                            {formatMoney(payment.amount, payment.currency)}
-                          </p>
-                        </div>
-                        <p className="mt-2 text-sm text-slate-600">
-                          {formatProviderLabel(payment.provider)} ·{" "}
-                          {payment.providerReference ?? "No provider reference"}
-                        </p>
-                        {payment.failureReason ? (
-                          <p className="mt-1 text-sm text-red-700">
-                            {payment.failureReason}
-                          </p>
-                        ) : null}
-                      </div>
-                      <p className="text-sm font-medium text-slate-500 lg:text-right">
-                        {payment.paidAt
-                          ? dateFormatter.format(new Date(payment.paidAt))
-                          : dateFormatter.format(new Date(payment.createdAt))}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+            <InvoiceHistory
+              canMutateBilling={canMutateBilling}
+              invoice={data}
+              onCancel={setCanceledMoney}
+            />
           </div>
 
           <aside className="space-y-6">
@@ -353,8 +287,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                   Invoice document
                 </h3>
                 <p className="text-sm leading-6 text-slate-600">
-                  Download the tenant-branded PDF generated from the current
-                  invoice data.
+                  The PDF is kept as it was issued.
                 </p>
               </div>
 
@@ -362,7 +295,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                 <button
                   className="rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm font-medium text-slate-800 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                   disabled={isDownloadingPdf}
-                  onClick={handleDownloadPdf}
+                  onClick={() => download(`/invoices/${id}/pdf`, data.invoiceNumber)}
                   type="button"
                 >
                   {isDownloadingPdf ? "Downloading..." : "Download PDF"}
@@ -388,8 +321,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                     Invoice operations
                   </h3>
                   <p className="text-sm leading-6 text-slate-600">
-                    Apply one of the supported backend status actions for this
-                    invoice.
+                    An issued invoice never changes: a credit note corrects it.
                   </p>
                 </div>
 
@@ -403,9 +335,9 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                   <div className="mt-5">
                     <p className="text-sm leading-6 text-slate-600">
                       {actionMode === "paid"
-                        ? "This will mark the invoice as paid and set the paid amount to the full due amount."
+                        ? `This records a payment of ${remainingAmountLabel}, received today.`
                         : actionMode === "void"
-                          ? "This will void the invoice and clear any paid timestamp."
+                          ? "This creates a credit note for the whole invoice. It cannot be undone."
                           : "This will move the invoice to overdue if the backend considers it past due."}
                     </p>
 
@@ -431,6 +363,21 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                   </div>
                 ) : showActions ? (
                   <div className="mt-5 flex flex-col gap-3">
+                    {canMarkPaid ? (
+                      <OperationButton onClick={() => setOpenForm("payment")}>
+                        Record payment
+                      </OperationButton>
+                    ) : null}
+                    {balance < 0 ? (
+                      <OperationButton onClick={() => setOpenForm("refund")}>
+                        Record refund
+                      </OperationButton>
+                    ) : null}
+                    {isCreditable ? (
+                      <OperationButton onClick={() => setOpenForm("credit")}>
+                        Create credit note
+                      </OperationButton>
+                    ) : null}
                     {canMarkPaid ? (
                       <button
                         className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
@@ -475,7 +422,66 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
           </aside>
         </div>
       </section>
+
+      <AdminDrawer
+        isOpen={openForm !== null}
+        onClose={() => setOpenForm(null)}
+        title={
+          openForm === "payment"
+            ? "Record payment"
+            : openForm === "refund"
+              ? "Record refund"
+              : "Create credit note"
+        }
+      >
+        {openForm === "payment" ? (
+          <CreatePaymentForm
+            initialInvoice={data}
+            onCreated={() => handleSaved("Payment recorded.")}
+          />
+        ) : openForm === "refund" ? (
+          <RefundForm invoice={data} onSaved={handleSaved} />
+        ) : (
+          <CreditNoteForm invoice={data} onSaved={handleSaved} />
+        )}
+      </AdminDrawer>
+
+      {canceledMoney ? (
+        <AdminDrawer
+          isOpen
+          onClose={() => setCanceledMoney(null)}
+          title={
+            canceledMoney.type === "payment"
+              ? "Cancel a payment"
+              : "Cancel a refund"
+          }
+        >
+          <CancelMoneyForm
+            invoice={data}
+            money={canceledMoney}
+            onSaved={handleSaved}
+          />
+        </AdminDrawer>
+      ) : null}
     </main>
+  );
+}
+
+function OperationButton({
+  children,
+  onClick,
+}: {
+  children: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className="rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm font-medium text-slate-800 transition hover:border-slate-300 hover:bg-slate-50"
+      onClick={onClick}
+      type="button"
+    >
+      {children}
+    </button>
   );
 }
 

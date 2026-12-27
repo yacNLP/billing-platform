@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useEffect } from "react";
+import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 type AdminDrawerProps = {
   children: ReactNode;
@@ -10,32 +10,38 @@ type AdminDrawerProps = {
   onClose: () => void;
 };
 
-export function AdminDrawer({
+export function AdminDrawer({ isOpen, ...props }: AdminDrawerProps) {
+  // Mounted only while open, so that each opening starts afresh.
+  return isOpen ? <OpenDrawer {...props} /> : null;
+}
+
+function OpenDrawer({
   children,
   description,
-  isOpen,
   title,
   onClose,
-}: AdminDrawerProps) {
-  useEffect(() => {
-    if (!isOpen) {
-      return;
+}: Omit<AdminDrawerProps, "isOpen">) {
+  const hasInput = useRef(false);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const requestClose = useCallback(() => {
+    if (hasInput.current) {
+      setIsConfirming(true);
+    } else {
+      onClose();
     }
+  }, [onClose]);
 
+  useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        onClose();
+        requestClose();
       }
     }
 
     window.addEventListener("keydown", handleKeyDown);
 
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isOpen) {
-    return null;
-  }
+  }, [requestClose]);
 
   return (
     <div
@@ -63,15 +69,50 @@ export function AdminDrawer({
 
             <button
               className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)]"
-              onClick={onClose}
+              onClick={requestClose}
               type="button"
             >
               Close
             </button>
           </div>
+
+          {isConfirming ? (
+            <div
+              className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3"
+              role="alert"
+            >
+              <p className="text-sm text-amber-900">
+                Close without saving? What you typed will be lost.
+              </p>
+              <div className="mt-3 flex gap-3">
+                <button
+                  className="rounded-xl bg-amber-700 px-3 py-2 text-sm font-medium text-white transition hover:bg-amber-800"
+                  onClick={onClose}
+                  type="button"
+                >
+                  Close without saving
+                </button>
+                <button
+                  autoFocus
+                  className="rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                  onClick={() => setIsConfirming(false)}
+                  type="button"
+                >
+                  Keep editing
+                </button>
+              </div>
+            </div>
+          ) : null}
         </header>
 
-        <div className="flex-1 overflow-y-auto px-6 py-6">{children}</div>
+        <div
+          className="flex-1 overflow-y-auto px-6 py-6"
+          onInput={() => {
+            hasInput.current = true;
+          }}
+        >
+          {children}
+        </div>
       </aside>
     </div>
   );

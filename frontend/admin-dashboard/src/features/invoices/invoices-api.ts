@@ -1,11 +1,17 @@
 import { baseApi, BILLING_TAGS } from "@/store/api/base-api";
 
 import type {
+  CreditNote,
+  CreditNotePreview,
+  CreditNoteRequest,
   Invoice,
+  InvoiceDetails,
   InvoiceEmail,
   InvoiceRegularization,
   InvoicesListResponse,
   InvoicesQueryParams,
+  NewInvoiceLine,
+  Refund,
   RegularizationResolution,
   SendInvoiceEmailResult,
 } from "@/features/invoices/types";
@@ -26,7 +32,7 @@ export const invoicesApi = baseApi
         }),
         providesTags: [{ type: "Invoices", id: "LIST" }],
       }),
-      getInvoiceById: build.query<Invoice, number>({
+      getInvoiceById: build.query<InvoiceDetails, number>({
         query: (id) => ({
           url: `/invoices/${id}`,
         }),
@@ -37,7 +43,7 @@ export const invoicesApi = baseApi
         {
           subscriptionId: number;
           customerId: number;
-          amountDue: number;
+          lines: NewInvoiceLine[];
           currency?: string;
           periodStart: string;
           periodEnd: string;
@@ -103,10 +109,66 @@ export const invoicesApi = baseApi
         }),
         providesTags: ["InvoiceEmails"],
       }),
+      previewCreditNote: build.query<
+        CreditNotePreview,
+        { id: number; body: CreditNoteRequest }
+      >({
+        query: ({ id, body }) => ({
+          url: `/invoices/${id}/credit-notes/preview`,
+          method: "POST",
+          body,
+        }),
+        providesTags: (_result, _error, { id }) => [{ type: "Invoices", id }],
+      }),
+      createCreditNote: build.mutation<
+        CreditNote,
+        {
+          id: number;
+          body: CreditNoteRequest & { reason: string; remainingAfter: number };
+        }
+      >({
+        query: ({ id, body }) => ({
+          url: `/invoices/${id}/credit-notes`,
+          method: "POST",
+          body,
+        }),
+        invalidatesTags: BILLING_TAGS,
+      }),
+      createRefund: build.mutation<
+        Refund,
+        {
+          id: number;
+          body: {
+            amount: number;
+            refundedAt: string;
+            reason: string;
+            reference?: string;
+            remainingAfter: number;
+          };
+        }
+      >({
+        query: ({ id, body }) => ({
+          url: `/invoices/${id}/refunds`,
+          method: "POST",
+          body,
+        }),
+        invalidatesTags: BILLING_TAGS,
+      }),
+      cancelRefund: build.mutation<
+        Refund,
+        { invoiceId: number; id: number; reason: string }
+      >({
+        query: ({ invoiceId, id, reason }) => ({
+          url: `/invoices/${invoiceId}/refunds/${id}/cancel`,
+          method: "PATCH",
+          body: { reason },
+        }),
+        invalidatesTags: BILLING_TAGS,
+      }),
       /** A URL of the file in this browser. The caller revokes it. */
-      downloadInvoicePdf: build.mutation<string, number>({
-        query: (id) => ({
-          url: `/invoices/${id}/pdf`,
+      downloadPdf: build.mutation<string, string>({
+        query: (url) => ({
+          url,
           responseHandler: async (response) =>
             response.ok
               ? URL.createObjectURL(await response.blob())
@@ -117,8 +179,11 @@ export const invoicesApi = baseApi
   });
 
 export const {
+  useCancelRefundMutation,
+  useCreateCreditNoteMutation,
   useCreateInvoiceMutation,
-  useDownloadInvoicePdfMutation,
+  useCreateRefundMutation,
+  useDownloadPdfMutation,
   useGetInvoiceByIdQuery,
   useGetInvoiceEmailsQuery,
   useGetInvoiceRegularizationsQuery,
@@ -126,6 +191,7 @@ export const {
   useMarkInvoiceOverdueMutation,
   useMarkInvoicePaidMutation,
   useMarkInvoiceVoidMutation,
+  usePreviewCreditNoteQuery,
   useResolveInvoiceRegularizationMutation,
   useSendInvoiceEmailMutation,
 } = invoicesApi;

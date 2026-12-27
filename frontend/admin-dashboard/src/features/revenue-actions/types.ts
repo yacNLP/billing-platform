@@ -8,7 +8,8 @@ export type RevenueActionType =
   | "READY_TO_RESUME"
   | "INVOICE_REGULARIZATION"
   | "REPLACED_SUBSCRIPTION"
-  | "BILLING_CATCH_UP";
+  | "BILLING_CATCH_UP"
+  | "REFUND_DUE";
 
 export type RevenueActionEntityType = "invoice" | "subscription";
 

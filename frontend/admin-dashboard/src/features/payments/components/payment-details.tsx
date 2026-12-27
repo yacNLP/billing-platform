@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { useGetInvoiceByIdQuery } from "@/features/invoices/invoices-api";
@@ -98,7 +99,17 @@ export function PaymentDetails({ id }: PaymentDetailsProps) {
               description="Invoice link and payment amount recorded for reconciliation."
               title="Payment overview"
             >
-              <DetailItem label="Invoice" value={invoiceLabel} />
+              <DetailItem
+                label="Invoice"
+                value={
+                  <Link
+                    className="text-[var(--color-accent)] hover:underline"
+                    href={`/invoices/${data.invoiceId}`}
+                  >
+                    {invoiceLabel}
+                  </Link>
+                }
+              />
               <DetailItem label="Amount" value={amountLabel} />
               <DetailItem label="Currency" value={data.currency} />
             </DetailSection>
@@ -166,6 +177,15 @@ export function PaymentDetails({ id }: PaymentDetailsProps) {
                 }
               />
               <DetailItem label="Paid at" value={paidAtLabel} />
+              {data.canceledAt ? (
+                <>
+                  <DetailItem
+                    label="Canceled"
+                    value={dateFormatter.format(new Date(data.canceledAt))}
+                  />
+                  <DetailItem label="Reason" value={data.cancelReason ?? ""} />
+                </>
+              ) : null}
               <DetailItem
                 label="Created"
                 value={dateFormatter.format(new Date(data.createdAt))}

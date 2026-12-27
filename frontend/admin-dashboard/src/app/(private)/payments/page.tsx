@@ -38,7 +38,6 @@ export default function PaymentsPage() {
           title="Create payment"
         >
           <CreatePaymentForm
-            isEmbedded
             onCreated={() => {
               setIsCreateDrawerOpen(false);
               showToast("Payment created.");

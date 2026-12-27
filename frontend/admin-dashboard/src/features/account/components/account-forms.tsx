@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 
 import {
   FormError,
   FormField,
   SubmitButton,
 } from "@/components/admin/form-field";
+import { useFormSubmit } from "@/components/admin/use-form-submit";
 import {
   useChangeEmailMutation,
   useChangePasswordMutation,
@@ -15,7 +16,6 @@ import {
 import type { Account, Locale } from "@/features/account/types";
 import { setSession } from "@/features/auth/auth-slice";
 import { buildSessionFromToken } from "@/features/auth/session";
-import { getErrorMessage } from "@/lib/api-error";
 import { useAppDispatch } from "@/store/hooks";
 
 type AccountFormProps = {
@@ -23,29 +23,11 @@ type AccountFormProps = {
   onSaved: (message: string) => void;
 };
 
-/** Sends the form, and shows why the API refused it. */
-function useAccountForm(save: () => Promise<string>, onSaved: (message: string) => void) {
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setErrorMessage(null);
-
-    try {
-      onSaved(await save());
-    } catch (error) {
-      setErrorMessage(getErrorMessage(error, "Unable to save. Try again."));
-    }
-  }
-
-  return { errorMessage, handleSubmit };
-}
-
 export function ProfileForm({ account, onSaved }: AccountFormProps) {
   const [name, setName] = useState(account.name ?? "");
   const [locale, setLocale] = useState<Locale>(account.locale);
   const [updateAccount, { isLoading }] = useUpdateAccountMutation();
-  const { errorMessage, handleSubmit } = useAccountForm(async () => {
+  const { errorMessage, handleSubmit } = useFormSubmit(async () => {
     await updateAccount({ name, locale }).unwrap();
     return "Profile updated.";
   }, onSaved);
@@ -85,7 +67,7 @@ export function PasswordForm({ account, onSaved }: AccountFormProps) {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [changePassword, { isLoading }] = useChangePasswordMutation();
-  const { errorMessage, handleSubmit } = useAccountForm(async () => {
+  const { errorMessage, handleSubmit } = useFormSubmit(async () => {
     const { accessToken } = await changePassword({
       currentPassword,
       newPassword,
@@ -137,7 +119,7 @@ export function EmailForm({ account, onSaved }: AccountFormProps) {
   const [email, setEmail] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [changeEmail, { isLoading }] = useChangeEmailMutation();
-  const { errorMessage, handleSubmit } = useAccountForm(async () => {
+  const { errorMessage, handleSubmit } = useFormSubmit(async () => {
     await changeEmail({ email, currentPassword }).unwrap();
     return `Open the link sent to ${email.trim()} to finish.`;
   }, onSaved);

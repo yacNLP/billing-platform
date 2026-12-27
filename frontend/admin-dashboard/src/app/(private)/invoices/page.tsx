@@ -38,7 +38,6 @@ export default function InvoicesPage() {
           title="Create invoice"
         >
           <CreateInvoiceForm
-            isEmbedded
             onCreated={() => {
               setIsCreateDrawerOpen(false);
               showToast("Invoice created.");

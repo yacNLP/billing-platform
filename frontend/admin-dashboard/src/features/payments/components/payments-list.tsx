@@ -423,6 +423,11 @@ export function PaymentsList({ action }: PaymentsListProps) {
                     <span className={statusClassNameMap[payment.status]}>
                       {payment.status}
                     </span>
+                    {payment.canceledAt ? (
+                      <p className="mt-1 text-xs font-semibold text-slate-600">
+                        Canceled
+                      </p>
+                    ) : null}
                   </div>
 
                   <div className="flex xl:justify-end">

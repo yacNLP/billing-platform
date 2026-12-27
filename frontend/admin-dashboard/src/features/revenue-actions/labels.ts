@@ -8,5 +8,6 @@ export const revenueActionTypeLabels: Record<RevenueActionType, string> = {
   REPLACED_SUBSCRIPTION: "Replaced subscription",
   READY_TO_RESUME: "Ready to resume",
   BILLING_CATCH_UP: "Billing catch-up",
+  REFUND_DUE: "Refund due",
   FAILED_PAYMENT: "Failed payment",
 };

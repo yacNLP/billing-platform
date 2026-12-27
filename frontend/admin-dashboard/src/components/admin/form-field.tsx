@@ -63,3 +63,48 @@ export function SubmitButton({
     </button>
   );
 }
+
+type SelectFieldProps<T extends string> = {
+  disabled?: boolean;
+  hint?: ReactNode;
+  label: string;
+  onChange: (value: T) => void;
+  options: { label: string; value: T }[];
+  value: T;
+};
+
+export function SelectField<T extends string>({
+  hint,
+  label,
+  onChange,
+  options,
+  ...select
+}: SelectFieldProps<T>) {
+  const id = useId();
+
+  return (
+    <div className="space-y-2">
+      <label className="text-sm font-medium text-slate-700" htmlFor={id}>
+        {label}
+      </label>
+      <select
+        {...select}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
+        id={id}
+        onChange={(event) => onChange(event.target.value as T)}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      {hint ? (
+        <p className="text-xs leading-5 text-slate-600" id={`${id}-hint`}>
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}

@@ -8,14 +8,22 @@ import { useRouter } from "next/navigation";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
 import { selectCanMutateBilling } from "@/features/auth/selectors";
-import { EditCustomerForm } from "@/features/customers/components/edit-customer-form";
+import {
+  countryName,
+  CustomerForm,
+} from "@/features/customers/components/customer-form";
 import {
   useDeleteCustomerMutation,
   useGetCustomerActivityQuery,
   useGetCustomerByIdQuery,
 } from "@/features/customers/customers-api";
+import {
+  getMissingMentions,
+  vatTreatmentLabels,
+} from "@/features/customers/legal-identity";
 import type { CustomerBalance } from "@/features/customers/types";
 import { formatSubscriptionPricing } from "@/features/subscriptions/pricing";
+import { useGetTenantSettingsQuery } from "@/features/tenant-settings/tenant-settings-api";
 import { useAppSelector } from "@/store/hooks";
 import { formatMoney } from "@/lib/money";
 
@@ -36,6 +44,7 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
   const { data, error, isLoading } = useGetCustomerByIdQuery(id);
   const { data: activity, isError: isActivityError } =
     useGetCustomerActivityQuery(id);
+  const { data: settings } = useGetTenantSettingsQuery();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isEditDrawerOpen, setIsEditDrawerOpen] = useState(false);
   const [isDeleteConfirmationOpen, setIsDeleteConfirmationOpen] =
@@ -73,6 +82,7 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
     );
   }
 
+  const missing = settings?.vatRegime ? getMissingMentions(data) : [];
   const createdAtLabel = dateFormatter.format(new Date(data.createdAt));
   const activityFallback = isActivityError ? "Unavailable" : "Loading...";
   const hasSubscription = Boolean(activity?.liveSubscriptions.length);
@@ -129,6 +139,43 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
             </DetailSection>
 
             <DetailSection
+              description="Printed on the invoices of this customer."
+              title="Legal identity"
+            >
+              <DetailItem
+                label="Address"
+                value={
+                  [
+                    data.addressLine1,
+                    data.addressLine2,
+                    [data.postalCode, data.city].filter(Boolean).join(" "),
+                    data.country ? countryName(data.country) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ") || "Missing"
+                }
+              />
+              <DetailItem label="SIREN" value={data.siren ?? "Not provided"} />
+              <DetailItem
+                label="VAT number"
+                value={data.vatNumber ?? "Not provided"}
+              />
+              <DetailItem
+                label="VAT"
+                value={vatTreatmentLabels[data.vatTreatment]}
+              />
+              <DetailItem
+                label="Language"
+                value={data.locale === "fr" ? "Français" : "English"}
+              />
+            </DetailSection>
+            {missing.length > 0 ? (
+              <p className="rounded-[1.25rem] border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
+                To complete before the next invoice: {missing.join(", ")}.
+              </p>
+            ) : null}
+
+            <DetailSection
               description="Aggregated billing signals for this customer."
               title="Billing activity"
             >
@@ -151,6 +198,9 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
               <DetailItem label="Amount due" value={total("due")} />
               <DetailItem label="Of which overdue" value={total("overdue")} />
               <DetailItem label="Total paid" value={total("paid")} />
+              {activity?.balances.some(({ toRefund }) => toRefund > 0) ? (
+                <DetailItem label="To give back" value={total("toRefund")} />
+              ) : null}
             </DetailSection>
           </div>
 
@@ -261,17 +311,16 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
 
       {canMutateBilling ? (
         <AdminDrawer
-          description="Update the current customer name and email."
+          description="The invoices already issued keep the information of their day."
           isOpen={isEditDrawerOpen}
           onClose={() => setIsEditDrawerOpen(false)}
           title="Edit customer"
         >
-          <EditCustomerForm
+          <CustomerForm
             customer={data}
-            isEmbedded
-            onUpdated={() => {
+            onSaved={(message) => {
               setIsEditDrawerOpen(false);
-              showToast("Customer updated.");
+              showToast(message);
             }}
           />
         </AdminDrawer>

@@ -18,7 +18,7 @@ import type {
   InvoicesQueryParams,
 } from "@/features/invoices/types";
 import { useGetInvoicesQuery } from "@/features/invoices/invoices-api";
-import { getRemainingAmount } from "@/features/invoices/remaining-amount";
+import { getBalance, getRemainingAmount } from "@/features/invoices/remaining-amount";
 import { SubscriptionSelect } from "@/features/subscriptions/components/subscription-select";
 import { useGetSubscriptionByIdQuery } from "@/features/subscriptions/subscriptions-api";
 import { formatDate } from "@/lib/formatters";
@@ -394,6 +394,7 @@ export function InvoicesList({ action }: InvoicesListProps) {
             const customerLabel = `${invoice.customer.name} · ${invoice.customer.email}`;
             const subscriptionLabel = `Subscription #${invoice.subscriptionId} · ${invoice.subscription.plan.name}`;
             const remainingAmount = getRemainingAmount(invoice);
+            const balance = getBalance(invoice);
 
             return (
               <li
@@ -424,7 +425,9 @@ export function InvoicesList({ action }: InvoicesListProps) {
                       Due {formatMoney(invoice.amountDue, invoice.currency)}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      Remaining {formatMoney(remainingAmount, invoice.currency)}
+                      {balance < 0
+                        ? `To give back ${formatMoney(-balance, invoice.currency)}`
+                        : `Remaining ${formatMoney(remainingAmount, invoice.currency)}`}
                     </p>
                   </div>
 
