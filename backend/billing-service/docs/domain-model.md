@@ -58,7 +58,7 @@ Links a user to a company, once at most.
 - `extraPermissions`: what is added to the role
 - `isOwner`: one owner at most for a company, enforced by an index
 
-`User.role` and `User.isOwner` are what the version before the memberships used. They are kept in the database for a rollback, and no longer read.
+`User.role` and `User.isOwner` are what the version before the memberships used. They are kept in the database for a rollback, and no longer read: `older-version-sign-in-open.sql` brings them up to date. `User.password` is the column `passwordHash`.
 
 ### TwoFactor, RecoveryCode
 

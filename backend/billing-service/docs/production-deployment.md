@@ -42,7 +42,6 @@ Do not rely on these alone:
 - [ ] CI is green on that commit
 - [ ] Node.js 24 is selected in Vercel (Settings, General) and in Render (`NODE_VERSION`), or `.nvmrc` is honored
 - [ ] Nobody runs a billing job during the release. `BILLING_JOBS_ENABLED` is absent or `false`
-- [ ] `JWT_SECRET` is unchanged, otherwise every session ends
 - [ ] `TRUST_PROXY_HOPS`, `FRONTEND_URL`, `CORS_ORIGIN` and `EMAIL_MODE` are set. See [operations.md](operations.md#required-production-environment)
 - [ ] The dashboard and the API are on the same site for the browser. See [Sessions And Cookies](operations.md#sessions-and-cookies). Without it, users are signed out at each reload
 - [ ] The users know that they will have to sign in again once
@@ -71,7 +70,7 @@ What the check blocks on, on the schema in production and on each later one: a f
    diff before.txt after.txt
    ```
 
-   Only the time, the size, the migrations, and what users did in between may differ. The dashboard in production is still the old one: check that it signs in and lists the invoices. It signs its users out every 15 minutes until step 6.
+   Only the time, the size, the migrations, and what users did in between may differ. From the migrations until the new version answers, nobody can sign in, on purpose. The dashboard in production is still the old one: check that it signs in and lists the invoices. It signs its users out every 15 minutes until step 6.
 5. **Install the rollback guard.** It refuses the wrong writes of the older version, and changes nothing for this one:
 
    ```bash
@@ -87,20 +86,63 @@ Stop and go back if the migrations fail, if `/readyz` fails for 5 minutes, if a 
 
 ## Rollback
 
-The version with the memberships has its own limits: see [access-and-security.md](access-and-security.md), "Deployment".
-
-Take the first line that fits. A rollback of the code never needs to undo the migrations: they only add columns, tables, and a status, and an older version starts on the migrated database.
+Take the first line that fits. The migrations stay: an older version starts on the migrated database, but signs nobody in until step 5 below. That is on purpose: see [access-and-security.md](access-and-security.md#rollback).
 
 | Situation | Action |
 | --- | --- |
 | Only the dashboard is wrong | Vercel, Instant Rollback. The previous dashboard works with the new API |
 | A migration failed | The previous API is still running, since the new one did not start. Do not retry: read the error, then `npx prisma migrate resolve --rolled-back <migration>` once the cause is fixed |
-| The API is wrong | Roll the dashboard back **first**, because it needs the new API. Then follow [Rollback Of The Suspensions](operations.md#rollback-of-the-suspensions): stop the API, guard, `suspended-subscriptions-down.sql`, then Render, Rollback |
-| Data was damaged | Stop the API. Restore from the Neon branch of step 2 into a **new** branch, compare with `production-check.sql`, then change `DATABASE_URL`. Everything written since the backup is lost, so list it before |
+| The migrations passed, and the new API does not start | The previous API still runs, for those already signed in. Nobody else can sign in: fix the start if it takes minutes, else follow the steps below |
+| The API is wrong | Read [When To Fix Forward](#when-to-fix-forward) first, then follow the steps below |
+| Data was damaged | Stop the API. Restore from the Neon branch of step 2 into a **new** branch, compare with `scripts/check-production.sh`, then change `DATABASE_URL`. Everything written since the backup is lost, **revoked rights, closed companies and second factors included**: list them before, and apply them again before anybody signs in |
 
-An older version does not know that a workspace is closed: its members can sign in again, and its jobs run, until the newer version is back. Before starting it, list the closed workspaces (`SELECT id, "closedAt" FROM "Tenant" WHERE "closedAt" IS NOT NULL`) and decide with their owners. Keep the scheduled jobs disabled meanwhile.
+To start the older version:
 
-Afterwards, check that Auto-Deploy is still off on Render, and revert the merge on `production`. Do not delete migration files from the repository.
+1. Roll the dashboard back, because it needs the new API.
+2. Stop the API. Nothing below is safe while it runs.
+3. Change `JWT_SECRET`. A session that the older version opened before the release would otherwise go on for up to an hour, with the role of that time.
+4. Run the billing scripts, explained in [Rollback Of The Suspensions](operations.md#rollback-of-the-suspensions):
+
+   ```bash
+   psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f prisma/rollback/billing-guard-install.sql
+   psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f prisma/rollback/suspended-subscriptions-down.sql
+   ```
+
+5. Let in those who get no more rights than today, and read who is left out. **Stop here if a company that has to work is in the list**, and fix forward:
+
+   ```bash
+   psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f prisma/rollback/older-version-sign-in-open.sql
+   ```
+
+6. Render, Rollback to `e171885`. Keep the scheduled jobs disabled.
+7. Tell the users who are left out. Do not turn off their second factor, nor open a closed company, to let them in.
+8. Check that Auto-Deploy is still off on Render, and revert the merge on `production`. Do not delete migration files from the repository.
+
+To come back:
+
+1. Stop the API.
+2. Run `older-version-sign-in-close.sql`, then `suspended-subscriptions-up.sql`. `scripts/check-production.sh` blocks as long as the first one is missing.
+3. Deploy the fixed version, then the dashboard, as in a release.
+
+Only `e171885` was tried. The versions in between, on the development branches, were never released, and are not a target.
+
+### When To Fix Forward
+
+The older version is not a safe place to go back to when one of these is true:
+
+- step 5 lists a company that has to work: its admins use the second factor, or it requires it
+- people work in several companies, or with roles that become read-only: `BILLING` cannot bill any more
+- a company chose a VAT regime: the guard refuses all its invoices meanwhile
+- customers pay online: that version ignores what Stripe announces, so an invoice paid on a page still open looks due
+- invoices are exchanged with an e-invoicing platform, or customers use the portal: nothing is sent, followed, nor shown
+
+Then, with the API stopped, it is a maintenance:
+
+1. Stop the API on Render, and tell the users. Nothing is lost: customers cannot pay, Stripe sends its events again for some days, and the jobs catch up. If only one feature is wrong and it can be turned off by its settings, do that instead of stopping everything.
+2. Create a Neon branch, to look for the cause without touching production.
+3. Fix it from the commit in production, with a test that fails without the fix, and nothing else in the change. A wrong migration is corrected by a new one, never edited.
+4. Try it on the Neon branch: migrations, `scripts/check-production.sh`, sign-in.
+5. Deploy it as a release, from step 1.
 
 ## Rehearsal On Neon
 
@@ -110,7 +152,7 @@ Not done yet. It needs a dedicated Neon branch, never the connection string of p
 2. Start the commit in production against it, locally, with `EMAIL_MODE=noop` and `BILLING_JOBS_ENABLED=false`. A copy contains real email addresses.
 3. Do steps 1 to 5 of the release, and measure how long the migrations take.
 4. Run the renewal **dry run**, and compare it with the catch-ups that the check reports.
-5. Do the rollback, start the older version, then come back.
+5. Do the rollback, start the older version, sign in with a removed user, a closed company and an account with the second factor (all refused), then come back.
 6. Delete the Neon branch: it contains personal data.
 
-The same sequence was run on a local PostgreSQL 16 with made-up data: check, migrations, guard, check, then `migrate deploy` from the older commit. Neon itself, Render, and Vercel were not touched.
+The same sequence was run on a local PostgreSQL 16 with made-up data: check, migrations, guard, check, the rollback scripts, then the older commit itself, started on that database. Neon itself, Render, and Vercel were not touched.

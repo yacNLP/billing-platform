@@ -737,7 +737,9 @@ model TenantSettings {
 model User {
   id        Int      @id @default(autoincrement())
   email     String   @unique
-  password  String
+  // Under another name in the database, so that the versions before the
+  // memberships sign nobody in. See docs/access-and-security.md, "Rollback".
+  password  String @map("passwordHash")
   // Moved to Membership. Only kept for the versions before it.
   role      Role   @default(USER) @ignore
   // Incremented by a password change: tokens of an earlier version are rejected.

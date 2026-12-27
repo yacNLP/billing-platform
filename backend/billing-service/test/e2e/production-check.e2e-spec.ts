@@ -3,7 +3,6 @@ import { mkdtempSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { PrismaService } from '../../src/prisma.service';
-import { createE2eApp } from '../utils/e2e-app';
 import { TestWorkspace } from '../utils/e2e-billing';
 import {
   copyDatabase,
@@ -12,6 +11,7 @@ import {
   migrate,
   psql,
   sql,
+  withAppOn,
 } from '../utils/scratch-database';
 
 jest.setTimeout(120_000);
@@ -49,13 +49,8 @@ describe('Production check e2e', () => {
 
   /** Everything that the application lets a company do, by its own API. */
   beforeAll(async () => {
-    const url = process.env.DATABASE_URL;
     dropDatabase(VALID);
-    migrate(VALID);
-    process.env.DATABASE_URL = databaseUrl(VALID);
-    const { app, server } = await createE2eApp();
-
-    try {
+    await withAppOn(VALID, async ({ app, server }) => {
       const prisma = app.get(PrismaService);
       const workspace = await TestWorkspace.create(server);
       const { admin } = workspace;
@@ -177,10 +172,7 @@ describe('Production check e2e', () => {
         .expect(204);
       ids.closed = late.tenantId;
       ids.tenant = changed.tenantId;
-    } finally {
-      await app.close();
-      process.env.DATABASE_URL = url;
-    }
+    });
   });
 
   afterAll(() => {

@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from 'child_process';
 import { cpSync, mkdtempSync, readdirSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { createE2eApp, type TestApp } from './e2e-app';
 
 const MIGRATIONS = 'prisma/migrations';
 
@@ -80,5 +81,26 @@ export function migrate(name: string, last?: string): void {
     );
   } finally {
     rmSync(directory, { recursive: true });
+  }
+}
+
+/** Runs the application on a database of its own, migrated and empty. */
+export async function withAppOn(
+  name: string,
+  use: (test: TestApp) => Promise<void>,
+): Promise<void> {
+  const url = process.env.DATABASE_URL;
+  migrate(name);
+  process.env.DATABASE_URL = databaseUrl(name);
+
+  try {
+    const test = await createE2eApp();
+    try {
+      await use(test);
+    } finally {
+      await test.app.close();
+    }
+  } finally {
+    process.env.DATABASE_URL = url;
   }
 }

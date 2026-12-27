@@ -73,34 +73,29 @@ The actions of the staff are in the journal of the internal administration, but 
 
 ## Deployment
 
-The migrations copy the role and the ownership of each user to a membership. Nobody is signed out, and no column is removed.
+The migrations copy the role and the ownership of each user to a membership, and no account is lost. Everybody has to sign in again.
 
-Between the migrations and the start of the new version, the old one still runs. An account that it creates has no membership, and cannot sign in. Once the new version runs, this statement adds what is missing. It can be run again without effect:
+The last one renames `User.password` to `passwordHash`. From then on, **no version older than the memberships can sign anybody in**. During a deploy, that is the time for the new version to start: whoever is signed in goes on working, a new sign-in waits. If the new version does not start, see [production-deployment.md](production-deployment.md#rollback).
 
-```sql
-INSERT INTO "Membership" ("tenantId", "userId", "role", "isOwner", "createdAt")
-SELECT u."tenantId", u."id", u."role",
-       u."isOwner" AND NOT EXISTS (
-         SELECT 1 FROM "Membership" m WHERE m."tenantId" = u."tenantId" AND m."isOwner"),
-       u."createdAt"
-FROM "User" u
-WHERE NOT EXISTS (SELECT 1 FROM "Membership" m WHERE m."userId" = u."id")
-ON CONFLICT DO NOTHING;
-```
+## Rollback
 
-**Rollback.** The previous version starts on the migrated database, but it reads the role as it was on the day of the migration, and knows nothing of what was added since:
+An older version runs on the migrated database, but it knows one role per user, as it was on the day of the migration, and neither the second factor, the closed companies, nor the companies that somebody left. Left to itself, it would give all of that back. So:
 
-- it does not ask for the second factor
-- an account created since has the `USER` role, and a company created since has no admin
-- a role changed since comes back to the old one: **somebody who lost their rights finds them again**
-- each user only sees the company that they used last
+- **by default it lets nobody in.** It does not find the passwords any more, and it refuses the sessions opened by this version, whose signing key is derived from `JWT_SECRET`
+- `prisma/rollback/older-version-sign-in-open.sql` lets in, on purpose, those who get nothing more than here
+- `prisma/rollback/older-version-sign-in-close.sql` shuts it again, before this version comes back
 
-So prefer a fix to a rollback once people use this version. If it cannot be avoided, copy the roles of the memberships back first. The previous version does not know the new roles: they become read-only.
+| User | With the older version |
+| --- | --- |
+| Admin of an open company | Admin, of the company opened last |
+| `BILLING`, `ACCOUNTANT`, `USER` | Reads only |
+| `SUPPORT` | Cannot sign in: that version shows the totals of the company to everybody. Unless they were given `reports.read` |
+| Second factor turned on, or required by the company | Cannot sign in: a password alone would be enough |
+| Member of closed companies only, or of none any more | Cannot sign in |
+| Member of several companies | The first one that fits. Only one is visible |
 
-```sql
-UPDATE "User" u
-SET "role" = CASE WHEN m."role" = 'ADMIN' THEN 'ADMIN' ELSE 'USER' END::"Role",
-    "isOwner" = m."isOwner"
-FROM "Membership" m
-WHERE m."userId" = u."id" AND m."tenantId" = u."tenantId";
-```
+A new password does not get around it: the database refuses one for an account that cannot sign in. What the older version changes, a password, a role, a member, a new company, is written for this version too. It cannot take the rights of an owner, nor delete somebody who belongs to several companies: these requests fail with a `500`.
+
+**When a rollback is not the answer.** The script ends with the companies that no admin can use meanwhile. They cannot work until this version is back, and turning off their second factor to let them in is not an option. Fix forward instead when it lists a company that has to work, or in the other cases of [production-deployment.md](production-deployment.md#when-to-fix-forward).
+
+These rules are tested on PostgreSQL with the queries of the older version (`older-version-access.e2e-spec.ts`).

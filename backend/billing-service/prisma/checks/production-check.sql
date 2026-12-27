@@ -29,7 +29,13 @@ SELECT
   EXISTS (
     SELECT 1 FROM pg_attribute
     WHERE attrelid = '"Tenant"'::regclass AND attname = 'closedAt' AND NOT attisdropped
-  ) AS closing_exists
+  ) AS closing_exists,
+  -- Added by older-version-sign-in-open.sql, next to the one that replaced it.
+  (
+    SELECT count(*) FROM pg_attribute
+    WHERE attrelid = '"User"'::regclass AND attname IN ('password', 'passwordHash')
+      AND NOT attisdropped
+  ) = 2 AS older_version_is_let_in
 \gset
 
 \echo
@@ -270,6 +276,10 @@ found ("rank", "severity", "check", "id") AS (
 
   UNION ALL
   SELECT 13, 'BLOCKING', 'rollback guard incomplete', NULL WHERE NOT :'is_guard_whole'
+
+  UNION ALL
+  SELECT 14, 'BLOCKING', 'an older version can still sign users in', NULL
+  WHERE :'older_version_is_let_in'
 
   UNION ALL
   SELECT 20, 'REVIEW', 'overlapping invoices of a subscription', b."id"

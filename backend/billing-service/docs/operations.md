@@ -198,11 +198,11 @@ If restore is needed:
 
 If a deploy breaks the API but the database is still compatible:
 
-1. Redeploy the previous working commit from the hosting provider.
+1. Redeploy the previous working commit from the hosting provider. If it is older than the memberships (`e171885`), do not: it signs nobody in, on purpose. Follow [production-deployment.md](production-deployment.md#rollback).
 2. Confirm `/healthz` and `/readyz`.
 3. Check recent auth, dashboard, invoices, and payments flows.
 
-If a migration caused the issue, do not manually edit production data first. Restore from Neon backup/branch, then redeploy a known-good commit.
+If a migration caused the issue, do not manually edit production data first. Restore from Neon backup/branch, then redeploy a known-good commit. A backup also brings back the rights revoked and the companies closed since: apply them again before anybody signs in.
 
 ## Rollback Of The Suspensions
 
@@ -226,7 +226,7 @@ The scripts of `prisma/rollback` solve the first point, and make the database re
 | `suspended-subscriptions-down.sql` | `SUSPENDED` becomes `PAST_DUE`, which older versions do not bill. Refuses to run without the guard |
 | `suspended-subscriptions-up.sql` | Restores the `SUSPENDED` status from the suspensions, which were kept |
 
-To redeploy an older version:
+To redeploy an older version, follow the steps of [production-deployment.md](production-deployment.md#rollback), which also decide who can sign in. For the billing alone:
 
 1. Stop the API.
 2. Run `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/rollback/billing-guard-install.sql`.
