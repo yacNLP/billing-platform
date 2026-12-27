@@ -378,7 +378,6 @@ The frontend provides protected admin pages for:
 
 The backend does not currently implement:
 
-- real Stripe integration
 - webhooks
 - email reminders (dunning)
 - coupons or discounts

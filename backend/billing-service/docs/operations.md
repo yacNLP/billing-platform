@@ -67,6 +67,8 @@ For the online payments (see [online-payments.md](online-payments.md)):
 ```env
 STRIPE_SECRET_KEY=<platform-secret-key>
 STRIPE_WEBHOOK_SECRET=<signing-secret-of-the-connect-endpoint>
+# To sell RevenueOps itself, see selling-revenueops.md
+STRIPE_PLATFORM_WEBHOOK_SECRET=<signing-secret-of-the-account-endpoint>
 # Only once real payments are decided
 STRIPE_LIVE_MODE_ENABLED=false
 ```

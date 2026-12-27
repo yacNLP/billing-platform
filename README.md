@@ -25,6 +25,7 @@ Implemented modules:
 - Revenue action center
 - Analytics dashboard
 - Admin frontend dashboard
+- Offers, free trials and subscriptions to RevenueOps itself, with an internal administration
 
 `ADMIN` users manage the workspace. `USER` accounts have read-only access. A customer portal is not implemented yet.
 
@@ -241,6 +242,9 @@ Current protected admin pages:
 - `/audit-logs`
 - `/settings`
 - `/account`
+- `/settings/plan`
+- `/platform`, for the staff of RevenueOps
+- `/`, `/pricing` and `/legal`, for the visitors
 
 The dashboard is in French by default, with English available.
 
@@ -248,15 +252,12 @@ The dashboard is in French by default, with English available.
 
 The current version does not include:
 
-- Real Stripe integration
-- Webhooks
 - Coupons or discounts
 - Electronic invoicing (Factur-X, approved platforms)
-- Automatic refunds: a refund is recorded, the money is given back outside
 - Accounting export
 - Advanced revenue forecasting
 
-Payments currently store provider metadata manually.
+Stripe was only tested against a simulator so far: see `docs/online-payments.md` and `docs/selling-revenueops.md` in the backend.
 
 ## Documentation
 

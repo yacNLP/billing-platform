@@ -33,6 +33,8 @@ Business domains:
 - audit logs
 - revenue action center
 - analytics
+- online payments on the Stripe account of the company
+- offers, trials and limits of RevenueOps, internal administration and support visits
 
 Frontend integration:
 
@@ -60,7 +62,7 @@ It supports:
 - running the billing jobs, manually or on a schedule
 - computing billing analytics
 
-Payment provider fields are stored as metadata only. There is no real Stripe integration yet.
+Online payments and the subscriptions to RevenueOps use Stripe. They were only tested against a simulator: see [online-payments.md](online-payments.md) and [selling-revenueops.md](selling-revenueops.md).
 
 The `USER` role exists for authorization and tenant-scoped access, but there is no customer/user portal implemented yet. The current frontend is an admin dashboard.
 
@@ -91,11 +93,8 @@ High-value next improvements:
 Potential product improvements:
 
 - customer/user portal for viewing subscriptions, invoices, and payments
-- real payment provider integration
-- webhook handling
 - proration
 - coupons or discounts
-- tax/VAT handling
 - richer revenue analytics
 
 ## DevOps Next Steps
@@ -114,8 +113,6 @@ Potential delivery improvements:
 Not part of the current version:
 
 - microservices
-- real Stripe integration
-- webhooks
 - full accounting system
 - marketplace flows
 - advanced revenue forecasting

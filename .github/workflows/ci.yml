@@ -178,6 +178,7 @@ jobs:
           STRIPE_API_URL: http://127.0.0.1:12112
           STRIPE_SECRET_KEY: sk_test_simulator
           STRIPE_WEBHOOK_SECRET: whsec_simulator
+          STRIPE_PLATFORM_WEBHOOK_SECRET: whsec_platform_simulator
         working-directory: backend/billing-service
 
       - name: Install dashboard dependencies

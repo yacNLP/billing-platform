@@ -407,3 +407,27 @@ See `docs/online-payments.md`. The changes are for admins.
 | `GET /customers/:id/auto-pay`, `DELETE /customers/:id/auto-pay` | automatic payments of a customer |
 | `POST /public/invoice`, `/pdf`, `/checkout`, `/stop-auto-pay` | for the holder of the link, with its `token` in the body |
 | `POST /stripe/webhook` | events signed by Stripe |
+
+## Selling RevenueOps
+
+See `docs/selling-revenueops.md`.
+
+| Route | Who | |
+| --- | --- | --- |
+| `GET /public/offers` | anybody | published offers |
+| `GET /workspace/plan` | members | plan, usage, and what the owner can do |
+| `POST /workspace/plan/checkout` | owner | `{ offerId }`, answers the address of the Stripe page |
+| `POST /workspace/plan/portal` | owner | address of the Stripe portal |
+| `POST /workspace/plan/refresh` | owner | reads the subscription at Stripe again |
+| `GET`, `POST`, `DELETE /workspace/support-access` | admins | `{ hours }`: 1, 24 or 72 |
+| `POST /team/members/:id/ownership` | owner | `{ currentPassword }` |
+| `POST /stripe/platform-webhook` | Stripe | signed events of the account of RevenueOps |
+| `GET /platform/workspaces`, `GET /platform/workspaces/:id` | staff | companies |
+| `PUT /platform/workspaces/:id/plan` | staff | pilot or trial, with a reason |
+| `POST /platform/workspaces/:id/plan/sync`, `/reopen` | staff | |
+| `POST /platform/workspaces/:id/support-session` | staff | needs the access given by the company |
+| `POST /platform/support-session/leave` | staff | |
+| `GET`, `POST /platform/offers`, `PUT /platform/offers/:id` | staff | |
+| `GET /platform/actions` | staff | journal |
+
+A read-only workspace answers 402 to a change. A limit of the offer answers 409.
