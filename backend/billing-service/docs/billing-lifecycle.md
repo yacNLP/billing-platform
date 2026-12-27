@@ -55,7 +55,7 @@ Rules:
 When the subscription is created:
 
 - status is set to `ACTIVE`
-- current period start/end are calculated
+- current period start/end are calculated. A period covers whole days, in UTC: it starts at midnight of its first day, whatever the hour of the creation, and ends at the midnight where the next one starts. The last day printed is the day before that end
 - plan price/currency/interval are snapshotted
 - with a start date in the future, nothing is billed and nothing counts in the MRR until that date. The invoice generation job then bills the first period. Before that date it can be canceled, not suspended
 - without a trial, an initial invoice is created for the current period
@@ -269,7 +269,7 @@ Resumption:
 
 - needs a decision on each regularization first
 - inside a period that is already covered (billed, or trial), the cycle is kept and the next invoice comes at its end
-- otherwise a new cycle starts at the resumption, and its first period is billed on confirmation. Later periods follow its day, kept in `billingAnchor`
+- otherwise a new cycle starts at the resumption, and its first period is billed on confirmation. It starts at midnight of that day, unless the previous period ended later on the same day. Later periods follow its day, kept in `billingAnchor`
 - is possible with a debt: the preview shows it, and the subscription returns to `PAST_DUE` if a part is overdue
 - a subscription set not to renew keeps its end date
 

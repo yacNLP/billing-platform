@@ -2,6 +2,7 @@ import { Invoice, InvoiceStatus, Prisma } from '@prisma/client';
 import { getDocumentContext } from './invoice-snapshot';
 import { totalsOf, vatRateOf } from './invoice-tax';
 import { nextInvoiceNumber } from './invoice-number';
+import { startOfDay } from '../subscriptions/billing-period';
 
 export type InvoiceLineInput = {
   description: string;
@@ -69,9 +70,12 @@ export async function issueInvoice(
   });
 }
 
-/** The end of a period is the first moment of the next one. */
+/**
+ * The end of a period is the first moment of the next one, and its day belongs
+ * to the next one, even when an older period ends in the middle of it.
+ */
 export function lastDayOf(period: { periodStart: Date; periodEnd: Date }) {
-  const end = period.periodEnd.getTime() - 1;
+  const end = startOfDay(period.periodEnd).getTime() - 1;
   return new Date(Math.max(end, period.periodStart.getTime()));
 }
 

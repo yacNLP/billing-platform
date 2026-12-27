@@ -335,9 +335,9 @@ describe('Subscription changes e2e', () => {
       const longer = await plan(1000, { intervalCount: 20 });
 
       const changed = await change(id, { ...NOW, planId: longer });
-      expect(Date.parse(changed.currentPeriodEnd) - Date.parse(startDate)).toBe(
-        20 * DAY_MS,
-      );
+      // A period starts with its day.
+      const firstDay = Date.parse(startDate.slice(0, 10));
+      expect(Date.parse(changed.currentPeriodEnd) - firstDay).toBe(20 * DAY_MS);
     });
 
     it('keeps the agreed price unless the plan is chosen again', async () => {
@@ -491,7 +491,8 @@ describe('Subscription changes e2e', () => {
       expect(resumed.periodToBill?.amount).toBe(1000);
       expect(await view(id)).toMatchObject({ planId: starter, changes: [] });
       const invoices = await workspace.invoices(id);
-      expect(invoices[invoices.length - 1].amountDue).toBe(1000);
+      const [latest] = invoices.sort((a, b) => b.id - a.id);
+      expect(latest.amountDue).toBe(1000);
     });
   });
 

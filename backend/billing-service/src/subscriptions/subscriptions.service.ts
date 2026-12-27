@@ -25,7 +25,7 @@ import { processEach, summarize } from '../common/process-each';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
-import { addDays, firstPeriod } from './billing-period';
+import { addDays, firstPeriod, startOfDay } from './billing-period';
 import { CancelSubscriptionDto } from './dto/cancel-subscription.dto';
 import { CreateSubscriptionDto } from './dto/create-subscription.dto';
 import { SubscriptionsQueryDto } from './dto/subscriptions-query.dto';
@@ -111,7 +111,9 @@ export class SubscriptionsService {
       throw new BadRequestException('Invalid or inactive planId');
     }
 
-    const startDate = dto.startDate ? new Date(dto.startDate) : new Date();
+    const startDate = startOfDay(
+      dto.startDate ? new Date(dto.startDate) : new Date(),
+    );
 
     if (Number.isNaN(startDate.getTime())) {
       throw new BadRequestException('Invalid startDate');
