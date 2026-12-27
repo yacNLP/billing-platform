@@ -8,7 +8,6 @@ import {
   selectAuthSession,
   selectCanMutateBilling,
 } from "@/features/auth/selectors";
-import { useGetCustomersQuery } from "@/features/customers/customers-api";
 import { InvoiceRegularizationPanel } from "@/features/invoices/components/invoice-regularization-panel";
 import type { InvoiceStatus } from "@/features/invoices/types";
 import {
@@ -23,8 +22,9 @@ import { useGetPaymentsQuery } from "@/features/payments/payments-api";
 import { env } from "@/lib/env";
 import { useAppSelector } from "@/store/hooks";
 import type { PaymentStatus } from "@/features/payments/types";
-import { useGetSubscriptionsQuery } from "@/features/subscriptions/subscriptions-api";
-import type { BillingInterval } from "@/features/subscriptions/types";
+import { formatSubscriptionPricing } from "@/features/subscriptions/pricing";
+import { getErrorMessage } from "@/lib/api-error";
+import { formatMoney } from "@/lib/money";
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
@@ -41,13 +41,6 @@ const statusClassNameMap: Record<InvoiceStatus, string> = {
     "inline-flex rounded-full border border-red-200 bg-red-50 px-3 py-1 text-sm font-medium text-red-700",
 };
 
-const intervalLabelMap: Record<BillingInterval, string> = {
-  DAY: "day",
-  WEEK: "week",
-  MONTH: "month",
-  YEAR: "year",
-};
-
 const paymentStatusClassNameMap: Record<PaymentStatus, string> = {
   SUCCESS:
     "inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700",
@@ -61,10 +54,6 @@ function formatProviderLabel(provider: string | null): string {
   }
 
   return provider.charAt(0).toUpperCase() + provider.slice(1);
-}
-
-function formatMoney(cents: number, currency: string): string {
-  return `${(cents / 100).toFixed(2)} ${currency}`;
 }
 
 function buildInvoicePdfUrl(invoiceId: number): string {
@@ -89,11 +78,6 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
   const canMutateBilling = useAppSelector(selectCanMutateBilling);
   const { showToast } = useToast();
   const { data, error, isLoading } = useGetInvoiceByIdQuery(id);
-  const { data: customers } = useGetCustomersQuery({ page: 1, pageSize: 100 });
-  const { data: subscriptions } = useGetSubscriptionsQuery({
-    page: 1,
-    pageSize: 100,
-  });
   const {
     data: payments,
     error: paymentsError,
@@ -199,8 +183,10 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
       }
 
       setActionMode(null);
-    } catch {
-      setErrorMessage("Unable to update invoice status.");
+    } catch (error) {
+      setErrorMessage(
+        getErrorMessage(error, "Unable to update invoice status."),
+      );
     }
   }
 
@@ -223,19 +209,9 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
   const canMarkOverdue = data.status === "ISSUED";
   const showActions =
     canMutateBilling && (canMarkPaid || canVoid || canMarkOverdue);
-  const customer = customers?.data.find((item) => item.id === data.customerId);
-  const subscription = subscriptions?.data.find(
-    (item) => item.id === data.subscriptionId,
-  );
-  const customerLabel = customer
-    ? `${customer.name} · ${customer.email}`
-    : `Customer ID ${data.customerId}`;
-  const subscriptionLabel = subscription
-    ? `Subscription #${subscription.id} · ${formatMoney(
-        subscription.amountSnapshot,
-        subscription.currencySnapshot,
-      )} / ${intervalLabelMap[subscription.intervalSnapshot]}`
-    : `Subscription ID ${data.subscriptionId}`;
+  const { customer, subscription } = data;
+  const customerLabel = `${customer.name} · ${customer.email}`;
+  const subscriptionLabel = `Subscription #${subscription.id} · ${subscription.plan.name} · ${formatSubscriptionPricing(subscription)}`;
   const remainingAmount = getRemainingAmount(data);
   const amountDueLabel = formatMoney(data.amountDue, data.currency);
   const amountPaidLabel = formatMoney(data.amountPaid, data.currency);

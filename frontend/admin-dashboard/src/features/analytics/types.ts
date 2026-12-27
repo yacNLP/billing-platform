@@ -12,6 +12,8 @@ export type AnalyticsSummary = {
   activeSubscriptions: number;
   pastDueSubscriptions: number;
   suspendedSubscriptions: number;
+  /** Not started yet, so not part of the active ones. */
+  upcomingSubscriptions: number;
   issuedInvoices: number;
   paidInvoices: number;
   overdueInvoices: number;

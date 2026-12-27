@@ -1,28 +1,16 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useState } from "react";
 
-import { useGetProductsQuery } from "@/features/products/products-api";
+import { ProductSelect } from "@/features/products/components/product-select";
+import type { Product } from "@/features/products/types";
+import { useGetTenantSettingsQuery } from "@/features/tenant-settings/tenant-settings-api";
 import { useCreatePlanMutation } from "@/features/plans/plans-api";
 import type { BillingInterval } from "@/features/plans/types";
+import { getErrorMessage } from "@/lib/api-error";
+import { toMinorUnits } from "@/lib/money";
 
 const intervalOptions: BillingInterval[] = ["DAY", "WEEK", "MONTH", "YEAR"];
-
-function toMinorUnits(priceInput: string): number | null {
-  const normalized = priceInput.trim().replace(",", ".");
-
-  if (!normalized) {
-    return null;
-  }
-
-  const parsed = Number(normalized);
-
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return null;
-  }
-
-  return Math.round(parsed * 100);
-}
 
 type CreatePlanFormProps = {
   isEmbedded?: boolean;
@@ -36,38 +24,28 @@ export function CreatePlanForm({
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [productId, setProductId] = useState("");
+  const [product, setProduct] = useState<Product | null>(null);
   const [price, setPrice] = useState("");
-  const [currency, setCurrency] = useState("EUR");
   const [interval, setInterval] = useState<BillingInterval>("MONTH");
   const [intervalCount, setIntervalCount] = useState("1");
   const [trialDays, setTrialDays] = useState("0");
   const [active, setActive] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [createPlan, { isLoading, isSuccess }] = useCreatePlanMutation();
-  const {
-    data: products,
-    isLoading: isLoadingProducts,
-    error: productsError,
-  } = useGetProductsQuery({ page: 1, pageSize: 100, isActive: "true" });
-
-  const activeProducts = useMemo(
-    () => products?.data || [],
-    [products],
-  );
-
-  const hasAvailableProducts = activeProducts.length > 0;
+  // A company bills in one currency, chosen in its settings.
+  const { data: settings, isError: isSettingsError } =
+    useGetTenantSettingsQuery();
+  const currency = settings?.defaultCurrency ?? "";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
 
-    const parsedProductId = Number(productId);
     const parsedIntervalCount = Number(intervalCount);
     const parsedTrialDays = Number(trialDays);
-    const amountInMinorUnits = toMinorUnits(price);
+    const amountInMinorUnits = toMinorUnits(price, currency);
 
-    if (!Number.isInteger(parsedProductId) || parsedProductId <= 0) {
+    if (!product) {
       setErrorMessage("Please select a product.");
       return;
     }
@@ -92,9 +70,9 @@ export function CreatePlanForm({
         code: code.trim().toUpperCase(),
         name: name.trim(),
         description: description.trim() || undefined,
-        productId: parsedProductId,
+        productId: product.id,
         amount: amountInMinorUnits,
-        currency: currency.trim().toUpperCase(),
+        currency,
         interval,
         intervalCount: parsedIntervalCount,
         trialDays: parsedTrialDays,
@@ -104,16 +82,15 @@ export function CreatePlanForm({
       setCode("");
       setName("");
       setDescription("");
-      setProductId("");
+      setProduct(null);
       setPrice("");
-      setCurrency("EUR");
       setInterval("MONTH");
       setIntervalCount("1");
       setTrialDays("0");
       setActive(true);
       onCreated?.();
-    } catch {
-      setErrorMessage("Unable to create plan.");
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error, "Unable to create plan."));
     }
   }
 
@@ -180,33 +157,15 @@ export function CreatePlanForm({
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700" htmlFor="plan-product">
-                Product *
-              </label>
-              <select
-                className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
-                disabled={isLoadingProducts || !hasAvailableProducts}
-                id="plan-product"
-                name="productId"
-                onChange={(event) => setProductId(event.target.value)}
-                required
-                value={productId}
-              >
-                <option value="">
-                  {isLoadingProducts
-                    ? "Loading products..."
-                    : hasAvailableProducts
-                      ? "Select a product"
-                      : "No active products available"}
-                </option>
-                {activeProducts.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <ProductSelect
+              disabled={isLoading}
+              id="plan-product"
+              label="Product *"
+              onChange={setProduct}
+              placeholder="Search an active product"
+              required
+              value={product}
+            />
 
             <div className="space-y-2">
               <label className="text-sm font-medium text-slate-700" htmlFor="plan-price">
@@ -233,11 +192,8 @@ export function CreatePlanForm({
               </label>
               <input
                 className="w-full rounded-xl border border-[var(--color-border)] px-4 py-3 text-sm uppercase text-slate-950 outline-none transition focus:border-slate-400"
+                disabled
                 id="plan-currency"
-                maxLength={3}
-                name="currency"
-                onChange={(event) => setCurrency(event.target.value.toUpperCase())}
-                required
                 type="text"
                 value={currency}
               />
@@ -308,9 +264,9 @@ export function CreatePlanForm({
             Active plan
           </label>
 
-          {productsError ? (
+          {isSettingsError ? (
             <p className="text-sm text-red-600" role="alert">
-              Unable to load active products.
+              Unable to load the currency of the workspace.
             </p>
           ) : null}
 
@@ -328,7 +284,7 @@ export function CreatePlanForm({
 
           <button
             className="rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={isLoading || isLoadingProducts || !hasAvailableProducts}
+            disabled={isLoading || !currency}
             type="submit"
           >
             {isLoading ? "Creating..." : "Create plan"}

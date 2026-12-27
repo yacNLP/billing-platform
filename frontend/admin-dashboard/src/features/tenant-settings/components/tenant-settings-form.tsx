@@ -15,6 +15,7 @@ import type {
   UpdateTenantSettingsRequest,
 } from "@/features/tenant-settings/types";
 import { useAppSelector } from "@/store/hooks";
+import { getErrorMessage } from "@/lib/api-error";
 
 function optionalValue(value: string): string | undefined {
   const trimmed = value.trim();
@@ -133,9 +134,11 @@ export function TenantSettingsForm() {
       setIsEditing(false);
       setSuccessMessage("Settings saved.");
       showToast("Settings saved.");
-    } catch {
+    } catch (error) {
       setSuccessMessage(null);
-      setErrorMessage("Unable to save tenant settings.");
+      setErrorMessage(
+        getErrorMessage(error, "Unable to save tenant settings."),
+      );
       showToast("Unable to save tenant settings.", "error");
     }
   }

@@ -60,7 +60,6 @@ export const plansApi = baseApi
           name: string;
           description?: string;
           amount: number;
-          currency: string;
           interval: BillingInterval;
           intervalCount: number;
           trialDays: number;

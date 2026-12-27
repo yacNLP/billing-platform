@@ -2,11 +2,11 @@
 
 import type { ReactNode } from "react";
 
-import { useGetCustomersQuery } from "@/features/customers/customers-api";
 import { useGetInvoiceByIdQuery } from "@/features/invoices/invoices-api";
 import { getRemainingAmount } from "@/features/invoices/remaining-amount";
 import { useGetPaymentByIdQuery } from "@/features/payments/payments-api";
 import type { PaymentStatus } from "@/features/payments/types";
+import { formatMoney } from "@/lib/money";
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
@@ -20,10 +20,6 @@ const statusClassNameMap: Record<PaymentStatus, string> = {
   FAILED:
     "inline-flex rounded-full border border-red-200 bg-red-50 px-3 py-1 text-sm font-medium text-red-700",
 };
-
-function formatMoney(cents: number, currency: string): string {
-  return `${(cents / 100).toFixed(2)} ${currency}`;
-}
 
 function formatProviderLabel(provider: string | null): string {
   if (!provider) {
@@ -42,7 +38,6 @@ export function PaymentDetails({ id }: PaymentDetailsProps) {
   const { data: invoice } = useGetInvoiceByIdQuery(data?.invoiceId ?? 0, {
     skip: !data,
   });
-  const { data: customers } = useGetCustomersQuery({ page: 1, pageSize: 100 });
 
   if (isLoading) {
     return <StatePanel title="Payment details" message="Loading payment..." />;
@@ -57,13 +52,13 @@ export function PaymentDetails({ id }: PaymentDetailsProps) {
   }
 
   const amountLabel = formatMoney(data.amount, data.currency);
-  const invoiceNumberLabel = invoice?.invoiceNumber ?? `Invoice ID ${data.invoiceId}`;
+  const invoiceNumberLabel = data.invoice.invoiceNumber;
   const invoiceLabel = invoice
     ? `${invoice.invoiceNumber} · ${formatMoney(
         invoice.amountDue,
         invoice.currency,
       )}`
-    : `Invoice ID ${data.invoiceId}`;
+    : data.invoice.invoiceNumber;
   const paidAtLabel = data.paidAt
     ? dateFormatter.format(new Date(data.paidAt))
     : "Not paid";
@@ -71,14 +66,8 @@ export function PaymentDetails({ id }: PaymentDetailsProps) {
   const paymentSourceLabel = `${providerLabel} payment`;
   const providerReferenceLabel = data.providerReference ?? "No reference";
   const invoiceRemainingAmount = invoice ? getRemainingAmount(invoice) : null;
-  const customer = invoice
-    ? customers?.data.find((item) => item.id === invoice.customerId)
-    : undefined;
-  const customerLabel = invoice
-    ? customer
-      ? `${customer.name} · ${customer.email}`
-      : `Customer ID ${invoice.customerId}`
-    : "Loading invoice...";
+  const { customer } = data.invoice;
+  const customerLabel = `${customer.name} · ${customer.email}`;
   const invoicePeriodLabel = invoice
     ? `${dateFormatter.format(new Date(invoice.periodStart))} → ${dateFormatter.format(
         new Date(invoice.periodEnd),

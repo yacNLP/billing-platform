@@ -4,6 +4,8 @@ export type Product = {
   description?: string;
   isActive: boolean;
   createdAt: string;
+  /** The linked plans that are not deleted. */
+  _count: { plans: number };
 };
 
 export type ProductsListResponse = {

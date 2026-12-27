@@ -11,17 +11,20 @@ import {
 import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { StatePanel } from "@/components/admin/state-panel";
-import { useGetCustomersQuery } from "@/features/customers/customers-api";
+import { CustomerSelect } from "@/features/customers/components/customer-select";
+import { useGetCustomerByIdQuery } from "@/features/customers/customers-api";
 import type {
   InvoiceStatus,
   InvoicesQueryParams,
 } from "@/features/invoices/types";
 import { useGetInvoicesQuery } from "@/features/invoices/invoices-api";
 import { getRemainingAmount } from "@/features/invoices/remaining-amount";
-import { useGetSubscriptionsQuery } from "@/features/subscriptions/subscriptions-api";
-import { formatDate, formatMoney } from "@/lib/formatters";
+import { SubscriptionSelect } from "@/features/subscriptions/components/subscription-select";
+import { useGetSubscriptionByIdQuery } from "@/features/subscriptions/subscriptions-api";
+import { formatDate } from "@/lib/formatters";
+import { formatMoney } from "@/lib/money";
 import { pageSizeOptions } from "@/lib/pagination";
-import { parsePositiveInteger } from "@/lib/query-params";
+import { parsePositiveInteger, withFilters } from "@/lib/query-params";
 
 const statusClassNameMap: Record<InvoiceStatus, string> = {
   ISSUED:
@@ -42,10 +45,12 @@ function getQueryParams(searchParams: URLSearchParams): InvoicesQueryParams {
   const page = parsePositiveInteger(searchParams.get("page")) ?? 1;
   const pageSize = parsePositiveInteger(searchParams.get("pageSize")) ?? 20;
   const status = searchParams.get("status");
+  const search = searchParams.get("search")?.trim();
 
   return {
     page,
     pageSize,
+    search: search || undefined,
     status:
       status === "ISSUED" ||
       status === "PAID" ||
@@ -60,7 +65,8 @@ function getQueryParams(searchParams: URLSearchParams): InvoicesQueryParams {
 
 function hasActiveFilters(queryParams: InvoicesQueryParams): boolean {
   return Boolean(
-    queryParams.status || queryParams.customerId || queryParams.subscriptionId,
+    queryParams.search ||
+      queryParams.status || queryParams.customerId || queryParams.subscriptionId,
   );
 }
 
@@ -72,11 +78,14 @@ export function InvoicesList({ action }: InvoicesListProps) {
 
   const queryParams = getQueryParams(searchParams);
   const { data, error, isLoading, isFetching } = useGetInvoicesQuery(queryParams);
-  const { data: customers } = useGetCustomersQuery({ page: 1, pageSize: 100 });
-  const { data: subscriptions } = useGetSubscriptionsQuery({
-    page: 1,
-    pageSize: 100,
-  });
+  const { data: selectedCustomer } = useGetCustomerByIdQuery(
+    queryParams.customerId ?? 0,
+    { skip: !queryParams.customerId },
+  );
+  const { data: selectedSubscription } = useGetSubscriptionByIdQuery(
+    queryParams.subscriptionId ?? 0,
+    { skip: !queryParams.subscriptionId },
+  );
 
   function replaceSearchParams(nextParams: URLSearchParams) {
     const queryString = nextParams.toString();
@@ -88,41 +97,15 @@ export function InvoicesList({ action }: InvoicesListProps) {
   function handleFiltersSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const nextParams = new URLSearchParams(searchParams.toString());
-    const formData = new FormData(event.currentTarget);
-    const normalizedStatus = String(formData.get("status") ?? "").trim();
-    const normalizedCustomerId = String(formData.get("customerId") ?? "").trim();
-    const normalizedSubscriptionId = String(
-      formData.get("subscriptionId") ?? "",
-    ).trim();
-    const normalizedPageSize = String(formData.get("pageSize") ?? "").trim();
-
-    if (normalizedStatus) {
-      nextParams.set("status", normalizedStatus);
-    } else {
-      nextParams.delete("status");
-    }
-
-    if (normalizedCustomerId) {
-      nextParams.set("customerId", normalizedCustomerId);
-    } else {
-      nextParams.delete("customerId");
-    }
-
-    if (normalizedSubscriptionId) {
-      nextParams.set("subscriptionId", normalizedSubscriptionId);
-    } else {
-      nextParams.delete("subscriptionId");
-    }
-
-    if (normalizedPageSize) {
-      nextParams.set("pageSize", normalizedPageSize);
-    } else {
-      nextParams.delete("pageSize");
-    }
-
-    nextParams.set("page", "1");
-    replaceSearchParams(nextParams);
+    replaceSearchParams(
+      withFilters(searchParams, event.currentTarget, [
+        "search",
+        "status",
+        "customerId",
+        "subscriptionId",
+        "pageSize",
+      ]),
+    );
   }
 
   function handleResetFilters() {
@@ -175,24 +158,15 @@ export function InvoicesList({ action }: InvoicesListProps) {
   const isEmptyDataset = data.total === 0;
   const isEmptyCurrentPage = data.data.length === 0;
   const activeFilterCount = [
+    queryParams.search,
     queryParams.status,
     queryParams.customerId,
     queryParams.subscriptionId,
   ].filter(Boolean).length;
-  const selectedCustomer = queryParams.customerId
-    ? customers?.data.find((customer) => customer.id === queryParams.customerId)
-    : undefined;
-  const selectedSubscription = queryParams.subscriptionId
-    ? subscriptions?.data.find(
-        (subscription) => subscription.id === queryParams.subscriptionId,
-      )
-    : undefined;
-  const selectedSubscriptionCustomer = selectedSubscription
-    ? customers?.data.find(
-        (customer) => customer.id === selectedSubscription.customerId,
-      )
-    : undefined;
   const filterSummaryItems = [
+    ...(queryParams.search
+      ? [{ label: "Search", value: queryParams.search }]
+      : []),
     {
       label: "Status",
       value: queryParams.status ?? "All statuses",
@@ -208,11 +182,7 @@ export function InvoicesList({ action }: InvoicesListProps) {
     {
       label: "Subscription",
       value: selectedSubscription
-        ? `Subscription #${selectedSubscription.id}${
-            selectedSubscriptionCustomer
-              ? ` · ${selectedSubscriptionCustomer.name}`
-              : ""
-          }`
+        ? `Subscription #${selectedSubscription.id} · ${selectedSubscription.customer.name}`
         : queryParams.subscriptionId
           ? `Subscription ID ${queryParams.subscriptionId}`
           : "All subscriptions",
@@ -241,14 +211,14 @@ export function InvoicesList({ action }: InvoicesListProps) {
           action={action}
           eyebrow="Invoices"
           title="Listing"
-          description="Paginated invoices listing with backend-aligned filters and URL state."
+          description="Follow what is billed, collected and overdue."
         />
 
         {isFetching ? (
           <p className="mt-6 text-sm text-slate-500">Refreshing invoices...</p>
         ) : null}
 
-        <section className="mt-6 overflow-hidden rounded-[1.25rem] border border-[var(--color-border)] bg-white shadow-[0_14px_38px_rgba(15,23,42,0.04)]">
+        <section className="mt-6 rounded-[1.25rem] border border-[var(--color-border)] bg-white shadow-[0_14px_38px_rgba(15,23,42,0.04)]">
           <div className="flex flex-col gap-3 px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -297,20 +267,38 @@ export function InvoicesList({ action }: InvoicesListProps) {
           {areFiltersOpen ? (
             <form
               key={searchParams.toString()}
-              className="grid gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-4"
+              className="grid gap-3 rounded-b-[1.25rem] border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-3"
               onSubmit={handleFiltersSubmit}
             >
               <div className="space-y-1.5">
                 <label
                   className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-                  htmlFor="invoice-status"
+                  htmlFor="filter-invoice-search"
+                >
+                  Search
+                </label>
+                <input
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
+                  defaultValue={queryParams.search ?? ""}
+                  id="filter-invoice-search"
+                  maxLength={100}
+                  name="search"
+                  placeholder="Number or customer"
+                  type="search"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
+                  htmlFor="filter-invoice-status"
                 >
                   Status
                 </label>
                 <select
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
                   defaultValue={queryParams.status ?? ""}
-                  id="invoice-status"
+                  id="filter-invoice-status"
                   name="status"
                 >
                   <option value="">All statuses</option>
@@ -321,74 +309,35 @@ export function InvoicesList({ action }: InvoicesListProps) {
                 </select>
               </div>
 
-              <div className="space-y-1.5">
-                <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-                  htmlFor="invoice-customer"
-                >
-                  Customer
-                </label>
-                <select
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-                  defaultValue={
-                    queryParams.customerId ? String(queryParams.customerId) : ""
-                  }
-                  id="invoice-customer"
-                  name="customerId"
-                >
-                  <option value="">All customers</option>
-                  {(customers?.data || []).map((customer) => (
-                    <option key={customer.id} value={customer.id}>
-                      {customer.name} · {customer.email}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <CustomerSelect
+                defaultValue={selectedCustomer}
+                id="filter-invoice-customer"
+                isCompact
+                label="Customer"
+                name="customerId"
+                placeholder="All customers"
+              />
+
+              <SubscriptionSelect
+                defaultValue={selectedSubscription}
+                id="filter-invoice-subscription"
+                isCompact
+                label="Subscription"
+                name="subscriptionId"
+                placeholder="All subscriptions"
+              />
 
               <div className="space-y-1.5">
                 <label
                   className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-                  htmlFor="invoice-subscription"
-                >
-                  Subscription
-                </label>
-                <select
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-                  defaultValue={
-                    queryParams.subscriptionId
-                      ? String(queryParams.subscriptionId)
-                      : ""
-                  }
-                  id="invoice-subscription"
-                  name="subscriptionId"
-                >
-                  <option value="">All subscriptions</option>
-                  {(subscriptions?.data || []).map((subscription) => {
-                    const customer = customers?.data.find(
-                      (item) => item.id === subscription.customerId,
-                    );
-
-                    return (
-                      <option key={subscription.id} value={subscription.id}>
-                        Subscription #{subscription.id}
-                        {customer ? ` · ${customer.name}` : ""}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-                  htmlFor="invoice-page-size"
+                  htmlFor="filter-invoice-page-size"
                 >
                   Page size
                 </label>
                 <select
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
                   defaultValue={String(queryParams.pageSize ?? 20)}
-                  id="invoice-page-size"
+                  id="filter-invoice-page-size"
                   name="pageSize"
                 >
                   {pageSizeOptions.map((option) => (
@@ -399,7 +348,7 @@ export function InvoicesList({ action }: InvoicesListProps) {
                 </select>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 md:col-span-2 xl:col-span-4">
+              <div className="flex flex-wrap items-center gap-2.5 md:col-span-2 xl:col-span-3">
                 <button
                   className="rounded-xl bg-[var(--color-accent)] px-3.5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_rgba(79,70,229,0.18)] transition hover:bg-[var(--color-accent-hover)]"
                   type="submit"
@@ -431,7 +380,7 @@ export function InvoicesList({ action }: InvoicesListProps) {
         ) : null}
 
         <div className="mt-8 overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-white">
-          <div className="hidden grid-cols-[minmax(170px,1fr)_minmax(220px,1.2fr)_minmax(150px,0.9fr)_minmax(150px,0.9fr)_minmax(120px,0.7fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 xl:grid">
+          <div className="hidden gap-4 grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.7fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 xl:grid">
             <span>Invoice</span>
             <span>Customer</span>
             <span>Amount</span>
@@ -442,18 +391,8 @@ export function InvoicesList({ action }: InvoicesListProps) {
 
           <ul className="divide-y divide-[var(--color-border)]">
           {data.data.map((invoice) => {
-            const customer = customers?.data.find(
-              (item) => item.id === invoice.customerId,
-            );
-            const subscription = subscriptions?.data.find(
-              (item) => item.id === invoice.subscriptionId,
-            );
-            const customerLabel = customer
-              ? `${customer.name} · ${customer.email}`
-              : `Customer ID ${invoice.customerId}`;
-            const subscriptionLabel = subscription
-              ? `Subscription #${subscription.id}`
-              : `Subscription ID ${invoice.subscriptionId}`;
+            const customerLabel = `${invoice.customer.name} · ${invoice.customer.email}`;
+            const subscriptionLabel = `Subscription #${invoice.subscriptionId} · ${invoice.subscription.plan.name}`;
             const remainingAmount = getRemainingAmount(invoice);
 
             return (
@@ -461,7 +400,7 @@ export function InvoicesList({ action }: InvoicesListProps) {
                 className="bg-white px-5 py-4 transition hover:bg-slate-50/80"
                 key={invoice.id}
               >
-                <div className="grid gap-4 xl:grid-cols-[minmax(170px,1fr)_minmax(220px,1.2fr)_minmax(150px,0.9fr)_minmax(150px,0.9fr)_minmax(120px,0.7fr)_110px] xl:items-center">
+                <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.7fr)_110px] xl:items-center">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-950">
                         {invoice.invoiceNumber}

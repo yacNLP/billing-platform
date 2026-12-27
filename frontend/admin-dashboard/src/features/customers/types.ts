@@ -1,3 +1,32 @@
+import type { InvoiceStatus } from "@/features/invoices/types";
+import type { Subscription } from "@/features/subscriptions/types";
+
+export type CustomerSummary = {
+  id: number;
+  name: string;
+  email: string;
+};
+
+/** What a customer owes and paid, in one currency. */
+export type CustomerBalance = {
+  currency: string;
+  paid: number;
+  due: number;
+  /** The part of what is due whose date has passed. */
+  overdue: number;
+};
+
+export type CustomerActivity = {
+  subscriptions: number;
+  /** The most recent ones, 50 at most. */
+  liveSubscriptions: Omit<
+    Subscription,
+    "customer" | "isReplaced" | "isUpcoming"
+  >[];
+  invoices: Record<InvoiceStatus, number>;
+  balances: CustomerBalance[];
+};
+
 export type Customer = {
   id: number;
   name: string;

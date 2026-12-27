@@ -1,7 +1,12 @@
+import type { CustomerSummary } from "@/features/customers/types";
+import type { Subscription } from "@/features/subscriptions/types";
+import type { OneOrTwo } from "@/lib/query-params";
+
 export type InvoiceStatus = "ISSUED" | "PAID" | "VOID" | "OVERDUE";
 
 export type InvoicesQueryParams = {
-  status?: InvoiceStatus;
+  status?: OneOrTwo<InvoiceStatus>;
+  search?: string;
   customerId?: number;
   subscriptionId?: number;
   page?: number;
@@ -13,6 +18,17 @@ export type Invoice = {
   tenantId: number;
   subscriptionId: number;
   customerId: number;
+  customer: CustomerSummary;
+  subscription: Pick<
+    Subscription,
+    | "id"
+    | "status"
+    | "amountSnapshot"
+    | "currencySnapshot"
+    | "intervalSnapshot"
+    | "intervalCountSnapshot"
+    | "plan"
+  >;
   invoiceNumber: string;
   status: InvoiceStatus;
   currency: string;

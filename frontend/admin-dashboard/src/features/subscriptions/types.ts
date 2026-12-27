@@ -1,10 +1,13 @@
 import type { AuditLogAction } from "@/features/audit-logs/types";
+import type { CustomerSummary } from "@/features/customers/types";
 import type {
   InvoiceStatus,
   RegularizationResolution,
 } from "@/features/invoices/types";
+import type { BillingInterval, PlanSummary } from "@/features/plans/types";
+import type { OneOrTwo } from "@/lib/query-params";
 
-export type BillingInterval = "DAY" | "WEEK" | "MONTH" | "YEAR";
+export type { BillingInterval };
 
 export type SubscriptionStatus =
   | "ACTIVE"
@@ -14,7 +17,8 @@ export type SubscriptionStatus =
   | "SUSPENDED";
 
 export type SubscriptionsQueryParams = {
-  status?: SubscriptionStatus;
+  status?: OneOrTwo<SubscriptionStatus>;
+  search?: string;
   customerId?: number;
   planId?: number;
   page?: number;
@@ -26,6 +30,8 @@ export type Subscription = {
   tenantId: number;
   customerId: number;
   planId: number;
+  customer: CustomerSummary;
+  plan: PlanSummary;
   status: SubscriptionStatus;
   cancelAtPeriodEnd: boolean;
   canceledAt: string | null;
@@ -40,6 +46,8 @@ export type Subscription = {
   endedAt: string | null;
   /** A newer subscription exists: neither billed nor renewed any more. */
   isReplaced: boolean;
+  /** Recorded in advance: nothing is billed before its start date. */
+  isUpcoming: boolean;
   createdAt: string;
   updatedAt: string;
 };

@@ -11,7 +11,6 @@ import {
 import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { StatePanel } from "@/components/admin/state-panel";
-import { useGetPlansQuery } from "@/features/plans/plans-api";
 import { useGetProductsQuery } from "@/features/products/products-api";
 import type { ProductsQueryParams } from "@/features/products/types";
 import { formatDate } from "@/lib/formatters";
@@ -57,7 +56,6 @@ export function ProductsList({ action }: ProductsListProps) {
   const queryParams = getQueryParams(searchParams);
   const { data, error, isLoading, isFetching } =
     useGetProductsQuery(queryParams);
-  const { data: plans } = useGetPlansQuery({ page: 1, pageSize: 100 });
 
   function replaceSearchParams(nextParams: URLSearchParams) {
     const queryString = nextParams.toString();
@@ -259,20 +257,20 @@ export function ProductsList({ action }: ProductsListProps) {
           {areFiltersOpen ? (
             <form
               key={searchParams.toString()}
-              className="grid gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-5"
+              className="grid gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-3"
               onSubmit={handleFiltersSubmit}
             >
           <div className="space-y-2 xl:col-span-2">
             <label
               className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="product-search"
+              htmlFor="filter-product-search"
             >
               Search
             </label>
             <input
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
               defaultValue={queryParams.q ?? ""}
-              id="product-search"
+              id="filter-product-search"
               name="q"
               placeholder="Product name"
               type="search"
@@ -282,14 +280,14 @@ export function ProductsList({ action }: ProductsListProps) {
           <div className="space-y-2">
             <label
               className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="product-status"
+              htmlFor="filter-product-status"
             >
               Status
             </label>
             <select
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
               defaultValue={queryParams.isActive ?? ""}
-              id="product-status"
+              id="filter-product-status"
               name="isActive"
             >
               <option value="">All statuses</option>
@@ -301,14 +299,14 @@ export function ProductsList({ action }: ProductsListProps) {
           <div className="space-y-2">
             <label
               className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="product-sort-by"
+              htmlFor="filter-product-sort-by"
             >
               Sort by
             </label>
             <select
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
               defaultValue={queryParams.sortBy ?? ""}
-              id="product-sort-by"
+              id="filter-product-sort-by"
               name="sortBy"
             >
               <option value="">Default</option>
@@ -321,14 +319,14 @@ export function ProductsList({ action }: ProductsListProps) {
           <div className="space-y-2">
             <label
               className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="product-order"
+              htmlFor="filter-product-order"
             >
               Order
             </label>
             <select
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
               defaultValue={queryParams.order ?? ""}
-              id="product-order"
+              id="filter-product-order"
               name="order"
             >
               <option value="">Default</option>
@@ -340,14 +338,14 @@ export function ProductsList({ action }: ProductsListProps) {
           <div className="space-y-2">
             <label
               className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="product-page-size"
+              htmlFor="filter-product-page-size"
             >
               Page size
             </label>
             <select
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
               defaultValue={String(queryParams.pageSize ?? 20)}
-              id="product-page-size"
+              id="filter-product-page-size"
               name="pageSize"
             >
               {pageSizeOptions.map((option) => (
@@ -358,7 +356,7 @@ export function ProductsList({ action }: ProductsListProps) {
             </select>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 md:col-span-2 xl:col-span-5">
+          <div className="flex flex-wrap items-center gap-3 md:col-span-2 xl:col-span-3">
             <button
               className="rounded-xl bg-[var(--color-accent)] px-3.5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_rgba(79,70,229,0.18)] transition hover:bg-[var(--color-accent-hover)]"
               type="submit"
@@ -390,7 +388,7 @@ export function ProductsList({ action }: ProductsListProps) {
         ) : null}
 
         <div className="mt-8 overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-white">
-          <div className="hidden grid-cols-[minmax(220px,1.2fr)_minmax(280px,1.4fr)_minmax(130px,0.8fr)_minmax(120px,0.7fr)_minmax(130px,0.8fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 xl:grid">
+          <div className="hidden gap-4 grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.7fr)_minmax(0,0.8fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 xl:grid">
             <span>Product</span>
             <span>Description</span>
             <span>Status</span>
@@ -401,9 +399,7 @@ export function ProductsList({ action }: ProductsListProps) {
 
           <ul className="divide-y divide-[var(--color-border)]">
           {products.map((product) => {
-            const linkedPlansCount = plans?.data.filter(
-              (plan) => plan.productId === product.id,
-            ).length;
+            const linkedPlansCount = product._count.plans;
             const descriptionLabel =
               product.description || "No description provided.";
 
@@ -412,7 +408,7 @@ export function ProductsList({ action }: ProductsListProps) {
               className="bg-white px-5 py-4 transition hover:bg-slate-50/80"
               key={product.id}
             >
-              <div className="grid gap-4 xl:grid-cols-[minmax(220px,1.2fr)_minmax(280px,1.4fr)_minmax(130px,0.8fr)_minmax(120px,0.7fr)_minmax(130px,0.8fr)_110px] xl:items-center">
+              <div className="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.7fr)_minmax(0,0.8fr)_110px] xl:items-center">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-slate-950">
                     {product.name}

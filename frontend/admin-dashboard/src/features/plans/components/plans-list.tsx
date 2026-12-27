@@ -12,33 +12,14 @@ import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { StatePanel } from "@/components/admin/state-panel";
 import { useGetPlansQuery } from "@/features/plans/plans-api";
-import type { BillingInterval, PlansQueryParams } from "@/features/plans/types";
-import { useGetProductsQuery } from "@/features/products/products-api";
+import type { PlansQueryParams } from "@/features/plans/types";
+import { formatInterval, formatPricing } from "@/features/plans/pricing";
 import { pageSizeOptions } from "@/lib/pagination";
 import { parsePositiveInteger } from "@/lib/query-params";
-
-const intervalLabelMap: Record<BillingInterval, string> = {
-  DAY: "day",
-  WEEK: "week",
-  MONTH: "month",
-  YEAR: "year",
-};
 
 type PlansListProps = {
   action?: ReactNode;
 };
-
-function formatPricing(amount: number, currency: string, interval: BillingInterval) {
-  return `${(amount / 100).toFixed(2)} ${currency} / ${intervalLabelMap[interval]}`;
-}
-
-function formatInterval(interval: BillingInterval, intervalCount: number) {
-  if (intervalCount === 1) {
-    return `Every ${intervalLabelMap[interval]}`;
-  }
-
-  return `Every ${intervalCount} ${intervalLabelMap[interval]}s`;
-}
 
 function getQueryParams(searchParams: URLSearchParams): PlansQueryParams {
   const page = parsePositiveInteger(searchParams.get("page")) ?? 1;
@@ -79,7 +60,6 @@ export function PlansList({ action }: PlansListProps) {
 
   const queryParams = getQueryParams(searchParams);
   const { data, error, isLoading, isFetching } = useGetPlansQuery(queryParams);
-  const { data: products } = useGetProductsQuery({ page: 1, pageSize: 100 });
 
   function replaceSearchParams(nextParams: URLSearchParams) {
     const queryString = nextParams.toString();
@@ -297,14 +277,14 @@ export function PlansList({ action }: PlansListProps) {
           <div className="space-y-2 xl:col-span-2">
             <label
               className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="plan-search"
+              htmlFor="filter-plan-search"
             >
               Search
             </label>
             <input
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
               defaultValue={queryParams.search ?? ""}
-              id="plan-search"
+              id="filter-plan-search"
               name="search"
               placeholder="Code or name"
               type="search"
@@ -314,14 +294,14 @@ export function PlansList({ action }: PlansListProps) {
           <div className="space-y-2">
             <label
               className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="plan-status"
+              htmlFor="filter-plan-status"
             >
               Status
             </label>
             <select
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
               defaultValue={queryParams.active ?? ""}
-              id="plan-status"
+              id="filter-plan-status"
               name="active"
             >
               <option value="">All statuses</option>
@@ -333,14 +313,14 @@ export function PlansList({ action }: PlansListProps) {
           <div className="space-y-2">
             <label
               className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="plan-currency"
+              htmlFor="filter-plan-currency"
             >
               Currency
             </label>
             <input
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm uppercase text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
               defaultValue={queryParams.currency ?? ""}
-              id="plan-currency"
+              id="filter-plan-currency"
               maxLength={3}
               name="currency"
               placeholder="EUR"
@@ -351,14 +331,14 @@ export function PlansList({ action }: PlansListProps) {
           <div className="space-y-2">
             <label
               className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="plan-sort"
+              htmlFor="filter-plan-sort"
             >
               Sort by
             </label>
             <select
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
               defaultValue={queryParams.sort ?? ""}
-              id="plan-sort"
+              id="filter-plan-sort"
               name="sort"
             >
               <option value="">Default</option>
@@ -372,14 +352,14 @@ export function PlansList({ action }: PlansListProps) {
           <div className="space-y-2">
             <label
               className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="plan-order"
+              htmlFor="filter-plan-order"
             >
               Order
             </label>
             <select
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
               defaultValue={queryParams.order ?? ""}
-              id="plan-order"
+              id="filter-plan-order"
               name="order"
             >
               <option value="">Default</option>
@@ -391,14 +371,14 @@ export function PlansList({ action }: PlansListProps) {
           <div className="space-y-2">
             <label
               className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="plan-page-size"
+              htmlFor="filter-plan-page-size"
             >
               Page size
             </label>
             <select
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
               defaultValue={String(queryParams.pageSize ?? 20)}
-              id="plan-page-size"
+              id="filter-plan-page-size"
               name="pageSize"
             >
               {pageSizeOptions.map((option) => (
@@ -441,7 +421,7 @@ export function PlansList({ action }: PlansListProps) {
         ) : null}
 
         <div className="mt-8 overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-white">
-          <div className="hidden grid-cols-[minmax(220px,1.2fr)_minmax(200px,1fr)_minmax(150px,0.8fr)_minmax(130px,0.8fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 xl:grid">
+          <div className="hidden gap-4 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 xl:grid">
             <span>Plan</span>
             <span>Product</span>
             <span>Pricing</span>
@@ -451,17 +431,12 @@ export function PlansList({ action }: PlansListProps) {
 
           <ul className="divide-y divide-[var(--color-border)]">
           {plans.map((plan) => {
-            const product = products?.data.find(
-              (item) => item.id === plan.productId,
-            );
-            const productLabel = product ? product.name : `Product ID ${plan.productId}`;
-
             return (
               <li
                 className="bg-white px-5 py-4 transition hover:bg-slate-50/80"
                 key={plan.id}
               >
-                <div className="grid gap-4 xl:grid-cols-[minmax(220px,1.2fr)_minmax(200px,1fr)_minmax(150px,0.8fr)_minmax(130px,0.8fr)_110px] xl:items-center">
+                <div className="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_110px] xl:items-center">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-950">
                       {plan.name}
@@ -473,16 +448,16 @@ export function PlansList({ action }: PlansListProps) {
 
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-slate-700">
-                      {productLabel}
+                      {plan.product.name}
                     </p>
                   </div>
 
                   <div>
                     <p className="text-sm font-semibold text-slate-950">
-                      {formatPricing(plan.amount, plan.currency, plan.interval)}
+                      {formatPricing(plan)}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      {formatInterval(plan.interval, plan.intervalCount)}
+                      Every {formatInterval(plan.interval, plan.intervalCount)}
                     </p>
                   </div>
 

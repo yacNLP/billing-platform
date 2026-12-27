@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useGetRenewalPreviewQuery } from "@/features/admin-jobs/admin-jobs-api";
 import type { BillingPreviewItem } from "@/features/admin-jobs/types";
 import { getErrorMessage } from "@/lib/api-error";
-import { formatDate, formatMoney } from "@/lib/formatters";
+import { formatDate } from "@/lib/formatters";
+import { formatMoney } from "@/lib/money";
 
 type RenewalPreviewProps = {
   isRunning: boolean;

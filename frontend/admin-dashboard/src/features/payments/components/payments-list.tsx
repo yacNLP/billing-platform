@@ -11,16 +11,19 @@ import {
 import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { StatePanel } from "@/components/admin/state-panel";
-import { useGetCustomersQuery } from "@/features/customers/customers-api";
-import { useGetInvoicesQuery } from "@/features/invoices/invoices-api";
+import { CustomerSelect } from "@/features/customers/components/customer-select";
+import { useGetCustomerByIdQuery } from "@/features/customers/customers-api";
+import { InvoiceSelect } from "@/features/invoices/components/invoice-select";
+import { useGetInvoiceByIdQuery } from "@/features/invoices/invoices-api";
 import { useGetPaymentsQuery } from "@/features/payments/payments-api";
 import type {
   PaymentsQueryParams,
   PaymentStatus,
 } from "@/features/payments/types";
-import { formatDate, formatMoney } from "@/lib/formatters";
+import { formatDate } from "@/lib/formatters";
+import { formatMoney } from "@/lib/money";
 import { pageSizeOptions } from "@/lib/pagination";
-import { parsePositiveInteger } from "@/lib/query-params";
+import { parsePositiveInteger, withFilters } from "@/lib/query-params";
 
 const statusClassNameMap: Record<PaymentStatus, string> = {
   SUCCESS:
@@ -37,10 +40,12 @@ function getQueryParams(searchParams: URLSearchParams): PaymentsQueryParams {
   const page = parsePositiveInteger(searchParams.get("page")) ?? 1;
   const pageSize = parsePositiveInteger(searchParams.get("pageSize")) ?? 20;
   const status = searchParams.get("status");
+  const search = searchParams.get("search")?.trim();
 
   return {
     page,
     pageSize,
+    search: search || undefined,
     invoiceId: parsePositiveInteger(searchParams.get("invoiceId")),
     customerId: parsePositiveInteger(searchParams.get("customerId")),
     status:
@@ -49,7 +54,7 @@ function getQueryParams(searchParams: URLSearchParams): PaymentsQueryParams {
 }
 
 function hasActiveFilters(queryParams: PaymentsQueryParams): boolean {
-  return Boolean(queryParams.status || queryParams.invoiceId || queryParams.customerId);
+  return Boolean(queryParams.search || queryParams.status || queryParams.invoiceId || queryParams.customerId);
 }
 
 export function PaymentsList({ action }: PaymentsListProps) {
@@ -61,8 +66,14 @@ export function PaymentsList({ action }: PaymentsListProps) {
   const queryParams = getQueryParams(searchParams);
   const { data, error, isLoading, isFetching } =
     useGetPaymentsQuery(queryParams);
-  const { data: invoices } = useGetInvoicesQuery({ page: 1, pageSize: 100 });
-  const { data: customers } = useGetCustomersQuery({ page: 1, pageSize: 100 });
+  const { data: selectedCustomer } = useGetCustomerByIdQuery(
+    queryParams.customerId ?? 0,
+    { skip: !queryParams.customerId },
+  );
+  const { data: selectedInvoice } = useGetInvoiceByIdQuery(
+    queryParams.invoiceId ?? 0,
+    { skip: !queryParams.invoiceId },
+  );
 
   function replaceSearchParams(nextParams: URLSearchParams) {
     const queryString = nextParams.toString();
@@ -74,39 +85,15 @@ export function PaymentsList({ action }: PaymentsListProps) {
   function handleFiltersSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const nextParams = new URLSearchParams(searchParams.toString());
-    const formData = new FormData(event.currentTarget);
-    const normalizedStatus = String(formData.get("status") ?? "").trim();
-    const normalizedInvoiceId = String(formData.get("invoiceId") ?? "").trim();
-    const normalizedCustomerId = String(formData.get("customerId") ?? "").trim();
-    const normalizedPageSize = String(formData.get("pageSize") ?? "").trim();
-
-    if (normalizedStatus) {
-      nextParams.set("status", normalizedStatus);
-    } else {
-      nextParams.delete("status");
-    }
-
-    if (normalizedInvoiceId) {
-      nextParams.set("invoiceId", normalizedInvoiceId);
-    } else {
-      nextParams.delete("invoiceId");
-    }
-
-    if (normalizedCustomerId) {
-      nextParams.set("customerId", normalizedCustomerId);
-    } else {
-      nextParams.delete("customerId");
-    }
-
-    if (normalizedPageSize) {
-      nextParams.set("pageSize", normalizedPageSize);
-    } else {
-      nextParams.delete("pageSize");
-    }
-
-    nextParams.set("page", "1");
-    replaceSearchParams(nextParams);
+    replaceSearchParams(
+      withFilters(searchParams, event.currentTarget, [
+        "search",
+        "status",
+        "invoiceId",
+        "customerId",
+        "pageSize",
+      ]),
+    );
   }
 
   function handleResetFilters() {
@@ -159,20 +146,15 @@ export function PaymentsList({ action }: PaymentsListProps) {
   const isEmptyDataset = data.total === 0;
   const isEmptyCurrentPage = data.data.length === 0;
   const activeFilterCount = [
+    queryParams.search,
     queryParams.status,
     queryParams.invoiceId,
     queryParams.customerId,
   ].filter(Boolean).length;
-  const selectedInvoice = queryParams.invoiceId
-    ? invoices?.data.find((invoice) => invoice.id === queryParams.invoiceId)
-    : undefined;
-  const selectedInvoiceCustomer = selectedInvoice
-    ? customers?.data.find((customer) => customer.id === selectedInvoice.customerId)
-    : undefined;
-  const selectedCustomer = queryParams.customerId
-    ? customers?.data.find((customer) => customer.id === queryParams.customerId)
-    : undefined;
   const filterSummaryItems = [
+    ...(queryParams.search
+      ? [{ label: "Search", value: queryParams.search }]
+      : []),
     {
       label: "Status",
       value: queryParams.status ?? "All statuses",
@@ -180,9 +162,7 @@ export function PaymentsList({ action }: PaymentsListProps) {
     {
       label: "Invoice",
       value: selectedInvoice
-        ? `${selectedInvoice.invoiceNumber}${
-            selectedInvoiceCustomer ? ` · ${selectedInvoiceCustomer.name}` : ""
-          }`
+        ? `${selectedInvoice.invoiceNumber} · ${selectedInvoice.customer.name}`
         : queryParams.invoiceId
           ? `Invoice ID ${queryParams.invoiceId}`
           : "All invoices",
@@ -219,14 +199,14 @@ export function PaymentsList({ action }: PaymentsListProps) {
           action={action}
           eyebrow="Payments"
           title="Listing"
-          description="Paginated payments listing with backend-aligned filters and URL state."
+          description="Every payment attempt recorded on an invoice."
         />
 
         {isFetching ? (
           <p className="mt-6 text-sm text-slate-500">Refreshing payments...</p>
         ) : null}
 
-        <section className="mt-6 overflow-hidden rounded-[1.25rem] border border-[var(--color-border)] bg-white shadow-[0_14px_38px_rgba(15,23,42,0.04)]">
+        <section className="mt-6 rounded-[1.25rem] border border-[var(--color-border)] bg-white shadow-[0_14px_38px_rgba(15,23,42,0.04)]">
           <div className="flex flex-col gap-3 px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -275,20 +255,38 @@ export function PaymentsList({ action }: PaymentsListProps) {
           {areFiltersOpen ? (
             <form
               key={searchParams.toString()}
-              className="grid gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-4"
+              className="grid gap-3 rounded-b-[1.25rem] border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-3"
               onSubmit={handleFiltersSubmit}
             >
               <div className="space-y-1.5">
                 <label
                   className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-                  htmlFor="payment-status"
+                  htmlFor="filter-payment-search"
+                >
+                  Search
+                </label>
+                <input
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
+                  defaultValue={queryParams.search ?? ""}
+                  id="filter-payment-search"
+                  maxLength={100}
+                  name="search"
+                  placeholder="Invoice, customer or reference"
+                  type="search"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
+                  htmlFor="filter-payment-status"
                 >
                   Status
                 </label>
                 <select
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
                   defaultValue={queryParams.status ?? ""}
-                  id="payment-status"
+                  id="filter-payment-status"
                   name="status"
                 >
                   <option value="">All statuses</option>
@@ -297,73 +295,35 @@ export function PaymentsList({ action }: PaymentsListProps) {
                 </select>
               </div>
 
-              <div className="space-y-1.5">
-                <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-                  htmlFor="payment-invoice"
-                >
-                  Invoice
-                </label>
-                <select
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-                  defaultValue={
-                    queryParams.invoiceId ? String(queryParams.invoiceId) : ""
-                  }
-                  id="payment-invoice"
-                  name="invoiceId"
-                >
-                  <option value="">All invoices</option>
-                  {(invoices?.data || []).map((invoice) => {
-                    const customer = customers?.data.find(
-                      (item) => item.id === invoice.customerId,
-                    );
+              <InvoiceSelect
+                defaultValue={selectedInvoice}
+                id="filter-payment-invoice"
+                isCompact
+                label="Invoice"
+                name="invoiceId"
+                placeholder="All invoices"
+              />
 
-                    return (
-                      <option key={invoice.id} value={invoice.id}>
-                        {invoice.invoiceNumber} ·{" "}
-                        {formatMoney(invoice.amountDue, invoice.currency)}
-                        {customer ? ` · ${customer.name}` : ""}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
+              <CustomerSelect
+                defaultValue={selectedCustomer}
+                id="filter-payment-customer"
+                isCompact
+                label="Customer"
+                name="customerId"
+                placeholder="All customers"
+              />
 
               <div className="space-y-1.5">
                 <label
                   className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-                  htmlFor="payment-customer"
-                >
-                  Customer
-                </label>
-                <select
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-                  defaultValue={
-                    queryParams.customerId ? String(queryParams.customerId) : ""
-                  }
-                  id="payment-customer"
-                  name="customerId"
-                >
-                  <option value="">All customers</option>
-                  {(customers?.data || []).map((customer) => (
-                    <option key={customer.id} value={customer.id}>
-                      {customer.name} · {customer.email}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-                  htmlFor="payment-page-size"
+                  htmlFor="filter-payment-page-size"
                 >
                   Page size
                 </label>
                 <select
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
                   defaultValue={String(queryParams.pageSize ?? 20)}
-                  id="payment-page-size"
+                  id="filter-payment-page-size"
                   name="pageSize"
                 >
                   {pageSizeOptions.map((option) => (
@@ -374,7 +334,7 @@ export function PaymentsList({ action }: PaymentsListProps) {
                 </select>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 md:col-span-2 xl:col-span-4">
+              <div className="flex flex-wrap items-center gap-2.5 md:col-span-2 xl:col-span-3">
                 <button
                   className="rounded-xl bg-[var(--color-accent)] px-3.5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_rgba(79,70,229,0.18)] transition hover:bg-[var(--color-accent-hover)]"
                   type="submit"
@@ -406,7 +366,7 @@ export function PaymentsList({ action }: PaymentsListProps) {
         ) : null}
 
         <div className="mt-8 overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-white">
-          <div className="hidden grid-cols-[minmax(170px,1fr)_minmax(220px,1.2fr)_minmax(140px,0.8fr)_minmax(140px,0.8fr)_minmax(130px,0.8fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 xl:grid">
+          <div className="hidden gap-4 grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 xl:grid">
             <span>Payment</span>
             <span>Invoice</span>
             <span>Amount</span>
@@ -417,20 +377,7 @@ export function PaymentsList({ action }: PaymentsListProps) {
 
           <ul className="divide-y divide-[var(--color-border)]">
           {data.data.map((payment) => {
-            const invoice = invoices?.data.find(
-              (item) => item.id === payment.invoiceId,
-            );
-            const customer = invoice
-              ? customers?.data.find((item) => item.id === invoice.customerId)
-              : undefined;
-            const invoiceLabel = invoice
-              ? invoice.invoiceNumber
-              : `Invoice ID ${payment.invoiceId}`;
-            const invoiceContext = invoice
-              ? `${formatMoney(invoice.amountDue, invoice.currency)}${
-                  customer ? ` · ${customer.name}` : ""
-                }`
-              : "Invoice details unavailable";
+            const { customer, invoiceNumber } = payment.invoice;
             const providerLabel = payment.provider ?? "Manual";
             const paidAtLabel = payment.paidAt
               ? formatDate(payment.paidAt)
@@ -441,7 +388,7 @@ export function PaymentsList({ action }: PaymentsListProps) {
                 className="bg-white px-5 py-4 transition hover:bg-slate-50/80"
                 key={payment.id}
               >
-                <div className="grid gap-4 xl:grid-cols-[minmax(170px,1fr)_minmax(220px,1.2fr)_minmax(140px,0.8fr)_minmax(140px,0.8fr)_minmax(130px,0.8fr)_110px] xl:items-center">
+                <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_110px] xl:items-center">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-slate-950">
                       Payment #{payment.id}
@@ -453,10 +400,10 @@ export function PaymentsList({ action }: PaymentsListProps) {
 
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-slate-700">
-                      {invoiceLabel}
+                      {invoiceNumber}
                     </p>
                     <p className="mt-1 truncate text-xs text-slate-500">
-                      {invoiceContext}
+                      {customer.name}
                     </p>
                   </div>
 

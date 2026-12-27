@@ -2,13 +2,14 @@ import { baseApi } from "@/store/api/base-api";
 
 import type {
   Customer,
+  CustomerActivity,
   CustomersListResponse,
   CustomersQueryParams,
 } from "@/features/customers/types";
 
 export const customersApi = baseApi
   .enhanceEndpoints({
-    addTagTypes: ["Analytics", "Customers"],
+    addTagTypes: ["Analytics", "Customers", "Invoices", "Subscriptions"],
   })
   .injectEndpoints({
     endpoints: (build) => ({
@@ -27,6 +28,12 @@ export const customersApi = baseApi
           url: `/customers/${id}`,
         }),
         providesTags: (_result, _error, id) => [{ type: "Customers", id }],
+      }),
+      getCustomerActivity: build.query<CustomerActivity, number>({
+        query: (id) => ({
+          url: `/customers/${id}/summary`,
+        }),
+        providesTags: ["Invoices", "Subscriptions"],
       }),
       createCustomer: build.mutation<Customer, { name: string; email: string }>({
         query: (body) => ({
@@ -72,6 +79,7 @@ export const customersApi = baseApi
 export const {
   useCreateCustomerMutation,
   useDeleteCustomerMutation,
+  useGetCustomerActivityQuery,
   useGetCustomerByIdQuery,
   useGetCustomersQuery,
   useUpdateCustomerMutation,

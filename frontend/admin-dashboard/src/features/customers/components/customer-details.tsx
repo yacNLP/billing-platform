@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -10,31 +11,19 @@ import { selectCanMutateBilling } from "@/features/auth/selectors";
 import { EditCustomerForm } from "@/features/customers/components/edit-customer-form";
 import {
   useDeleteCustomerMutation,
+  useGetCustomerActivityQuery,
   useGetCustomerByIdQuery,
 } from "@/features/customers/customers-api";
-import { useGetInvoicesQuery } from "@/features/invoices/invoices-api";
-import { getRemainingAmount } from "@/features/invoices/remaining-amount";
-import { useGetPlansQuery } from "@/features/plans/plans-api";
-import { useGetSubscriptionsQuery } from "@/features/subscriptions/subscriptions-api";
-import type { BillingInterval } from "@/features/subscriptions/types";
+import type { CustomerBalance } from "@/features/customers/types";
+import { formatSubscriptionPricing } from "@/features/subscriptions/pricing";
 import { useAppSelector } from "@/store/hooks";
+import { formatMoney } from "@/lib/money";
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
   month: "short",
   day: "numeric",
 });
-
-const intervalLabelMap: Record<BillingInterval, string> = {
-  DAY: "day",
-  WEEK: "week",
-  MONTH: "month",
-  YEAR: "year",
-};
-
-function formatMoney(cents: number, currency: string): string {
-  return `${(cents / 100).toFixed(2)} ${currency}`;
-}
 
 type CustomerDetailsProps = {
   id: number;
@@ -45,35 +34,8 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
   const canMutateBilling = useAppSelector(selectCanMutateBilling);
   const { showToast } = useToast();
   const { data, error, isLoading } = useGetCustomerByIdQuery(id);
-  const { data: subscriptions } = useGetSubscriptionsQuery({
-    customerId: id,
-    page: 1,
-    pageSize: 100,
-  });
-  const { data: activeSubscriptions } = useGetSubscriptionsQuery({
-    customerId: id,
-    page: 1,
-    pageSize: 100,
-    status: "ACTIVE",
-  });
-  const { data: invoices } = useGetInvoicesQuery({
-    customerId: id,
-    page: 1,
-    pageSize: 100,
-  });
-  const { data: issuedInvoices } = useGetInvoicesQuery({
-    customerId: id,
-    page: 1,
-    pageSize: 100,
-    status: "ISSUED",
-  });
-  const { data: paidInvoices } = useGetInvoicesQuery({
-    customerId: id,
-    page: 1,
-    pageSize: 100,
-    status: "PAID",
-  });
-  const { data: plans } = useGetPlansQuery({ page: 1, pageSize: 100 });
+  const { data: activity, isError: isActivityError } =
+    useGetCustomerActivityQuery(id);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isEditDrawerOpen, setIsEditDrawerOpen] = useState(false);
   const [isDeleteConfirmationOpen, setIsDeleteConfirmationOpen] =
@@ -112,46 +74,24 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
   }
 
   const createdAtLabel = dateFormatter.format(new Date(data.createdAt));
-  const currentSubscription = activeSubscriptions?.data[0];
-  const currentPlan = currentSubscription
-    ? plans?.data.find((plan) => plan.id === currentSubscription.planId)
-    : undefined;
-  const businessStatus = currentSubscription
-    ? "Active customer"
-    : "No active subscription";
-  const businessStatusClassName = currentSubscription
+  const activityFallback = isActivityError ? "Unavailable" : "Loading...";
+  const hasSubscription = Boolean(activity?.liveSubscriptions.length);
+  const businessStatusClassName = hasSubscription
     ? "inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700"
     : "inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-sm font-medium text-slate-600";
-  const amountDue = invoices?.data.reduce(
-    (total, invoice) => total + getRemainingAmount(invoice),
-    0,
-  );
-  const totalPaid = invoices?.data.reduce(
-    (total, invoice) => total + invoice.amountPaid,
-    0,
-  );
-  const currency = invoices?.data[0]?.currency ?? "EUR";
-  const planLabel = currentSubscription
-    ? currentPlan
-      ? `${currentPlan.name} · ${currentPlan.code}`
-      : `Plan ID ${currentSubscription.planId}`
-    : "No active subscription";
-  const priceSnapshotLabel = currentSubscription
-    ? `${formatMoney(
-        currentSubscription.amountSnapshot,
-        currentSubscription.currencySnapshot,
-      )} / ${intervalLabelMap[currentSubscription.intervalSnapshot]}`
-    : "No active subscription";
-  const currentPeriodLabel = currentSubscription
-    ? `${dateFormatter.format(
-        new Date(currentSubscription.currentPeriodStart),
-      )} → ${dateFormatter.format(new Date(currentSubscription.currentPeriodEnd))}`
-    : "No active subscription";
-  const renewalBehavior = currentSubscription
-    ? currentSubscription.cancelAtPeriodEnd
-      ? "Do not renew after current period"
-      : "Renews automatically"
-    : "No active subscription";
+
+  function total(field: Exclude<keyof CustomerBalance, "currency">): string {
+    if (!activity) {
+      return activityFallback;
+    }
+
+    // Never added up across currencies.
+    return (
+      activity.balances
+        .map((balance) => formatMoney(balance[field], balance.currency))
+        .join(" + ") || "Nothing billed yet"
+    );
+  }
 
   return (
     <main className="pb-8 pt-2">
@@ -168,7 +108,11 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
               <p className="text-base leading-7 text-slate-600">
                 Customer ID #{data.id}
               </p>
-              <span className={businessStatusClassName}>{businessStatus}</span>
+              {activity ? (
+                <span className={businessStatusClassName}>
+                  {hasSubscription ? "Active customer" : "No current subscription"}
+                </span>
+              ) : null}
             </div>
           </div>
         </div>
@@ -189,49 +133,52 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
               title="Billing activity"
             >
               <DetailItem
-                label="Active subscriptions"
-                value={activeSubscriptions?.total ?? "Loading..."}
+                label="Subscriptions, ended ones included"
+                value={activity?.subscriptions ?? activityFallback}
               />
               <DetailItem
-                label="Total subscriptions"
-                value={subscriptions?.total ?? "Loading..."}
-              />
-              <DetailItem
-                label="Issued invoices"
-                value={issuedInvoices?.total ?? "Loading..."}
+                label="Unpaid invoices"
+                value={
+                  activity
+                    ? activity.invoices.ISSUED + activity.invoices.OVERDUE
+                    : activityFallback
+                }
               />
               <DetailItem
                 label="Paid invoices"
-                value={paidInvoices?.total ?? "Loading..."}
+                value={activity?.invoices.PAID ?? activityFallback}
               />
-              <DetailItem
-                label="Amount due"
-                value={
-                  amountDue !== undefined
-                    ? formatMoney(amountDue, currency)
-                    : "Loading..."
-                }
-              />
-              <DetailItem
-                label="Total paid"
-                value={
-                  totalPaid !== undefined
-                    ? formatMoney(totalPaid, currency)
-                    : "Loading..."
-                }
-              />
+              <DetailItem label="Amount due" value={total("due")} />
+              <DetailItem label="Of which overdue" value={total("overdue")} />
+              <DetailItem label="Total paid" value={total("paid")} />
             </DetailSection>
           </div>
 
           <aside className="space-y-6">
             <DetailSection
-              description="The active subscription currently driving this customer billing."
-              title="Current subscription"
+              description="What this customer is subscribed to, suspended subscriptions included."
+              title="Current subscriptions"
             >
-              <DetailItem label="Plan" value={planLabel} />
-              <DetailItem label="Price snapshot" value={priceSnapshotLabel} />
-              <DetailItem label="Current period" value={currentPeriodLabel} />
-              <DetailItem label="Renewal behavior" value={renewalBehavior} />
+              {activity?.liveSubscriptions.map((subscription) => (
+                <DetailItem
+                  key={subscription.id}
+                  label={
+                    <Link
+                      className="font-semibold text-[var(--color-accent)] hover:underline"
+                      href={`/subscriptions/${subscription.id}`}
+                    >
+                      {subscription.plan.name} · #{subscription.id}
+                    </Link>
+                  }
+                  value={`${formatSubscriptionPricing(subscription)} · ${subscription.status}`}
+                />
+              ))}
+              {hasSubscription ? null : (
+                <DetailItem
+                  label="Subscriptions"
+                  value={activity ? "None" : activityFallback}
+                />
+              )}
             </DetailSection>
 
             {canMutateBilling ? (
@@ -357,7 +304,7 @@ function DetailSection({ children, description, title }: DetailSectionProps) {
 }
 
 type DetailItemProps = {
-  label: string;
+  label: ReactNode;
   value: ReactNode;
 };
 

@@ -23,8 +23,7 @@ test("the dashboard separates the MRR from what was collected", async ({
   page,
   request,
 }) => {
-  const { create, email, get, plan, product, subscribe } =
-    await createWorkspace(request);
+  const { create, email, get, subscribe } = await createWorkspace(request);
   const { id } = await subscribe(daysAgo(3));
   const { data: invoices } = await get(`/invoices?subscriptionId=${id}`);
   await create("/payments", {
@@ -47,21 +46,14 @@ test("the dashboard separates the MRR from what was collected", async ({
   await expect(page.getByText("without any conversion")).toHaveCount(0);
 
   // Amounts in two currencies are never shown as if they were in one.
-  const other = await create("/customers", {
-    name: "Other customer",
-    email: `usd_${Date.now()}@example.com`,
+  // The API no longer creates such data, but an older version could.
+  await page.route("**/analytics/summary", async (route) => {
+    const response = await route.fetch();
+    return route.fulfill({
+      response,
+      json: { ...(await response.json()), currencies: ["EUR", "USD"] },
+    });
   });
-  const usdPlan = await create("/plans", {
-    code: `${plan.code}_USD`,
-    name: "Dollars",
-    productId: product.id,
-    amount: 1000,
-    currency: "USD",
-    interval: "MONTH",
-    intervalCount: 1,
-    trialDays: 0,
-  });
-  await create("/subscriptions", { customerId: other.id, planId: usdPlan.id });
   await page.reload();
   await expect(page.getByText("without any conversion")).toBeVisible();
   await expect(page.getByText(/10\.00 EUR \+ USD/).first()).toBeVisible();

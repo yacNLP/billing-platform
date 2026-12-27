@@ -1,5 +1,5 @@
 import type { OutstandingDebt } from "@/features/subscriptions/types";
-import { formatMoney } from "@/lib/formatters";
+import { formatMoney } from "@/lib/money";
 
 export function formatDebts(debts: OutstandingDebt[]): string {
   if (debts.length === 0) {

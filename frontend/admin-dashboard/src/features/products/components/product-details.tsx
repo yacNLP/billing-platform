@@ -14,16 +14,13 @@ import {
   useGetProductByIdQuery,
 } from "@/features/products/products-api";
 import { useAppSelector } from "@/store/hooks";
+import { formatMoney } from "@/lib/money";
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
   month: "short",
   day: "numeric",
 });
-
-function formatMoney(cents: number, currency: string): string {
-  return `${(cents / 100).toFixed(2)} ${currency}`;
-}
 
 type ProductDetailsProps = {
   id: number;
@@ -34,7 +31,17 @@ export function ProductDetails({ id }: ProductDetailsProps) {
   const canMutateBilling = useAppSelector(selectCanMutateBilling);
   const { showToast } = useToast();
   const { data, error, isLoading } = useGetProductByIdQuery(id);
-  const { data: plans } = useGetPlansQuery({ page: 1, pageSize: 100 });
+  const { data: plans } = useGetPlansQuery({
+    page: 1,
+    pageSize: 50,
+    productId: id,
+  });
+  const { data: activePlans } = useGetPlansQuery({
+    page: 1,
+    pageSize: 1,
+    productId: id,
+    active: "true",
+  });
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isEditDrawerOpen, setIsEditDrawerOpen] = useState(false);
   const [isDeleteConfirmationOpen, setIsDeleteConfirmationOpen] =
@@ -68,10 +75,13 @@ export function ProductDetails({ id }: ProductDetailsProps) {
   }
 
   const descriptionLabel = data.description || "No description provided.";
-  const linkedPlans = plans?.data.filter((plan) => plan.productId === data.id);
-  const linkedPlansCount = linkedPlans?.length;
-  const activePlansCount = linkedPlans?.filter((plan) => plan.active).length;
-  const inactivePlansCount = linkedPlans?.filter((plan) => !plan.active).length;
+  const linkedPlans = plans?.data;
+  const linkedPlansCount = plans?.total;
+  const activePlansCount = activePlans?.total;
+  const inactivePlansCount =
+    linkedPlansCount !== undefined && activePlansCount !== undefined
+      ? linkedPlansCount - activePlansCount
+      : undefined;
   const statusClassName = data.isActive
     ? "inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700"
     : "inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-sm font-medium text-slate-600";

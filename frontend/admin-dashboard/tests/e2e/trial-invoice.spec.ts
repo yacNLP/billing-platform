@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { pick } from "./workspace";
+
 const apiUrl = process.env.E2E_API_URL ?? "http://localhost:3000";
 const password = "password123";
 
@@ -48,9 +50,7 @@ test("the invoice form does not offer to bill a free trial", async ({
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.getByRole("button", { name: "Create invoice" }).first().click();
-  await page
-    .getByLabel("Subscription *")
-    .selectOption(String(subscription.id));
+  await pick(page, "Subscription *", `#${subscription.id}`);
 
   await expect(page.getByText(/in a free trial until/)).toBeVisible();
   await expect(page.getByLabel(/Period start/)).toHaveValue(

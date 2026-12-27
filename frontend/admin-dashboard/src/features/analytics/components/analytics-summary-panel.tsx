@@ -14,7 +14,7 @@ import type {
   RevenueAction,
   RevenueActionSeverity,
 } from "@/features/revenue-actions/types";
-import { formatMoney } from "@/lib/formatters";
+import { formatMoney } from "@/lib/money";
 
 const numberFormatter = new Intl.NumberFormat("en-US");
 
@@ -72,6 +72,7 @@ const secondaryGroups: Array<{
       },
       { key: "pastDueSubscriptions", label: "Past due", tone: "warning" },
       { key: "suspendedSubscriptions", label: "Suspended", tone: "warning" },
+      { key: "upcomingSubscriptions", label: "Not started yet" },
     ],
   },
   {

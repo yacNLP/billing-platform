@@ -1,29 +1,14 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useState } from "react";
 
-import { useGetCustomersQuery } from "@/features/customers/customers-api";
 import { useCreateInvoiceMutation } from "@/features/invoices/invoices-api";
-import { useGetPlansQuery } from "@/features/plans/plans-api";
-import { useGetSubscriptionsQuery } from "@/features/subscriptions/subscriptions-api";
+import { SubscriptionSelect } from "@/features/subscriptions/components/subscription-select";
 import { isInTrial } from "@/features/subscriptions/trial";
-import { formatDate, formatMoney } from "@/lib/formatters";
-
-function toMinorUnits(amountInput: string): number | null {
-  const normalized = amountInput.trim().replace(",", ".");
-
-  if (!normalized) {
-    return null;
-  }
-
-  const parsed = Number(normalized);
-
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return null;
-  }
-
-  return Math.round(parsed * 100);
-}
+import type { Subscription } from "@/features/subscriptions/types";
+import { getErrorMessage } from "@/lib/api-error";
+import { formatDate } from "@/lib/formatters";
+import { formatMoney, toAmountInput, toMinorUnits } from "@/lib/money";
 
 function toIsoDateString(dateValue: string): string | undefined {
   if (!dateValue) {
@@ -57,78 +42,33 @@ export function CreateInvoiceForm({
   isEmbedded = false,
   onCreated,
 }: CreateInvoiceFormProps) {
-  const [customerId, setCustomerId] = useState("");
-  const [subscriptionId, setSubscriptionId] = useState("");
+  const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [amountDue, setAmountDue] = useState("");
-  const [currency, setCurrency] = useState("EUR");
   const [periodStart, setPeriodStart] = useState("");
   const [periodEnd, setPeriodEnd] = useState("");
   const [issuedAt, setIssuedAt] = useState("");
   const [dueAt, setDueAt] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [createInvoice, { isLoading, isSuccess }] = useCreateInvoiceMutation();
-  const {
-    data: customers,
-    isLoading: isLoadingCustomers,
-    error: customersError,
-  } = useGetCustomersQuery({ page: 1, pageSize: 100 });
-  const {
-    data: subscriptions,
-    isLoading: isLoadingSubscriptions,
-    error: subscriptionsError,
-  } = useGetSubscriptionsQuery({ page: 1, pageSize: 100 });
-  const {
-    data: plans,
-    isLoading: isLoadingPlans,
-    error: plansError,
-  } = useGetPlansQuery({ page: 1, pageSize: 100 });
-
-  const billedSubscriptions = useMemo(
-    () =>
-      (subscriptions?.data || []).filter(
-        // A past due subscription keeps its service, so it is still billed.
-        ({ status }) => status === "ACTIVE" || status === "PAST_DUE",
-      ),
-    [subscriptions],
-  );
-  const selectedSubscription = useMemo(
-    () =>
-      billedSubscriptions.find(
-        (subscription) => subscription.id === Number(subscriptionId),
-      ),
-    [billedSubscriptions, subscriptionId],
-  );
-  const selectedCustomer = useMemo(
-    () => customers?.data.find((customer) => customer.id === Number(customerId)),
-    [customerId, customers],
-  );
-  const selectedPlan = useMemo(
-    () => plans?.data.find((plan) => plan.id === selectedSubscription?.planId),
-    [plans, selectedSubscription],
-  );
-  const amountInMinorUnits = useMemo(() => toMinorUnits(amountDue), [amountDue]);
+  // An invoice is always in the currency of its subscription.
+  const currency = subscription?.currencySnapshot ?? "";
+  const amountInMinorUnits = toMinorUnits(amountDue, currency);
   const hasManualAmountAdjustment =
-    selectedSubscription !== undefined &&
+    subscription !== null &&
     amountInMinorUnits !== null &&
-    amountInMinorUnits !== selectedSubscription.amountSnapshot;
+    amountInMinorUnits !== subscription.amountSnapshot;
   const hasManualPeriodAdjustment =
-    selectedSubscription !== undefined &&
+    subscription !== null &&
     periodStart !== "" &&
     periodEnd !== "" &&
-    (periodStart !== toDateInputValue(selectedSubscription.currentPeriodStart) ||
-      periodEnd !== toDateInputValue(selectedSubscription.currentPeriodEnd));
+    (periodStart !== toDateInputValue(subscription.currentPeriodStart) ||
+      periodEnd !== toDateInputValue(subscription.currentPeriodEnd));
 
-  function handleSubscriptionChange(nextSubscriptionId: string) {
-    setSubscriptionId(nextSubscriptionId);
-
-    const subscription = billedSubscriptions.find(
-      (item) => item.id === Number(nextSubscriptionId),
-    );
+  function handleSubscriptionChange(subscription: Subscription | null) {
+    setSubscription(subscription);
 
     if (!subscription) {
-      setCustomerId("");
       setAmountDue("");
-      setCurrency("EUR");
       setPeriodStart("");
       setPeriodEnd("");
       setIssuedAt("");
@@ -136,9 +76,9 @@ export function CreateInvoiceForm({
       return;
     }
 
-    setCustomerId(String(subscription.customerId));
-    setAmountDue((subscription.amountSnapshot / 100).toFixed(2));
-    setCurrency(subscription.currencySnapshot);
+    setAmountDue(
+      toAmountInput(subscription.amountSnapshot, subscription.currencySnapshot),
+    );
     // A free trial cannot be billed: only what follows it can.
     setPeriodStart(
       toDateInputValue(
@@ -160,21 +100,12 @@ export function CreateInvoiceForm({
     event.preventDefault();
     setErrorMessage(null);
 
-    const parsedCustomerId = Number(customerId);
-    const parsedSubscriptionId = Number(subscriptionId);
-    const amountInMinorUnits = toMinorUnits(amountDue);
     const periodStartIso = toIsoDateString(periodStart);
     const periodEndIso = toIsoDateString(periodEnd);
     const issuedAtIso = toIsoDateString(issuedAt);
     const dueAtIso = toIsoDateString(dueAt);
-    const normalizedCurrency = currency.trim().toUpperCase();
 
-    if (!Number.isInteger(parsedCustomerId) || parsedCustomerId <= 0) {
-      setErrorMessage("Please select a customer.");
-      return;
-    }
-
-    if (!Number.isInteger(parsedSubscriptionId) || parsedSubscriptionId <= 0) {
+    if (!subscription) {
       setErrorMessage("Please select a subscription.");
       return;
     }
@@ -204,27 +135,25 @@ export function CreateInvoiceForm({
 
     try {
       await createInvoice({
-        subscriptionId: parsedSubscriptionId,
-        customerId: parsedCustomerId,
+        subscriptionId: subscription.id,
+        customerId: subscription.customerId,
         amountDue: amountInMinorUnits,
-        currency: normalizedCurrency || undefined,
+        currency,
         periodStart: periodStartIso,
         periodEnd: periodEndIso,
         issuedAt: issuedAtIso,
         dueAt: dueAtIso,
       }).unwrap();
 
-      setCustomerId("");
-      setSubscriptionId("");
+      setSubscription(null);
       setAmountDue("");
-      setCurrency("EUR");
       setPeriodStart("");
       setPeriodEnd("");
       setIssuedAt("");
       setDueAt("");
       onCreated?.();
-    } catch {
-      setErrorMessage("Unable to create invoice.");
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error, "Unable to create invoice."));
     }
   }
 
@@ -243,68 +172,29 @@ export function CreateInvoiceForm({
       ) : null}
 
       <form className={isEmbedded ? "space-y-4" : "mt-6 space-y-4"} onSubmit={handleSubmit}>
-          <div className="grid gap-4">
-            <div className="space-y-2">
-              <label
-                className="text-sm font-medium text-slate-700"
-                htmlFor="invoice-subscription"
-              >
-                Subscription *
-              </label>
-              <select
-                className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
-                disabled={isLoading || isLoadingSubscriptions || isLoadingPlans}
-                id="invoice-subscription"
-                onChange={(event) => handleSubscriptionChange(event.target.value)}
-                required
-                value={subscriptionId}
-              >
-                <option value="">
-                  {isLoadingSubscriptions
-                    ? "Loading subscriptions..."
-                    : "Select a subscription"}
-                </option>
-                {billedSubscriptions.map((subscription) => {
-                  const customer = customers?.data.find(
-                    (item) => item.id === subscription.customerId,
-                  );
-                  const plan = plans?.data.find(
-                    (item) => item.id === subscription.planId,
-                  );
+          <SubscriptionSelect
+            disabled={isLoading}
+            id="invoice-subscription"
+            label="Subscription *"
+            onChange={handleSubscriptionChange}
+            placeholder="Search by customer, plan or number"
+            required
+            // A past due subscription keeps its service, so it is still billed.
+            status="ACTIVE,PAST_DUE"
+            value={subscription}
+          />
 
-                  return (
-                    <option key={subscription.id} value={subscription.id}>
-                      Subscription #{subscription.id} ·{" "}
-                      {customer?.name ?? `Customer ${subscription.customerId}`} ·{" "}
-                      {plan
-                        ? `${plan.name} / ${plan.code}`
-                        : `Plan ${subscription.planId}`}{" "}
-                      ·{" "}
-                      {formatMoney(
-                        subscription.amountSnapshot,
-                        subscription.currencySnapshot,
-                      )}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-          </div>
-
-          {selectedSubscription && selectedCustomer ? (
+          {subscription ? (
             <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
               <div className="space-y-2">
                 <p className="text-sm font-medium uppercase tracking-[0.2em] text-[var(--color-accent)]">
                   Summary
                 </p>
                 <h3 className="text-xl font-semibold tracking-tight text-slate-950">
-                  Invoice for {selectedCustomer.name}
+                  Invoice for {subscription.customer.name}
                 </h3>
                 <p className="text-sm leading-6 text-slate-600">
-                  Plan:{" "}
-                  {selectedPlan
-                    ? `${selectedPlan.name} / ${selectedPlan.code}`
-                    : `Plan ${selectedSubscription.planId}`}
+                  Plan: {subscription.plan.name} / {subscription.plan.code}
                 </p>
               </div>
 
@@ -337,7 +227,7 @@ export function CreateInvoiceForm({
                 </div>
                 <div>
                   <dt className="font-medium text-slate-500">Customer email</dt>
-                  <dd>{selectedCustomer.email}</dd>
+                  <dd>{subscription.customer.email}</dd>
                 </div>
               </dl>
             </section>
@@ -383,12 +273,8 @@ export function CreateInvoiceForm({
                 </label>
                 <input
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm uppercase text-slate-950 outline-none transition focus:border-slate-400"
-                  disabled={isLoading}
+                  disabled
                   id="invoice-currency"
-                  maxLength={3}
-                  onChange={(event) =>
-                    setCurrency(event.target.value.toUpperCase())
-                  }
                   type="text"
                   value={currency}
                 />
@@ -399,8 +285,8 @@ export function CreateInvoiceForm({
               <p className="mt-4 rounded-[1.25rem] border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
                 This amount differs from the selected subscription price (
                 {formatMoney(
-                  selectedSubscription.amountSnapshot,
-                  selectedSubscription.currencySnapshot,
+                  subscription.amountSnapshot,
+                  subscription.currencySnapshot,
                 )}
                 ). Keep this only for a manual invoice adjustment.
               </p>
@@ -444,10 +330,10 @@ export function CreateInvoiceForm({
               </div>
             </div>
 
-            {selectedSubscription && isInTrial(selectedSubscription) ? (
+            {subscription && isInTrial(subscription) ? (
               <p className="mt-4 rounded-[1.25rem] border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
                 This subscription is in a free trial until{" "}
-                {formatDate(selectedSubscription.trialEnd)}. The trial cannot be
+                {formatDate(subscription.trialEnd)}. The trial cannot be
                 billed, and the first paid period is invoiced automatically.
               </p>
             ) : null}
@@ -497,12 +383,6 @@ export function CreateInvoiceForm({
             </div>
           </section>
 
-          {customersError || subscriptionsError || plansError ? (
-            <p className="text-sm text-red-600" role="alert">
-              Unable to load customers, subscriptions, or plans.
-            </p>
-          ) : null}
-
           {errorMessage ? (
             <p className="text-sm text-red-600" role="alert">
               {errorMessage}
@@ -517,12 +397,7 @@ export function CreateInvoiceForm({
 
           <button
             className="rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={
-              isLoading ||
-              isLoadingCustomers ||
-              isLoadingSubscriptions ||
-              isLoadingPlans
-            }
+            disabled={isLoading}
             type="submit"
           >
             {isLoading ? "Creating..." : "Create invoice"}

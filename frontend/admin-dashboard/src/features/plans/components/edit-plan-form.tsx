@@ -4,28 +4,10 @@ import { FormEvent, useState } from "react";
 
 import { useUpdatePlanMutation } from "@/features/plans/plans-api";
 import type { BillingInterval, Plan } from "@/features/plans/types";
+import { getErrorMessage } from "@/lib/api-error";
+import { toAmountInput, toMinorUnits } from "@/lib/money";
 
 const intervalOptions: BillingInterval[] = ["DAY", "WEEK", "MONTH", "YEAR"];
-
-function toMinorUnits(priceInput: string): number | null {
-  const normalized = priceInput.trim().replace(",", ".");
-
-  if (!normalized) {
-    return null;
-  }
-
-  const parsed = Number(normalized);
-
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return null;
-  }
-
-  return Math.round(parsed * 100);
-}
-
-function toDisplayPrice(amount: number): string {
-  return (amount / 100).toFixed(2);
-}
 
 type EditPlanFormProps = {
   plan: Plan;
@@ -41,8 +23,7 @@ export function EditPlanForm({
   const [code, setCode] = useState(plan.code);
   const [name, setName] = useState(plan.name);
   const [description, setDescription] = useState(plan.description || "");
-  const [price, setPrice] = useState(toDisplayPrice(plan.amount));
-  const [currency, setCurrency] = useState(plan.currency);
+  const [price, setPrice] = useState(toAmountInput(plan.amount, plan.currency));
   const [interval, setInterval] = useState<BillingInterval>(plan.interval);
   const [intervalCount, setIntervalCount] = useState(String(plan.intervalCount));
   const [trialDays, setTrialDays] = useState(String(plan.trialDays));
@@ -58,7 +39,7 @@ export function EditPlanForm({
 
     const parsedIntervalCount = Number(intervalCount);
     const parsedTrialDays = Number(trialDays);
-    const amountInMinorUnits = toMinorUnits(price);
+    const amountInMinorUnits = toMinorUnits(price, plan.currency);
 
     if (!Number.isInteger(parsedIntervalCount) || parsedIntervalCount < 1) {
       setErrorMessage("Interval count must be at least 1.");
@@ -82,7 +63,6 @@ export function EditPlanForm({
         name: name.trim(),
         description: description.trim() || undefined,
         amount: amountInMinorUnits,
-        currency: currency.trim().toUpperCase(),
         interval,
         intervalCount: parsedIntervalCount,
         trialDays: parsedTrialDays,
@@ -91,8 +71,8 @@ export function EditPlanForm({
 
       setSuccessMessage("Plan updated.");
       onUpdated?.();
-    } catch {
-      setErrorMessage("Unable to update plan.");
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error, "Unable to update plan."));
     }
   }
 
@@ -185,13 +165,10 @@ export function EditPlanForm({
             </label>
             <input
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm uppercase text-slate-950 outline-none transition focus:border-slate-400"
+              disabled
               id="edit-plan-currency"
-              maxLength={3}
-              name="currency"
-              onChange={(event) => setCurrency(event.target.value.toUpperCase())}
-              required
               type="text"
-              value={currency}
+              value={plan.currency}
             />
           </div>
 

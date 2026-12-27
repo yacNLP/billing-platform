@@ -243,14 +243,14 @@ export function CustomersList({ action }: CustomersListProps) {
               <div className="space-y-1.5">
                 <label
                   className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-                  htmlFor="customer-search"
+                  htmlFor="filter-customer-search"
                 >
                   Search
                 </label>
                 <input
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
                   defaultValue={queryParams.search ?? ""}
-                  id="customer-search"
+                  id="filter-customer-search"
                   name="search"
                   placeholder="Name or email"
                   type="search"
@@ -260,14 +260,14 @@ export function CustomersList({ action }: CustomersListProps) {
               <div className="space-y-1.5">
                 <label
                   className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-                  htmlFor="customer-sort-by"
+                  htmlFor="filter-customer-sort-by"
                 >
                   Sort by
                 </label>
                 <select
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
                   defaultValue={queryParams.sortBy ?? ""}
-                  id="customer-sort-by"
+                  id="filter-customer-sort-by"
                   name="sortBy"
                 >
                   <option value="">Default</option>
@@ -280,14 +280,14 @@ export function CustomersList({ action }: CustomersListProps) {
               <div className="space-y-1.5">
                 <label
                   className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-                  htmlFor="customer-order"
+                  htmlFor="filter-customer-order"
                 >
                   Order
                 </label>
                 <select
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
                   defaultValue={queryParams.order ?? ""}
-                  id="customer-order"
+                  id="filter-customer-order"
                   name="order"
                 >
                   <option value="">Default</option>
@@ -299,14 +299,14 @@ export function CustomersList({ action }: CustomersListProps) {
               <div className="space-y-1.5">
                 <label
                   className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-                  htmlFor="customer-page-size"
+                  htmlFor="filter-customer-page-size"
                 >
                   Page size
                 </label>
                 <select
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
                   defaultValue={String(queryParams.pageSize ?? 10)}
-                  id="customer-page-size"
+                  id="filter-customer-page-size"
                   name="pageSize"
                 >
                   {pageSizeOptions.map((option) => (
@@ -349,7 +349,7 @@ export function CustomersList({ action }: CustomersListProps) {
         ) : null}
 
         <div className="mt-8 overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-white">
-          <div className="hidden grid-cols-[minmax(220px,1.2fr)_minmax(260px,1.3fr)_minmax(150px,0.8fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 xl:grid">
+          <div className="hidden gap-4 grid-cols-[minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,0.8fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 xl:grid">
             <span>Customer</span>
             <span>Email</span>
             <span>Created</span>
@@ -362,7 +362,7 @@ export function CustomersList({ action }: CustomersListProps) {
               className="bg-white px-5 py-4 transition hover:bg-slate-50/80"
               key={customer.id}
             >
-              <div className="grid gap-4 xl:grid-cols-[minmax(220px,1.2fr)_minmax(260px,1.3fr)_minmax(150px,0.8fr)_110px] xl:items-center">
+              <div className="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,0.8fr)_110px] xl:items-center">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-slate-950">
                     {customer.name}

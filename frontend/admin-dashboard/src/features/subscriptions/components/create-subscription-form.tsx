@@ -1,18 +1,21 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useState } from "react";
 
-import { useGetCustomersQuery } from "@/features/customers/customers-api";
-import { useGetPlansQuery } from "@/features/plans/plans-api";
-import type { BillingInterval } from "@/features/plans/types";
-import { useGetProductsQuery } from "@/features/products/products-api";
+import { CustomerSelect } from "@/features/customers/components/customer-select";
+import type { CustomerSummary } from "@/features/customers/types";
+import { PlanSelect } from "@/features/plans/components/plan-select";
+import { formatPricing } from "@/features/plans/pricing";
+import type { Plan } from "@/features/plans/types";
+import { ProductSelect } from "@/features/products/components/product-select";
+import type { Product } from "@/features/products/types";
 import { ReplacementNotice } from "@/features/subscriptions/components/replacement-notice";
 import {
   useCreateSubscriptionMutation,
   useGetReplacementPreviewQuery,
 } from "@/features/subscriptions/subscriptions-api";
 import { getErrorMessage } from "@/lib/api-error";
-import { formatDate, formatMoney } from "@/lib/formatters";
+import { formatDate } from "@/lib/formatters";
 
 function toIsoDateString(dateValue: string): string | undefined {
   if (!dateValue) {
@@ -20,23 +23,6 @@ function toIsoDateString(dateValue: string): string | undefined {
   }
 
   return new Date(`${dateValue}T00:00:00.000Z`).toISOString();
-}
-
-const intervalLabelMap: Record<BillingInterval, string> = {
-  DAY: "day",
-  WEEK: "week",
-  MONTH: "month",
-  YEAR: "year",
-};
-
-function formatInterval(interval: BillingInterval, intervalCount: number): string {
-  const label = intervalLabelMap[interval];
-
-  if (intervalCount === 1) {
-    return label;
-  }
-
-  return `${intervalCount} ${label}s`;
 }
 
 type CreateSubscriptionFormProps = {
@@ -48,9 +34,9 @@ export function CreateSubscriptionForm({
   isEmbedded = false,
   onCreated,
 }: CreateSubscriptionFormProps) {
-  const [customerId, setCustomerId] = useState("");
-  const [productId, setProductId] = useState("");
-  const [planId, setPlanId] = useState("");
+  const [customer, setCustomer] = useState<CustomerSummary | null>(null);
+  const [product, setProduct] = useState<Product | null>(null);
+  const [plan, setPlan] = useState<Plan | null>(null);
   const [startDate, setStartDate] = useState("");
   const [cancelAtPeriodEnd, setCancelAtPeriodEnd] = useState(false);
   // The confirmation that was accepted: any change has to be accepted again.
@@ -61,28 +47,12 @@ export function CreateSubscriptionForm({
   const [createSubscription, { isLoading, isSuccess }] =
     useCreateSubscriptionMutation();
   const {
-    data: customers,
-    isLoading: isLoadingCustomers,
-    error: customersError,
-  } = useGetCustomersQuery({ page: 1, pageSize: 100 });
-  const {
-    data: plans,
-    isLoading: isLoadingPlans,
-    error: plansError,
-  } = useGetPlansQuery({ page: 1, pageSize: 100, active: "true" });
-  const {
-    data: products,
-    isLoading: isLoadingProducts,
-    error: productsError,
-  } = useGetProductsQuery({ page: 1, pageSize: 100, isActive: "true" });
-
-  const {
     currentData: replacement,
     error: replacementError,
     isFetching: isLoadingReplacement,
     refetch: refetchReplacement,
-  } = useGetReplacementPreviewQuery(Number(customerId), {
-    skip: !customerId,
+  } = useGetReplacementPreviewQuery(customer?.id ?? 0, {
+    skip: !customer,
     refetchOnMountOrArgChange: true,
   });
   const replacementConfirmation = replacement?.confirmation ?? null;
@@ -90,43 +60,16 @@ export function CreateSubscriptionForm({
     replacementConfirmation !== null &&
     replacementConfirmation !== confirmedReplacement;
 
-  const activeProducts = useMemo(() => products?.data || [], [products]);
-  const activePlans = useMemo(() => plans?.data || [], [plans]);
-  const filteredPlans = useMemo(() => {
-    const parsedProductId = Number(productId);
-
-    if (!Number.isInteger(parsedProductId) || parsedProductId <= 0) {
-      return [];
-    }
-
-    return activePlans.filter((plan) => plan.productId === parsedProductId);
-  }, [activePlans, productId]);
-  const selectedCustomer = useMemo(
-    () => customers?.data.find((customer) => customer.id === Number(customerId)),
-    [customerId, customers],
-  );
-  const selectedProduct = useMemo(
-    () => activeProducts.find((product) => product.id === Number(productId)),
-    [activeProducts, productId],
-  );
-  const selectedPlan = useMemo(
-    () => activePlans.find((plan) => plan.id === Number(planId)),
-    [activePlans, planId],
-  );
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
 
-    const parsedCustomerId = Number(customerId);
-    const parsedPlanId = Number(planId);
-
-    if (!Number.isInteger(parsedCustomerId) || parsedCustomerId <= 0) {
+    if (!customer) {
       setErrorMessage("Please select a customer.");
       return;
     }
 
-    if (!Number.isInteger(parsedPlanId) || parsedPlanId <= 0) {
+    if (!plan) {
       setErrorMessage("Please select a plan.");
       return;
     }
@@ -138,16 +81,16 @@ export function CreateSubscriptionForm({
 
     try {
       await createSubscription({
-        customerId: parsedCustomerId,
-        planId: parsedPlanId,
+        customerId: customer.id,
+        planId: plan.id,
         startDate: toIsoDateString(startDate),
         cancelAtPeriodEnd,
         ...(replacementConfirmation ? { replacementConfirmation } : {}),
       }).unwrap();
 
-      setCustomerId("");
-      setProductId("");
-      setPlanId("");
+      setCustomer(null);
+      setProduct(null);
+      setPlan(null);
       setStartDate("");
       setCancelAtPeriodEnd(false);
       onCreated?.();
@@ -173,95 +116,45 @@ export function CreateSubscriptionForm({
       ) : null}
 
       <form className={isEmbedded ? "space-y-4" : "mt-6 space-y-4"} onSubmit={handleSubmit}>
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="space-y-2">
-              <label
-                className="text-sm font-medium text-slate-700"
-                htmlFor="subscription-customer"
-              >
-                Customer *
-              </label>
-              <select
-                className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
-                disabled={isLoading || isLoadingCustomers}
-                id="subscription-customer"
-                name="customerId"
-                onChange={(event) => setCustomerId(event.target.value)}
-                required
-                value={customerId}
-              >
-                <option value="">
-                  {isLoadingCustomers ? "Loading customers..." : "Select a customer"}
-                </option>
-                {(customers?.data || []).map((customer) => (
-                  <option key={customer.id} value={customer.id}>
-                    {customer.name} · {customer.email}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <CustomerSelect
+            disabled={isLoading}
+            id="subscription-customer"
+            label="Customer *"
+            onChange={setCustomer}
+            placeholder="Search by name or email"
+            required
+            value={customer}
+          />
 
-            <div className="space-y-2">
-              <label
-                className="text-sm font-medium text-slate-700"
-                htmlFor="subscription-product"
-              >
-                Product *
-              </label>
-              <select
-                className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
-                disabled={isLoading || isLoadingProducts}
-                id="subscription-product"
-                name="productId"
-                onChange={(event) => {
-                  setProductId(event.target.value);
-                  setPlanId("");
-                }}
-                required
-                value={productId}
-              >
-                <option value="">
-                  {isLoadingProducts ? "Loading products..." : "Select a product"}
-                </option>
-                {activeProducts.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <ProductSelect
+              disabled={isLoading}
+              id="subscription-product"
+              label="Product *"
+              onChange={(nextProduct) => {
+                setProduct(nextProduct);
+                setPlan(null);
+              }}
+              placeholder="Search a product"
+              required
+              value={product}
+            />
 
-            <div className="space-y-2">
-              <label
-                className="text-sm font-medium text-slate-700"
-                htmlFor="subscription-plan"
-              >
-                Plan *
-              </label>
-              <select
-                className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
-                disabled={isLoading || isLoadingPlans || !productId}
-                id="subscription-plan"
-                name="planId"
-                onChange={(event) => setPlanId(event.target.value)}
-                required
-                value={planId}
-              >
-                <option value="">
-                  {isLoadingPlans
-                    ? "Loading plans..."
-                    : productId
-                      ? "Select an active plan"
-                      : "Select a product first"}
-                </option>
-                {filteredPlans.map((plan) => (
-                  <option key={plan.id} value={plan.id}>
-                    {plan.name} · {formatMoney(plan.amount, plan.currency)} /{" "}
-                    {formatInterval(plan.interval, plan.intervalCount)}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <PlanSelect
+              disabled={isLoading || !product}
+              id="subscription-plan"
+              isActiveOnly
+              // Another product has other plans: starts from a new search.
+              key={product?.id}
+              label="Plan *"
+              onChange={setPlan}
+              placeholder={
+                product ? "Search an active plan" : "Select a product first"
+              }
+              productId={product?.id}
+              required
+              value={plan}
+            />
           </div>
 
           <div className="space-y-2">
@@ -293,22 +186,17 @@ export function CreateSubscriptionForm({
             Do not renew after first period
           </label>
 
-          {selectedCustomer && selectedProduct && selectedPlan ? (
+          {customer && product && plan ? (
             <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
               <div className="space-y-2">
                 <p className="text-sm font-medium uppercase tracking-[0.2em] text-[var(--color-accent)]">
                   Summary
                 </p>
                 <h3 className="text-xl font-semibold tracking-tight text-slate-950">
-                  {selectedCustomer.name} will subscribe to {selectedProduct.name}
+                  {customer.name} will subscribe to {product.name}
                 </h3>
                 <p className="text-sm leading-6 text-slate-600">
-                  Plan: {selectedPlan.name} ·{" "}
-                  {formatMoney(selectedPlan.amount, selectedPlan.currency)} /{" "}
-                  {formatInterval(
-                    selectedPlan.interval,
-                    selectedPlan.intervalCount,
-                  )}
+                  Plan: {plan.name} · {formatPricing(plan)}
                 </p>
               </div>
 
@@ -324,9 +212,11 @@ export function CreateSubscriptionForm({
                 <div>
                   <dt className="font-medium text-slate-500">First invoice</dt>
                   <dd>
-                    {selectedPlan.trialDays > 0
-                      ? `After the ${selectedPlan.trialDays}-day free trial`
-                      : "Generated automatically"}
+                    {plan.trialDays > 0
+                      ? `After the ${plan.trialDays}-day free trial`
+                      : startDate > new Date().toISOString().slice(0, 10)
+                        ? "On the start date"
+                        : "Generated automatically"}
                   </dd>
                 </div>
                 <div>
@@ -361,12 +251,6 @@ export function CreateSubscriptionForm({
             </p>
           ) : null}
 
-          {customersError || productsError || plansError ? (
-            <p className="text-sm text-red-600" role="alert">
-              Unable to load customers, products, or plans.
-            </p>
-          ) : null}
-
           {errorMessage ? (
             <p className="text-sm text-red-600" role="alert">
               {errorMessage}
@@ -381,13 +265,7 @@ export function CreateSubscriptionForm({
 
           <button
             className="rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={
-              isLoading ||
-              isLoadingCustomers ||
-              isLoadingProducts ||
-              isLoadingPlans ||
-              isLoadingReplacement
-            }
+            disabled={isLoading || isLoadingReplacement}
             type="submit"
           >
             {isLoading ? "Creating..." : "Create subscription"}

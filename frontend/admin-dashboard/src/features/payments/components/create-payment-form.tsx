@@ -1,31 +1,14 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useState } from "react";
 
-import { useGetCustomersQuery } from "@/features/customers/customers-api";
-import { useGetInvoicesQuery } from "@/features/invoices/invoices-api";
-import {
-  useCreatePaymentMutation,
-  useGetPaymentsQuery,
-} from "@/features/payments/payments-api";
+import { InvoiceSelect } from "@/features/invoices/components/invoice-select";
+import type { Invoice } from "@/features/invoices/types";
+import { useCreatePaymentMutation } from "@/features/payments/payments-api";
 import type { PaymentStatus } from "@/features/payments/types";
-import { formatDate, formatMoney } from "@/lib/formatters";
-
-function toMinorUnits(amountInput: string): number | null {
-  const normalized = amountInput.trim().replace(",", ".");
-
-  if (!normalized) {
-    return null;
-  }
-
-  const parsed = Number(normalized);
-
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return null;
-  }
-
-  return Math.round(parsed * 100);
-}
+import { getErrorMessage } from "@/lib/api-error";
+import { formatDate } from "@/lib/formatters";
+import { formatMoney, toAmountInput } from "@/lib/money";
 
 function toIsoDateString(dateValue: string): string | undefined {
   if (!dateValue) {
@@ -48,76 +31,19 @@ export function CreatePaymentForm({
   isEmbedded = false,
   onCreated,
 }: CreatePaymentFormProps) {
-  const [invoiceId, setInvoiceId] = useState("");
-  const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState("");
+  const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [status, setStatus] = useState<PaymentStatus>("SUCCESS");
   const [paidAt, setPaidAt] = useState("");
   const [failureReason, setFailureReason] = useState("");
-  const [provider, setProvider] = useState("stripe");
+  const [provider, setProvider] = useState("");
   const [providerReference, setProviderReference] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [createPayment, { isLoading, isSuccess }] = useCreatePaymentMutation();
-  const {
-    data: invoices,
-    isLoading: isLoadingInvoices,
-    error: invoicesError,
-  } = useGetInvoicesQuery({ page: 1, pageSize: 100 });
-  const {
-    data: customers,
-    isLoading: isLoadingCustomers,
-    error: customersError,
-  } = useGetCustomersQuery({ page: 1, pageSize: 100 });
-  const {
-    data: payments,
-    isLoading: isLoadingPayments,
-    error: paymentsError,
-  } = useGetPaymentsQuery({ page: 1, pageSize: 100 });
-
-  const payableInvoices = useMemo(() => {
-    const usedInvoiceIds = new Set(
-      (payments?.data || [])
-        .filter((payment) => payment.status === "SUCCESS")
-        .map((payment) => payment.invoiceId),
+  function handleInvoiceChange(nextInvoice: Invoice | null) {
+    setInvoice(nextInvoice);
+    setPaidAt(
+      nextInvoice && status === "SUCCESS" ? getTodayInputValue() : "",
     );
-
-    return (invoices?.data || []).filter(
-      (invoice) =>
-        (invoice.status === "ISSUED" || invoice.status === "OVERDUE") &&
-        !usedInvoiceIds.has(invoice.id),
-    );
-  }, [invoices, payments]);
-
-  const selectedInvoice = useMemo(
-    () => payableInvoices.find((invoice) => invoice.id === Number(invoiceId)),
-    [invoiceId, payableInvoices],
-  );
-  const selectedCustomer = useMemo(
-    () =>
-      customers?.data.find((customer) => customer.id === selectedInvoice?.customerId),
-    [customers, selectedInvoice],
-  );
-
-  function handleInvoiceChange(nextInvoiceId: string) {
-    setInvoiceId(nextInvoiceId);
-
-    const invoice = payableInvoices.find(
-      (item) => item.id === Number(nextInvoiceId),
-    );
-
-    if (!invoice) {
-      setAmount("");
-      setCurrency("");
-      setPaidAt("");
-      return;
-    }
-
-    setAmount((invoice.amountDue / 100).toFixed(2));
-    setCurrency(invoice.currency);
-
-    if (status === "SUCCESS") {
-      setPaidAt(getTodayInputValue());
-    }
   }
 
   function handleStatusChange(nextStatus: PaymentStatus) {
@@ -136,26 +62,13 @@ export function CreatePaymentForm({
     event.preventDefault();
     setErrorMessage(null);
 
-    const parsedInvoiceId = Number(invoiceId);
-    const amountInMinorUnits = toMinorUnits(amount);
-    const normalizedCurrency = currency.trim().toUpperCase();
     const paidAtIso = toIsoDateString(paidAt);
     const normalizedFailureReason = failureReason.trim();
     const normalizedProvider = provider.trim();
     const normalizedProviderReference = providerReference.trim();
 
-    if (!Number.isInteger(parsedInvoiceId) || parsedInvoiceId <= 0) {
+    if (!invoice) {
       setErrorMessage("Please select an invoice.");
-      return;
-    }
-
-    if (amountInMinorUnits === null) {
-      setErrorMessage("Please enter a valid amount.");
-      return;
-    }
-
-    if (!normalizedCurrency) {
-      setErrorMessage("Please provide a valid currency.");
       return;
     }
 
@@ -171,9 +84,9 @@ export function CreatePaymentForm({
 
     try {
       await createPayment({
-        invoiceId: parsedInvoiceId,
-        amount: amountInMinorUnits,
-        currency: normalizedCurrency,
+        invoiceId: invoice.id,
+        amount: invoice.amountDue,
+        currency: invoice.currency,
         status,
         paidAt: status === "SUCCESS" ? paidAtIso : undefined,
         failureReason:
@@ -182,17 +95,15 @@ export function CreatePaymentForm({
         providerReference: normalizedProviderReference || undefined,
       }).unwrap();
 
-      setInvoiceId("");
-      setAmount("");
-      setCurrency("");
+      setInvoice(null);
       setStatus("SUCCESS");
       setPaidAt("");
       setFailureReason("");
-      setProvider("stripe");
+      setProvider("");
       setProviderReference("");
       onCreated?.();
-    } catch {
-      setErrorMessage("Unable to create payment.");
+    } catch (error) {
+      setErrorMessage(getErrorMessage(error, "Unable to create payment."));
     }
   }
 
@@ -211,87 +122,57 @@ export function CreatePaymentForm({
       ) : null}
 
       <form className={isEmbedded ? "space-y-4" : "mt-6 space-y-4"} onSubmit={handleSubmit}>
-          <div className="space-y-2">
-            <label
-              className="text-sm font-medium text-slate-700"
-              htmlFor="payment-invoice"
-            >
-              Invoice *
-            </label>
-            <select
-              className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
-              disabled={
-                isLoading ||
-                isLoadingInvoices ||
-                isLoadingCustomers ||
-                isLoadingPayments
-              }
-              id="payment-invoice"
-              onChange={(event) => handleInvoiceChange(event.target.value)}
-              required
-              value={invoiceId}
-            >
-              <option value="">
-                {isLoadingInvoices ? "Loading invoices..." : "Select an invoice"}
-              </option>
-              {payableInvoices.map((invoice) => {
-                const customer = customers?.data.find(
-                  (item) => item.id === invoice.customerId,
-                );
+          <InvoiceSelect
+            disabled={isLoading}
+            id="payment-invoice"
+            label="Invoice *"
+            onChange={handleInvoiceChange}
+            placeholder="Search by number or customer"
+            required
+            status="ISSUED,OVERDUE"
+            value={invoice}
+          />
 
-                return (
-                  <option key={invoice.id} value={invoice.id}>
-                    {invoice.invoiceNumber} ·{" "}
-                    {customer?.name ?? `Customer ${invoice.customerId}`} ·{" "}
-                    {invoice.status} · {formatMoney(invoice.amountDue, invoice.currency)}
-                  </option>
-                );
-              })}
-            </select>
-          </div>
-
-          {selectedInvoice ? (
+          {invoice ? (
             <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
               <div className="space-y-2">
                 <p className="text-sm font-medium uppercase tracking-[0.2em] text-[var(--color-accent)]">
                   Summary
                 </p>
                 <h3 className="text-xl font-semibold tracking-tight text-slate-950">
-                  Payment for {selectedInvoice.invoiceNumber}
+                  Payment for {invoice.invoiceNumber}
                 </h3>
                 <p className="text-sm leading-6 text-slate-600">
-                  {selectedCustomer
-                    ? `${selectedCustomer.name} · ${selectedCustomer.email}`
-                    : `Customer ${selectedInvoice.customerId}`}
+                  {invoice.customer.name} · {invoice.customer.email}
                 </p>
               </div>
 
               <dl className="mt-4 grid gap-3 text-sm text-slate-600 md:grid-cols-4">
                 <div>
                   <dt className="font-medium text-slate-500">Invoice status</dt>
-                  <dd>{selectedInvoice.status}</dd>
+                  <dd>{invoice.status}</dd>
                 </div>
                 <div>
                   <dt className="font-medium text-slate-500">Amount due</dt>
                   <dd>
-                    {formatMoney(selectedInvoice.amountDue, selectedInvoice.currency)}
+                    {formatMoney(invoice.amountDue, invoice.currency)}
                   </dd>
                 </div>
                 <div>
                   <dt className="font-medium text-slate-500">Amount paid</dt>
                   <dd>
-                    {formatMoney(selectedInvoice.amountPaid, selectedInvoice.currency)}
+                    {formatMoney(invoice.amountPaid, invoice.currency)}
                   </dd>
                 </div>
                 <div>
                   <dt className="font-medium text-slate-500">Payment amount</dt>
                   <dd>
-                    {formatMoney(selectedInvoice.amountDue, selectedInvoice.currency)}
+                    {formatMoney(invoice.amountDue, invoice.currency)}
                   </dd>
                 </div>
                 <div>
                   <dt className="font-medium text-slate-500">Due date</dt>
-                  <dd>{formatDate(selectedInvoice.dueAt)}</dd>
+                  <dd>{formatDate(invoice.dueAt)}</dd>
                 </div>
               </dl>
             </section>
@@ -323,7 +204,11 @@ export function CreatePaymentForm({
                   placeholder="49.00"
                   required
                   type="text"
-                  value={amount}
+                  value={
+                    invoice
+                      ? toAmountInput(invoice.amountDue, invoice.currency)
+                      : ""
+                  }
                 />
               </div>
 
@@ -341,7 +226,7 @@ export function CreatePaymentForm({
                   maxLength={3}
                   required
                   type="text"
-                  value={currency}
+                  value={invoice?.currency ?? ""}
                 />
               </div>
             </div>
@@ -380,6 +265,7 @@ export function CreatePaymentForm({
                     className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
                     disabled={isLoading}
                     id="payment-paid-at"
+                    max={getTodayInputValue()}
                     onChange={(event) => setPaidAt(event.target.value)}
                     required
                     type="date"
@@ -398,6 +284,7 @@ export function CreatePaymentForm({
                     className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
                     disabled={isLoading}
                     id="payment-failure-reason"
+                    maxLength={1000}
                     onChange={(event) => setFailureReason(event.target.value)}
                     required
                     type="text"
@@ -431,7 +318,9 @@ export function CreatePaymentForm({
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
                   disabled={isLoading}
                   id="payment-provider"
+                  maxLength={100}
                   onChange={(event) => setProvider(event.target.value)}
+                  placeholder="Bank transfer, card, cheque..."
                   type="text"
                   value={provider}
                 />
@@ -448,6 +337,7 @@ export function CreatePaymentForm({
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
                   disabled={isLoading}
                   id="payment-provider-reference"
+                  maxLength={200}
                   onChange={(event) => setProviderReference(event.target.value)}
                   type="text"
                   value={providerReference}
@@ -455,12 +345,6 @@ export function CreatePaymentForm({
               </div>
             </div>
           </section>
-
-          {invoicesError || customersError || paymentsError ? (
-            <p className="text-sm text-red-600" role="alert">
-              Unable to load payable invoices, customers, or payments.
-            </p>
-          ) : null}
 
           {errorMessage ? (
             <p className="text-sm text-red-600" role="alert">
@@ -476,12 +360,7 @@ export function CreatePaymentForm({
 
           <button
             className="rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={
-              isLoading ||
-              isLoadingInvoices ||
-              isLoadingCustomers ||
-              isLoadingPayments
-            }
+            disabled={isLoading}
             type="submit"
           >
             {isLoading ? "Creating..." : "Create payment"}

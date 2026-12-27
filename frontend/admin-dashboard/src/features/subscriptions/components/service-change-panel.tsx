@@ -19,7 +19,8 @@ import type {
   SuspensionPreview,
 } from "@/features/subscriptions/types";
 import { getErrorMessage, isConflict } from "@/lib/api-error";
-import { formatDate, formatDateTime, formatMoney } from "@/lib/formatters";
+import { formatDate, formatDateTime,  } from "@/lib/formatters";
+import { formatMoney } from "@/lib/money";
 
 type ServiceChange = "suspend" | "resume";
 

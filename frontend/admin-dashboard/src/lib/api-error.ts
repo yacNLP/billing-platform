@@ -8,10 +8,18 @@ export function getErrorMessage(error: unknown, fallback: string): string {
     "data" in error &&
     typeof error.data === "object" &&
     error.data !== null &&
-    "message" in error.data &&
-    typeof error.data.message === "string"
+    "message" in error.data
   ) {
-    return error.data.message;
+    const { message } = error.data;
+
+    // One message for each invalid field.
+    if (Array.isArray(message) && message.length > 0) {
+      return message.join(". ");
+    }
+
+    if (typeof message === "string") {
+      return message;
+    }
   }
 
   if ("error" in error && typeof error.error === "string") {

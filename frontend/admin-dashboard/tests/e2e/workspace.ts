@@ -59,6 +59,18 @@ export async function createWorkspace(request: APIRequestContext) {
   return { create, customer, email, get, patch, plan, product, subscribe };
 }
 
+/** Searches in a field that looks the records up on the server, and picks one. */
+export async function pick(page: Page, label: string, text: string) {
+  const field = page.getByRole("combobox", { name: label });
+  await field.fill(text);
+  await page
+    .getByRole("listbox")
+    .getByRole("option", { name: text })
+    .click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  expect(await field.inputValue()).toContain(text);
+}
+
 export async function signIn(page: Page, email: string, next: string) {
   await page.goto(`/login?next=${next}`);
   await page.getByLabel("Email").fill(email);

@@ -19,7 +19,7 @@ import type {
   RevenueActionsQueryParams,
   RevenueActionType,
 } from "@/features/revenue-actions/types";
-import { formatMoney } from "@/lib/formatters";
+import { formatMoney } from "@/lib/money";
 import { pageSizeOptions } from "@/lib/pagination";
 import { parsePositiveInteger } from "@/lib/query-params";
 
@@ -262,7 +262,7 @@ export function RevenueActionsList() {
                   className="bg-white px-5 py-5 transition hover:bg-slate-50/80"
                   key={action.key}
                 >
-                  <div className="grid gap-5 xl:grid-cols-[minmax(170px,0.8fr)_minmax(280px,1.5fr)_minmax(150px,0.7fr)_150px] xl:items-center">
+                  <div className="grid gap-5 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.5fr)_minmax(0,0.7fr)_150px] xl:items-center">
                     <div className="space-y-2">
                       <span className={severityClassNameMap[action.severity]}>
                         {action.severity}

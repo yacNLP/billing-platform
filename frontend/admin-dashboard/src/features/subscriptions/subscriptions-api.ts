@@ -114,6 +114,13 @@ export const subscriptionsApi = baseApi
         }),
         invalidatesTags: BILLING_TAGS,
       }),
+      undoCancellation: build.mutation<Subscription, number>({
+        query: (id) => ({
+          url: `/subscriptions/${id}/undo-cancellation`,
+          method: "PATCH",
+        }),
+        invalidatesTags: BILLING_TAGS,
+      }),
     }),
   });
 
@@ -128,4 +135,5 @@ export const {
   useLazyGetSuspensionPreviewQuery,
   useResumeSubscriptionMutation,
   useSuspendSubscriptionMutation,
+  useUndoCancellationMutation,
 } = subscriptionsApi;

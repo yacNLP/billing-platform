@@ -12,9 +12,8 @@ import {
   useDeletePlanMutation,
   useGetPlanByIdQuery,
 } from "@/features/plans/plans-api";
-import { useGetProductsQuery } from "@/features/products/products-api";
+import { formatInterval, formatPricing } from "@/features/plans/pricing";
 import { useGetSubscriptionsQuery } from "@/features/subscriptions/subscriptions-api";
-import type { BillingInterval } from "@/features/plans/types";
 import { useAppSelector } from "@/store/hooks";
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
@@ -22,29 +21,6 @@ const dateFormatter = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
 });
-
-const intervalLabelMap: Record<BillingInterval, string> = {
-  DAY: "day",
-  WEEK: "week",
-  MONTH: "month",
-  YEAR: "year",
-};
-
-function formatPricing(
-  amount: number,
-  currency: string,
-  interval: BillingInterval,
-) {
-  return `${(amount / 100).toFixed(2)} ${currency} / ${intervalLabelMap[interval]}`;
-}
-
-function formatInterval(interval: BillingInterval, intervalCount: number) {
-  if (intervalCount === 1) {
-    return `Every ${intervalLabelMap[interval]}`;
-  }
-
-  return `Every ${intervalCount} ${intervalLabelMap[interval]}s`;
-}
 
 type PlanDetailsProps = {
   id: number;
@@ -55,10 +31,9 @@ export function PlanDetails({ id }: PlanDetailsProps) {
   const canMutateBilling = useAppSelector(selectCanMutateBilling);
   const { showToast } = useToast();
   const { data, error, isLoading } = useGetPlanByIdQuery(id);
-  const { data: products } = useGetProductsQuery({ page: 1, pageSize: 100 });
   const { data: activeSubscriptions } = useGetSubscriptionsQuery({
     page: 1,
-    pageSize: 100,
+    pageSize: 1,
     planId: id,
     status: "ACTIVE",
   });
@@ -93,14 +68,12 @@ export function PlanDetails({ id }: PlanDetailsProps) {
   }
 
   const descriptionLabel = data.description || "No description provided.";
-  const pricingLabel = formatPricing(data.amount, data.currency, data.interval);
-  const billingCadenceLabel = formatInterval(data.interval, data.intervalCount);
+  const pricingLabel = formatPricing(data);
+  const billingCadenceLabel = `Every ${formatInterval(data.interval, data.intervalCount)}`;
   const trialLabel =
     data.trialDays > 0
       ? `${data.trialDays} day${data.trialDays === 1 ? "" : "s"}`
       : "No trial";
-  const product = products?.data.find((item) => item.id === data.productId);
-  const productLabel = product ? product.name : `Product ID #${data.productId}`;
   const statusClassName = data.active
     ? "inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700"
     : "inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-sm font-medium text-slate-600";
@@ -135,7 +108,7 @@ export function PlanDetails({ id }: PlanDetailsProps) {
             >
               <DetailItem label="Code" value={data.code} />
               <DetailItem label="Description" value={descriptionLabel} />
-              <DetailItem label="Product" value={productLabel} />
+              <DetailItem label="Product" value={data.product.name} />
             </DetailSection>
 
             <DetailSection

@@ -11,24 +11,19 @@ import {
 import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { StatePanel } from "@/components/admin/state-panel";
-import { useGetCustomersQuery } from "@/features/customers/customers-api";
-import { useGetPlansQuery } from "@/features/plans/plans-api";
+import { CustomerSelect } from "@/features/customers/components/customer-select";
+import { useGetCustomerByIdQuery } from "@/features/customers/customers-api";
+import { PlanSelect } from "@/features/plans/components/plan-select";
+import { useGetPlanByIdQuery } from "@/features/plans/plans-api";
+import { formatSubscriptionPricing } from "@/features/subscriptions/pricing";
 import type {
-  BillingInterval,
   SubscriptionsQueryParams,
   SubscriptionStatus,
 } from "@/features/subscriptions/types";
 import { useGetSubscriptionsQuery } from "@/features/subscriptions/subscriptions-api";
-import { formatDate, formatMoney } from "@/lib/formatters";
+import { formatDate } from "@/lib/formatters";
 import { pageSizeOptions } from "@/lib/pagination";
-import { parsePositiveInteger } from "@/lib/query-params";
-
-const intervalLabelMap: Record<BillingInterval, string> = {
-  DAY: "day",
-  WEEK: "week",
-  MONTH: "month",
-  YEAR: "year",
-};
+import { parsePositiveInteger, withFilters } from "@/lib/query-params";
 
 const statusClassNameMap: Record<SubscriptionStatus, string> = {
   ACTIVE:
@@ -51,10 +46,12 @@ function getQueryParams(searchParams: URLSearchParams): SubscriptionsQueryParams
   const page = parsePositiveInteger(searchParams.get("page")) ?? 1;
   const pageSize = parsePositiveInteger(searchParams.get("pageSize")) ?? 20;
   const status = searchParams.get("status");
+  const search = searchParams.get("search")?.trim();
 
   return {
     page,
     pageSize,
+    search: search || undefined,
     customerId: parsePositiveInteger(searchParams.get("customerId")),
     planId: parsePositiveInteger(searchParams.get("planId")),
     status:
@@ -69,7 +66,7 @@ function getQueryParams(searchParams: URLSearchParams): SubscriptionsQueryParams
 }
 
 function hasActiveFilters(queryParams: SubscriptionsQueryParams): boolean {
-  return Boolean(queryParams.status || queryParams.customerId || queryParams.planId);
+  return Boolean(queryParams.search || queryParams.status || queryParams.customerId || queryParams.planId);
 }
 
 export function SubscriptionsList({ action }: SubscriptionsListProps) {
@@ -81,8 +78,13 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
   const queryParams = getQueryParams(searchParams);
   const { data, error, isLoading, isFetching } =
     useGetSubscriptionsQuery(queryParams);
-  const { data: customers } = useGetCustomersQuery({ page: 1, pageSize: 100 });
-  const { data: plans } = useGetPlansQuery({ page: 1, pageSize: 100 });
+  const { data: selectedCustomer } = useGetCustomerByIdQuery(
+    queryParams.customerId ?? 0,
+    { skip: !queryParams.customerId },
+  );
+  const { data: selectedPlan } = useGetPlanByIdQuery(queryParams.planId ?? 0, {
+    skip: !queryParams.planId,
+  });
 
   function replaceSearchParams(nextParams: URLSearchParams) {
     const queryString = nextParams.toString();
@@ -94,39 +96,15 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
   function handleFiltersSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const nextParams = new URLSearchParams(searchParams.toString());
-    const formData = new FormData(event.currentTarget);
-    const normalizedStatus = String(formData.get("status") ?? "").trim();
-    const normalizedCustomerId = String(formData.get("customerId") ?? "").trim();
-    const normalizedPlanId = String(formData.get("planId") ?? "").trim();
-    const normalizedPageSize = String(formData.get("pageSize") ?? "").trim();
-
-    if (normalizedStatus) {
-      nextParams.set("status", normalizedStatus);
-    } else {
-      nextParams.delete("status");
-    }
-
-    if (normalizedCustomerId) {
-      nextParams.set("customerId", normalizedCustomerId);
-    } else {
-      nextParams.delete("customerId");
-    }
-
-    if (normalizedPlanId) {
-      nextParams.set("planId", normalizedPlanId);
-    } else {
-      nextParams.delete("planId");
-    }
-
-    if (normalizedPageSize) {
-      nextParams.set("pageSize", normalizedPageSize);
-    } else {
-      nextParams.delete("pageSize");
-    }
-
-    nextParams.set("page", "1");
-    replaceSearchParams(nextParams);
+    replaceSearchParams(
+      withFilters(searchParams, event.currentTarget, [
+        "search",
+        "status",
+        "customerId",
+        "planId",
+        "pageSize",
+      ]),
+    );
   }
 
   function handleResetFilters() {
@@ -179,17 +157,15 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
   const isEmptyDataset = data.total === 0;
   const isEmptyCurrentPage = data.data.length === 0;
   const activeFilterCount = [
+    queryParams.search,
     queryParams.status,
     queryParams.customerId,
     queryParams.planId,
   ].filter(Boolean).length;
-  const selectedCustomer = queryParams.customerId
-    ? customers?.data.find((customer) => customer.id === queryParams.customerId)
-    : undefined;
-  const selectedPlan = queryParams.planId
-    ? plans?.data.find((plan) => plan.id === queryParams.planId)
-    : undefined;
   const filterSummaryItems = [
+    ...(queryParams.search
+      ? [{ label: "Search", value: queryParams.search }]
+      : []),
     {
       label: "Status",
       value: queryParams.status ?? "All statuses",
@@ -241,7 +217,7 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
           </p>
         ) : null}
 
-        <section className="mt-6 overflow-hidden rounded-[1.25rem] border border-[var(--color-border)] bg-white shadow-[0_14px_38px_rgba(15,23,42,0.04)]">
+        <section className="mt-6 rounded-[1.25rem] border border-[var(--color-border)] bg-white shadow-[0_14px_38px_rgba(15,23,42,0.04)]">
           <div className="flex flex-col gap-3 px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -290,20 +266,38 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
           {areFiltersOpen ? (
             <form
               key={searchParams.toString()}
-              className="grid gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-4"
+              className="grid gap-3 rounded-b-[1.25rem] border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-3"
               onSubmit={handleFiltersSubmit}
             >
               <div className="space-y-1.5">
                 <label
                   className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-                  htmlFor="subscription-status"
+                  htmlFor="filter-subscription-search"
+                >
+                  Search
+                </label>
+                <input
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
+                  defaultValue={queryParams.search ?? ""}
+                  id="filter-subscription-search"
+                  maxLength={100}
+                  name="search"
+                  placeholder="Customer, plan or number"
+                  type="search"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
+                  htmlFor="filter-subscription-status"
                 >
                   Status
                 </label>
                 <select
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
                   defaultValue={queryParams.status ?? ""}
-                  id="subscription-status"
+                  id="filter-subscription-status"
                   name="status"
                 >
                   <option value="">All statuses</option>
@@ -315,65 +309,35 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
                 </select>
               </div>
 
-              <div className="space-y-1.5">
-                <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-                  htmlFor="subscription-customer"
-                >
-                  Customer
-                </label>
-                <select
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-                  defaultValue={
-                    queryParams.customerId ? String(queryParams.customerId) : ""
-                  }
-                  id="subscription-customer"
-                  name="customerId"
-                >
-                  <option value="">All customers</option>
-                  {(customers?.data || []).map((customer) => (
-                    <option key={customer.id} value={customer.id}>
-                      {customer.name} · {customer.email}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <CustomerSelect
+                defaultValue={selectedCustomer}
+                id="filter-subscription-customer"
+                isCompact
+                label="Customer"
+                name="customerId"
+                placeholder="All customers"
+              />
+
+              <PlanSelect
+                defaultValue={selectedPlan}
+                id="filter-subscription-plan"
+                isCompact
+                label="Plan"
+                name="planId"
+                placeholder="All plans"
+              />
 
               <div className="space-y-1.5">
                 <label
                   className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-                  htmlFor="subscription-plan"
-                >
-                  Plan
-                </label>
-                <select
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-                  defaultValue={
-                    queryParams.planId ? String(queryParams.planId) : ""
-                  }
-                  id="subscription-plan"
-                  name="planId"
-                >
-                  <option value="">All plans</option>
-                  {(plans?.data || []).map((plan) => (
-                    <option key={plan.id} value={plan.id}>
-                      {plan.name} · {plan.code}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-                  htmlFor="subscription-page-size"
+                  htmlFor="filter-subscription-page-size"
                 >
                   Page size
                 </label>
                 <select
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
                   defaultValue={String(queryParams.pageSize ?? 20)}
-                  id="subscription-page-size"
+                  id="filter-subscription-page-size"
                   name="pageSize"
                 >
                   {pageSizeOptions.map((option) => (
@@ -384,7 +348,7 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
                 </select>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 md:col-span-2 xl:col-span-4">
+              <div className="flex flex-wrap items-center gap-2.5 md:col-span-2 xl:col-span-3">
                 <button
                   className="rounded-xl bg-[var(--color-accent)] px-3.5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_rgba(79,70,229,0.18)] transition hover:bg-[var(--color-accent-hover)]"
                   type="submit"
@@ -416,7 +380,7 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
         ) : null}
 
         <div className="mt-8 overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-white">
-          <div className="hidden grid-cols-[minmax(220px,1.25fr)_minmax(220px,1.2fr)_minmax(150px,0.8fr)_minmax(190px,1fr)_minmax(120px,0.7fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 xl:grid">
+          <div className="hidden gap-4 grid-cols-[minmax(0,1.25fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,0.7fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 xl:grid">
             <span>Plan</span>
             <span>Customer</span>
             <span>Price</span>
@@ -427,22 +391,10 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
 
           <ul className="divide-y divide-[var(--color-border)]">
           {data.data.map((subscription) => {
-            const customer = customers?.data.find(
-              (item) => item.id === subscription.customerId,
-            );
-            const plan = plans?.data.find(
-              (item) => item.id === subscription.planId,
-            );
-            const customerLabel = customer
-              ? `${customer.name} · ${customer.email}`
-              : `Customer ID ${subscription.customerId}`;
-            const planLabel = plan
-              ? `${plan.name} · ${plan.code}`
-              : `Plan ID ${subscription.planId}`;
-            const priceSnapshot = `${formatMoney(
-              subscription.amountSnapshot,
-              subscription.currencySnapshot,
-            )} / ${intervalLabelMap[subscription.intervalSnapshot]}`;
+            const { customer, plan } = subscription;
+            const customerLabel = `${customer.name} · ${customer.email}`;
+            const planLabel = `${plan.name} · ${plan.code}`;
+            const priceSnapshot = formatSubscriptionPricing(subscription);
             const currentPeriod = `${formatDate(
               subscription.currentPeriodStart,
             )} → ${formatDate(subscription.currentPeriodEnd)}`;
@@ -452,7 +404,7 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
                 className="bg-white px-5 py-4 transition hover:bg-slate-50/80"
                 key={subscription.id}
               >
-                <div className="grid gap-4 xl:grid-cols-[minmax(220px,1.25fr)_minmax(220px,1.2fr)_minmax(150px,0.8fr)_minmax(190px,1fr)_minmax(120px,0.7fr)_110px] xl:items-center">
+                <div className="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,0.7fr)_110px] xl:items-center">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-950">
                       {planLabel}
@@ -484,6 +436,11 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
                     <span className={statusClassNameMap[subscription.status]}>
                       {subscription.status}
                     </span>
+                    {subscription.isUpcoming ? (
+                      <span className="inline-flex rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-medium text-sky-700">
+                        Not started yet
+                      </span>
+                    ) : null}
                     {subscription.isReplaced ? (
                       <span className="inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
                         Replaced

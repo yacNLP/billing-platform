@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { createWorkspace, daysAgo, signIn } from "./workspace";
+import { createWorkspace, daysAgo, pick, signIn } from "./workspace";
 
 /** The value of a datetime-local input, in the time zone of the browser. */
 const inputValue = (date: Date) =>
@@ -111,9 +111,9 @@ test("replacing a suspended subscription has to be confirmed", async ({
 
   await page.goto("/subscriptions");
   await page.getByRole("button", { name: "Create subscription" }).first().click();
-  await page.getByLabel("Customer *").selectOption(String(customer.id));
-  await page.getByLabel("Product *").selectOption(String(product.id));
-  await page.getByLabel("Plan *").selectOption(String(plan.id));
+  await pick(page, "Customer *", customer.email);
+  await pick(page, "Product *", product.name);
+  await pick(page, "Plan *", plan.code);
   await expect(
     page.getByText("This replaces an existing subscription"),
   ).toBeVisible();
