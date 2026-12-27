@@ -41,6 +41,7 @@ An admin creates a subscription by selecting:
 
 - customer
 - active plan
+- optional quantity and discount
 - optional start date
 - optional `cancelAtPeriodEnd`
 
@@ -105,7 +106,7 @@ Rules:
 - a failed payment is recorded but does not mark the invoice paid
 - provider fields are metadata only
 
-There is no real Stripe integration yet.
+Online payments go through Stripe: see [online-payments.md](online-payments.md).
 
 ## 5. Mark Overdue Invoices
 
@@ -262,7 +263,7 @@ Regularization of an invoice, `PATCH /invoices/:id/regularization { resolution, 
 
 - `KEPT_DUE`: the invoice stays as it is
 - `VOIDED`: for an unpaid invoice only
-- `HANDLED_EXTERNALLY`: for a paid invoice that was refunded or credited outside RevenueOps, which has no credit notes yet
+- `HANDLED_EXTERNALLY`: for a paid invoice that was refunded or credited outside RevenueOps
 
 Resumption:
 
@@ -272,7 +273,50 @@ Resumption:
 - is possible with a debt: the preview shows it, and the subscription returns to `PAST_DUE` if a part is overdue
 - a subscription set not to renew keeps its end date
 
-## 12. Replacement
+## 12. Change Of Plan, Quantity And Discounts
+
+A subscription costs `quantity * amountSnapshot - discount` for each period, without VAT. `amountSnapshot` is the agreed price of **one** unit: a new price of the plan does not change it.
+
+```text
+GET    /subscriptions/:id/changes/preview?when=&planId=&quantity=
+POST   /subscriptions/:id/changes           { when, planId?, quantity?, confirmation }
+DELETE /subscriptions/:id/changes/waiting
+PUT    /subscriptions/:id/discount          { rate | amount, periods? }
+DELETE /subscriptions/:id/discount
+```
+
+Without `planId`, the plan and its agreed price are kept. With it, even for the same plan, the price is the one of the plan today. The new plan belongs to the same product and has the same currency. A suspended or replaced subscription cannot change.
+
+`when=NOW`:
+
+- the days that are left are counted from today, today included, over the days of the period: 7 of 10 for a change on the fourth day
+- more expensive: one more invoice, for the difference on these days
+- cheaper: a credit note on the latest invoice of the period, then on the first one. It never exceeds what they still have, and the preview says what cannot be credited (`notCredited`) and what was already paid (`toRefund`)
+- a change undone on the same day costs exactly nothing
+- nothing is billed during a trial, before the start, or when the invoice of the period was canceled. The next period has the new price
+- a plan with another billing interval can only start at the next period, except during a trial or before the start
+- `409` when the current period is not billed or is over: run the jobs first
+
+`when=NEXT_PERIOD`:
+
+- nothing is issued. The price is the one of the day of the request, and the renewal applies it
+- one change waits at most: another one, made later, replaces it
+- it is forgotten when the subscription ends, and refused when the subscription is set not to renew
+- a resumption that opens a new cycle applies it too
+- a new interval starts from that day: it becomes the `billingAnchor`
+
+Discounts:
+
+- a rate in basis points, or an amount for each period, for a number of `periods` or until it is ended. It has to leave at least one cent to pay: a free period is a trial
+- one at a time: a new one replaces it
+- it counts from the next invoice, never on one already issued. Given with a new subscription, it counts from the first paid period
+- the invoice shows it on its line
+
+Each change keeps the terms before and after, who asked for it, and its documents: `GET /subscriptions/:id/changes`. The MRR counts the quantity and the discount of the current period.
+
+These rules are choices of the product. An accountant has to confirm them before real use, like the rest of [invoicing.md](invoicing.md).
+
+## 13. Replacement
 
 A new subscription ends the `PAST_DUE` or `SUSPENDED` one of the customer to the same product for good. `GET /subscriptions/replacement-preview?customerId=<id>&productId=<id>` shows it with its debts and the periods that would never be billed. Creation then needs its `confirmation` as `replacementConfirmation`. Its invoices stay due. Subscriptions to other products go on.
 
@@ -281,7 +325,7 @@ Older data can break the rule of one live subscription per product, or hold a `P
 - cancel it
 - or keep it, with `PATCH /subscriptions/:id/keep`: it is billed again. If the other one is to the same product, it has to be canceled first
 
-## 13. Action Center
+## 14. Action Center
 
 `GET /revenue-actions` lists what needs an admin:
 
@@ -292,7 +336,7 @@ Older data can break the rule of one live subscription per product, or hold a `P
 - `BILLING_CATCH_UP`: several periods were missed
 - `REPLACED_SUBSCRIPTION`: a subscription marked `isReplaced` has to be canceled or kept
 
-## 14. Analytics
+## 15. Analytics
 
 Analytics reads tenant-scoped operational data and computes:
 
@@ -316,9 +360,6 @@ Analytics is not stored as a separate ledger. It is derived from current billing
 
 The current lifecycle does not include:
 
-- real Stripe integration
-- webhooks
-- dunning reminders
-- proration and credit notes
-- refunds
-- tax/VAT handling
+- coupon codes that a customer enters
+- prices by tier or by usage
+- a change of product, or of currency

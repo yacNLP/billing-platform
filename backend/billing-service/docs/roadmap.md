@@ -79,7 +79,8 @@ High-value next improvements:
 ## Known Limits Of The Billing
 
 - a payment settles one invoice: an excess is given back, and cannot be moved to another invoice
-- quantities are whole numbers, and there are no discounts yet
+- quantities are whole numbers, and a subscription has one discount at a time
+- a subscription changes plan within its product only: another product is another subscription
 - the analytics add up amounts without converting currencies. The dashboard says so when there are several
 - invoices marked as paid by hand by an earlier version have no payment row. They count in the collected revenue, not in the number of payments
 
@@ -94,8 +95,7 @@ High-value next improvements:
 Potential product improvements:
 
 - customer/user portal for viewing subscriptions, invoices, and payments
-- proration
-- coupons or discounts
+- coupon codes that a customer enters
 - richer revenue analytics
 
 ## DevOps Next Steps

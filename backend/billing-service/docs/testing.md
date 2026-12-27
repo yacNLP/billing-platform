@@ -21,6 +21,7 @@ The suites are in `test/e2e`, one file per module, plus:
 - `multi-tenant-isolation.e2e-spec.ts` — cross-tenant access
 - `billing-lifecycle.e2e-spec.ts` — recovery, expiration, catch-up renewals, payment terms, trials
 - `subscription-suspension.e2e-spec.ts` — suspension, resumption, regularization, concurrency
+- `subscription-changes.e2e-spec.ts` — plan, quantity, proration, discounts, scheduled changes, concurrency
 - `billing-preview.e2e-spec.ts` — dry runs write nothing, and a confirmation is refused once the data changed, even during the run
 - `financial-consistency.e2e-spec.ts` — billed = collected + due, through payments, voids, and external refunds
 - `billing-guard.e2e-spec.ts` — the database guard of `prisma/rollback`, against the writes of an older version

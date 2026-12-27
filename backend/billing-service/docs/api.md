@@ -169,6 +169,12 @@ PATCH /subscriptions/:id/resume
 PATCH /subscriptions/:id/cancel
 PATCH /subscriptions/:id/undo-cancellation
 PATCH /subscriptions/:id/keep
+GET   /subscriptions/:id/changes
+GET   /subscriptions/:id/changes/preview?when=&planId=&quantity=
+POST  /subscriptions/:id/changes
+DELETE /subscriptions/:id/changes/waiting
+PUT   /subscriptions/:id/discount
+DELETE /subscriptions/:id/discount
 ```
 
 List filters:
@@ -192,7 +198,8 @@ Rules:
 
 - one customer can have one live subscription (`ACTIVE`, `PAST_DUE`, or `SUSPENDED`) to each product
 - creating a subscription creates an initial invoice, unless it has a trial or starts later
-- subscription snapshots plan price and billing cadence
+- subscription snapshots plan price and billing cadence. `amountSnapshot` is the price of one unit; `price` and `nextPrice` give what the current and the next periods cost, with the `quantity` and the discount
+- a change of plan or quantity needs the `confirmation` of its preview. See [billing-lifecycle.md](billing-lifecycle.md#12-change-of-plan-quantity-and-discounts)
 - cancellation can be immediate or scheduled at period end. A scheduled one can be undone until the period is over
 - suspending, resuming, or replacing a subscription needs the `confirmation` of its preview, and answers `409` if the consequences changed. See [billing-lifecycle.md](billing-lifecycle.md#11-suspension-and-resumption)
 - write operations and previews are ADMIN-only
@@ -239,7 +246,7 @@ Rules:
 - invoice numbers are tenant-scoped
 - overlapping invoices for the same subscription period are rejected
 - paid and void invoices are not modified by overdue jobs
-- a manual invoice takes `lines` (`description`, `quantity`, `unitAmount` without VAT, `vatRate` in basis points), or `amountDue` when the company did not choose a VAT regime
+- a manual invoice takes `lines` (`description`, `quantity`, `unitAmount` without VAT, `discountAmount` for the whole line, `vatRate` in basis points), or `amountDue` when the company did not choose a VAT regime
 - an issued invoice never changes. `void` creates a full credit note, and is refused once something was paid (`409`): use a credit note, then a refund
 - `amountDue` is the total with VAT. The balance is `amountDue - amountCredited - amountPaid`; when negative, that money is to give back
 - a credit note without `lines` nor `amount` is for all that is left. A refund cannot exceed what was paid in excess

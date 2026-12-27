@@ -21,6 +21,7 @@ The customer decides too, with `vatTreatment`: `DOMESTIC` has the VAT of the com
 
 - Amounts are integers, in the smallest unit of the currency. Rates are in basis points: 2000 is 20%.
 - The VAT is computed **once for each rate, on the sum of its lines**, rounded half up. Rounding each line would make the total drift.
+- A line costs `quantity * unitAmount - discountAmount`, before the VAT.
 - Several partial credit notes are computed by difference with the total credited so far. They always add up to exactly the invoice.
 
 ## An Issued Invoice Never Changes
@@ -29,6 +30,7 @@ The invoice keeps a copy of the seller, the buyer and the mentions of that day (
 
 - **Wrong invoice**: full credit note, then a new invoice for the same period.
 - **Discount afterwards, or a part not due**: partial credit note.
+- **Change of plan or quantity during the period**: another invoice, or a credit note, for the days that are left. See [billing-lifecycle.md](billing-lifecycle.md#12-change-of-plan-quantity-and-discounts).
 - `void` is a full credit note, for an invoice on which nothing was paid.
 
 Credit notes have their own sequence without a gap, and mention the invoice that they correct.
@@ -45,7 +47,7 @@ Positive, it is due. Negative, it is to give back: the action center shows it un
 
 - Fonts cover the Latin, Greek and Cyrillic alphabets, not Chinese nor Arabic.
 - Dates are in UTC, so an invoice issued just after midnight in Paris carries the previous day.
-- Whole quantities only, no discount, no delivery address, one VAT rate for the subscriptions of a company.
+- Whole quantities only, one discount amount for each line, no delivery address, one VAT rate for the subscriptions of a company.
 - Sales to consumers, deposits, self-billing and the margin scheme are not covered.
 - A SIREN and the format of a VAT number are checked, not their existence (INSEE, VIES).
 

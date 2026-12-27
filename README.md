@@ -252,7 +252,7 @@ The dashboard is in French by default, with English available.
 
 The current version does not include:
 
-- Coupons or discounts
+- Coupon codes that a customer enters
 - Electronic invoicing with a real approved platform: only simulated so far, see [e-invoicing.md](backend/billing-service/docs/e-invoicing.md)
 - Accounting export
 - Advanced revenue forecasting

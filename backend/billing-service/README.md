@@ -379,15 +379,11 @@ The frontend provides protected admin pages for:
 
 The backend does not currently implement:
 
-- webhooks
-- email reminders (dunning)
-- coupons or discounts
+- coupon codes that a customer enters
 - electronic invoicing with a real approved platform (only simulated so far, see `docs/e-invoicing.md`)
 - automatic refunds: a refund is recorded, the money is given back outside
 - accounting export
 - advanced revenue forecasting
-
-Payment provider fields are stored as metadata only.
 
 ## Documentation
 

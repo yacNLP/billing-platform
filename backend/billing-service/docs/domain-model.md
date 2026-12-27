@@ -124,13 +124,13 @@ Important fields:
 - `planId`
 - `productId`: always the product of the plan, set by a trigger
 - `status`
-- `isReplaced`: older data that waits for a decision, see [Replacement](billing-lifecycle.md#12-replacement)
+- `isReplaced`: older data that waits for a decision, see [Replacement](billing-lifecycle.md#13-replacement)
 - `currentPeriodStart`
 - `currentPeriodEnd`
 - `cancelAtPeriodEnd`
 - `billingAnchor`: the day later periods are aligned on, after a resumption that started a new cycle
 - `endedAt`
-- pricing snapshots
+- `quantity`, and the pricing snapshots: `amountSnapshot` is the price of one unit
 
 Statuses:
 
@@ -143,7 +143,7 @@ Statuses:
 Rules:
 
 - one customer can have one live subscription to each product. The database enforces it (`Subscription_one_live_per_product_key`). Several contracts for one product would need a contract identifier in that index, and in `liveContract`, the only place of the code that holds the rule
-- plan price, currency, interval, and interval count are snapshotted at creation
+- plan price, currency, interval, and interval count are snapshotted at creation, and change only with a confirmed change of the subscription
 - creating a subscription creates the initial invoice, unless it has a trial or starts later
 - subscriptions can be canceled immediately or scheduled for period end
 - a subscription with a trial has a `trialEnd`; its first period is the trial, which is neither billed nor counted in the MRR
@@ -156,6 +156,11 @@ The transitions are described in [billing-lifecycle.md](billing-lifecycle.md#10-
 ### SubscriptionSuspension
 
 One effective interruption of the service: `suspendedAt`, `endedAt`, how it ended (`RESUMED`, `CANCELED`, `EXPIRED`, `REPLACED`), and the notes and admins of both confirmations. A subscription has at most one open suspension.
+
+### SubscriptionChange, SubscriptionDiscount
+
+- `SubscriptionChange`: a change of plan, price or quantity, with the terms before and after. It waits for the next period, then is applied (`appliedAt`, `effectiveAt`) or forgotten (`canceledAt`). At most one waits. The invoices and credit notes that it issued refer to it
+- `SubscriptionDiscount`: a rate or an amount, from `startsAt` to `endsAt`, off the periods that start between them. Kept once ended
 
 ### InvoiceRegularization
 
@@ -227,7 +232,7 @@ Rules:
 
 ### InvoiceLine, CreditNote, Refund, StoredDocument
 
-- `InvoiceLine`: what an invoice bills, with its VAT rate
+- `InvoiceLine`: what an invoice bills, with its discount and its VAT rate
 - `CreditNote`, with its own lines and its own numbers (`CN-<tenant>-000001`): corrects an invoice, in full or in part
 - `Refund`: money given back outside RevenueOps, for what was paid in excess
 - `StoredDocument`: the PDF of an invoice or a credit note, made once, with its SHA-256
