@@ -110,6 +110,7 @@ Rules:
 - plans use soft delete
 - deleted plans are excluded from normal list queries
 - pricing lives on the plan, not on the product
+- a new plan uses the currency of the tenant settings. The currency stays stored on each plan, subscription and invoice, so that a tenant could use several later
 
 `trialDays` is the length of the free trial given to new subscriptions. `0` means no trial.
 
@@ -141,7 +142,7 @@ Rules:
 
 - one customer can have only one `ACTIVE` subscription
 - plan price, currency, interval, and interval count are snapshotted at creation
-- creating a subscription creates the initial invoice
+- creating a subscription creates the initial invoice, unless it has a trial or starts later
 - subscriptions can be canceled immediately or scheduled for period end
 - a subscription with a trial has a `trialEnd`; its first period is the trial, which is neither billed nor counted in the MRR
 - a `PAST_DUE` subscription returns to `ACTIVE` once its overdue invoices are settled, unless it was replaced by a newer subscription or was set not to renew and its period is over

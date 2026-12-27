@@ -134,9 +134,9 @@ Billing orchestration is exposed through the billing jobs:
 
 - mark overdue invoices
 - update past due subscriptions
+- generate due invoices
 - expire ended subscriptions
 - renew due subscriptions
-- generate due invoices
 
 These jobs are ADMIN-only and return a summary:
 
@@ -149,13 +149,16 @@ These jobs are ADMIN-only and return a summary:
 }
 ```
 
-`BillingSchedulerService` can run them on a schedule, inside the API process. For each tenant it creates a Nest request context that carries the tenant id, so the services keep the tenant scoping they have for HTTP requests.
+`BillingSchedulerService` can run them on a schedule, inside the API process. For each tenant it creates a Nest request context that carries the tenant id, so the services keep the tenant scoping they have for HTTP requests. After the jobs, it records the MRR of the day in `MrrSnapshot`, by currency: a past MRR cannot be computed again.
+
+The previews and the jobs read the invoices of 1,000 subscriptions at a time, and only lock those that have something to bill.
 
 ### Concurrency
 
 - status changes are conditional updates (`updateMany` on the expected status), so that of two concurrent operations only one applies
 - "check, then write" operations take a lock on the tenant row (`lockTenant`): invoice numbering, last admin check, sample data loading
 - each renewed period is one transaction: the period moves and its invoice is created, or neither
+- an audit entry is written in the transaction of the change it describes (`auditLogs.recordIn`): neither exists without the other. Only the sent emails and the job runs are recorded afterwards
 
 ## Analytics
 
@@ -195,4 +198,4 @@ CI:
 
 - GitHub Actions for backend install, Prisma generation, migrations, build, and e2e tests
 
-Frontend CI is still a next step.
+The dashboard is checked too: lint, build, and Playwright tests against a real API.

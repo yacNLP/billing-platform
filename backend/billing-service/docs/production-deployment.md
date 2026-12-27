@@ -40,6 +40,7 @@ Do not rely on these alone:
 
 - [ ] The rehearsal below succeeded with the same commit
 - [ ] CI is green on that commit
+- [ ] Node.js 24 is selected in Vercel (Settings, General) and in Render (`NODE_VERSION`), or `.nvmrc` is honored
 - [ ] Nobody runs a billing job during the release. `BILLING_JOBS_ENABLED` is absent or `false`
 - [ ] `JWT_SECRET` is unchanged, otherwise every session ends
 - [ ] `TRUST_PROXY_HOPS`, `FRONTEND_URL`, `CORS_ORIGIN` and `EMAIL_MODE` are set. See [operations.md](operations.md#required-production-environment)

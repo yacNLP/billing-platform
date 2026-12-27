@@ -42,7 +42,11 @@ Common query params:
 - `page`
 - `pageSize` up to `100`
 
-Some modules also support search, filters, and sorting.
+Some modules also support search, filters, and sorting. Every list has a stable order: a record appears on one page only.
+
+The `status` of invoices and subscriptions accepts several values: `status=ISSUED,OVERDUE`.
+
+Lists and details hold the names of the records they refer to: `customer`, `plan` and its `product`, `subscription`, `invoice`. No other request is needed to show them.
 
 ## Errors
 
@@ -53,7 +57,6 @@ The API uses standard HTTP semantics:
 - `403` — forbidden by role or tenant guard
 - `409` — conflict with existing data or with a concurrent operation
 - `404` — resource not found
-- `409` — conflict or unique constraint
 
 ## Auth
 
@@ -68,6 +71,7 @@ Returns a JWT access token used by the admin dashboard.
 ```text
 GET    /customers
 GET    /customers/:id
+GET    /customers/:id/summary
 POST   /customers
 PATCH  /customers/:id
 DELETE /customers/:id
@@ -84,6 +88,7 @@ List filters:
 Rules:
 
 - email is unique per tenant
+- the summary counts all the subscriptions and invoices of the customer, and gives what is paid, due and overdue in each currency
 - write operations are ADMIN-only
 
 ## Products
@@ -125,6 +130,7 @@ List filters:
 
 - `search`
 - `active`
+- `productId`
 - `currency`
 - `sort`
 - `order`
@@ -136,6 +142,7 @@ Rules:
 - plan code is unique per tenant
 - plan belongs to a product from the same tenant
 - `productId` is immutable
+- a new plan is in the currency of the tenant settings. That currency cannot change while a plan uses another one
 - plans use soft delete
 - write operations are ADMIN-only
 
@@ -159,11 +166,13 @@ POST  /subscriptions
 PATCH /subscriptions/:id/suspend
 PATCH /subscriptions/:id/resume
 PATCH /subscriptions/:id/cancel
+PATCH /subscriptions/:id/undo-cancellation
 ```
 
 List filters:
 
 - `status`
+- `search`: customer, plan, or `#number`
 - `customerId`
 - `planId`
 - `page`
@@ -180,12 +189,13 @@ Statuses:
 Rules:
 
 - one customer can have only one `ACTIVE` subscription
-- creating a subscription creates an initial invoice
+- creating a subscription creates an initial invoice, unless it has a trial or starts later
 - subscription snapshots plan price and billing cadence
-- cancellation can be immediate or scheduled at period end
+- cancellation can be immediate or scheduled at period end. A scheduled one can be undone until the period is over
 - suspending, resuming, or replacing a subscription needs the `confirmation` of its preview, and answers `409` if the consequences changed. See [billing-lifecycle.md](billing-lifecycle.md#11-suspension-and-resumption)
 - write operations and previews are ADMIN-only
 - reads include `isReplaced`: `true` for a `PAST_DUE` or `SUSPENDED` subscription whose customer has a newer one. It is never renewed, billed, or resumed, and can only be canceled
+- reads include `isUpcoming`: `true` until the start date
 
 ## Invoices
 
@@ -203,6 +213,7 @@ PATCH /invoices/:id/regularization
 List filters:
 
 - `status`
+- `search`: invoice number or customer
 - `customerId`
 - `subscriptionId`
 - `page`
@@ -234,6 +245,7 @@ POST /payments
 List filters:
 
 - `status`
+- `search`: invoice number, customer, or provider reference
 - `invoiceId`
 - `customerId`
 - `page`
@@ -247,6 +259,7 @@ Statuses:
 Rules:
 
 - payment currency must match invoice currency
+- `paidAt` cannot be in the future
 - successful payment marks the linked invoice as `PAID`
 - failed payment is recorded without paying the invoice
 - provider fields are metadata only
@@ -257,11 +270,11 @@ Rules:
 ```text
 POST /admin/jobs/mark-overdue-invoices
 POST /admin/jobs/update-past-due-subscriptions
+GET  /admin/jobs/generate-due-invoices/preview
+POST /admin/jobs/generate-due-invoices
 POST /admin/jobs/expire-ended-subscriptions
 GET  /admin/jobs/renew-due-subscriptions/preview
 POST /admin/jobs/renew-due-subscriptions
-GET  /admin/jobs/generate-due-invoices/preview
-POST /admin/jobs/generate-due-invoices
 ```
 
 All admin jobs are ADMIN-only.
@@ -276,6 +289,8 @@ type JobSummary = {
   failed: number;
 };
 ```
+
+Run them in this order: the renewal reports a subscription whose current period is not billed as failed, instead of skipping that period.
 
 The previews are dry runs. The renewal job bills several missed periods of a subscription only with `{ "catchUpConfirmation": "..." }`, the `confirmation` of its preview. It answers `409` if anything changed since, and skips a subscription that changes during the run.
 
@@ -311,7 +326,7 @@ Returns tenant-scoped metrics:
 
 - total customers
 - active subscriptions
-- past due and suspended subscriptions
+- past due, suspended, and upcoming subscriptions
 - issued invoices
 - paid invoices
 - overdue invoices

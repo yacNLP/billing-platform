@@ -56,6 +56,7 @@ When the subscription is created:
 - status is set to `ACTIVE`
 - current period start/end are calculated
 - plan price/currency/interval are snapshotted
+- with a start date in the future, nothing is billed and nothing counts in the MRR until that date. The invoice generation job then bills the first period. Before that date it can be canceled, not suspended
 - without a trial, an initial invoice is created for the current period
 - with a trial (`trialDays` of the plan), the first period is the trial: `trialEnd` is set and nothing is billed until the renewal job opens the first paid period. A manual invoice for the trial is refused
 
@@ -79,6 +80,8 @@ Rules:
 - overlapping invoices for the same subscription are rejected
 - the system must not create duplicate invoices for the same subscription period
 - a period that starts while the service is suspended is not billed, even by hand
+- an invoice is in the currency of its subscription
+- numbers follow each other without a gap in each tenant (`Tenant.lastInvoiceNumber`), whatever happens at the same time
 - generated invoices are due after the payment terms of the tenant settings (30 days by default)
 
 ## 4. Payment Recording
@@ -158,7 +161,7 @@ Behavior:
 - scans `ACTIVE` and `PAST_DUE` subscriptions: a late payment does not stop billing
 - ensures the current subscription period has an invoice
 - does not create next-period invoices
-- skips already billed periods
+- skips already billed periods, and subscriptions that have not started
 - respects the anti-overlap invoice rule
 
 This job is idempotent: running it twice should not create duplicate invoices for the same period.
@@ -178,6 +181,7 @@ Behavior:
 - opens the next period of the subscriptions with exactly one period due
 - skips those that missed several periods, unless the run is a confirmed catch-up
 - ensures an invoice exists for each new period
+- refuses to leave a current period that nobody billed, which would lose it: the subscription is reported as failed until the invoice generation job has run
 - keeps the original billing day after a short month (31 Jan, 28 Feb, 31 Mar)
 - skips invoice creation if the new period is already billed
 
@@ -204,6 +208,7 @@ For period-end cancellation:
 - the subscription keeps its status, `ACTIVE` or `PAST_DUE`. A `SUSPENDED` one can only be canceled immediately
 - `cancelAtPeriodEnd` is set
 - the renewal job skips it
+- `PATCH /subscriptions/:id/undo-cancellation` makes it renew again, until the period is over
 - `POST /admin/jobs/expire-ended-subscriptions` moves it to `EXPIRED` once the period is over, even if it is `PAST_DUE` or `SUSPENDED`: its unpaid invoices are still due
 
 ## 10. Statuses And Transitions
