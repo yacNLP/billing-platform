@@ -213,12 +213,13 @@ An older version is not safe on this database by itself, though:
 - its renewals move a billing day at the end of a month: 31 Oct, 30 Nov, then 30 Dec instead of 31 Dec
 
 - it does not know the VAT, the credit notes, nor the partial payments: it bills a company without its VAT, voids an invoice without a credit note, and shows a balance without what was credited
+- it does not know the quantities, the discounts, nor the changes of plan: it bills one unit at its full price, and forgets the change that waits for the renewal
 
 The scripts of `prisma/rollback` solve the first point, and make the database refuse the wrong writes of the others.
 
 | Script | Effect |
 | --- | --- |
-| `billing-guard-install.sql` | Adds triggers that refuse only the wrong writes: billing a trial or a suspended period, a wrong end of period, renewing or reactivating a suspended subscription, an invoice without the VAT, an invoice void without a credit note |
+| `billing-guard-install.sql` | Adds triggers that refuse only the wrong writes: billing a trial or a suspended period, a wrong end of period, renewing or reactivating a suspended subscription, an invoice without the VAT, its quantity or its discount, a renewal without the change that waits for it, an invoice void without a credit note |
 | `billing-guard-remove.sql` | Removes them |
 | `suspended-subscriptions-down.sql` | `SUSPENDED` becomes `PAST_DUE`, which older versions do not bill. Refuses to run without the guard |
 | `suspended-subscriptions-up.sql` | Restores the `SUSPENDED` status from the suspensions, which were kept |
@@ -247,7 +248,9 @@ To come back:
 3. Look at the action center for the replaced subscriptions and the catch-ups.
 4. Run `billing-guard-remove.sql`, or keep the guard.
 
-The guard changes nothing for the current version, whose e2e suite passes with it installed, except two tests that void an invoice directly in the database, which it is meant to refuse. It can therefore be installed as soon as the migrations are applied, so that a rollback done in a hurry is already protected. Remove it, or update it, before a change of the billing rules (proration, for instance).
+The guard changes nothing for the current version, whose e2e suite passes with it installed, except the few tests that void an invoice directly in the database, which it is meant to refuse. It can therefore be installed as soon as the migrations are applied, so that a rollback done in a hurry is already protected. Update it with each change of the billing rules, as for the quantities and the discounts.
+
+The guard recognizes an older version by the invoices without a `snapshot`. It does not recognize one that writes the snapshot, but not the quantities: those are only on development branches.
 
 ## Subscriptions To Decide On
 

@@ -6,6 +6,8 @@
 --     month (31 Oct -> 30 Nov -> 30 Dec instead of 31 Dec);
 --   * renew or reactivate a subscription whose service is suspended;
 --   * issue an invoice without the VAT of a company that chose a VAT regime;
+--   * renew without the change of plan or quantity that waits for the period, or
+--     bill a period without its quantity or its discount;
 --   * void an invoice without its credit note, or pay one that is partly settled
 --     as if nothing had been.
 --
@@ -50,11 +52,19 @@ CREATE OR REPLACE FUNCTION billing_guard_is_wrong_renewal(
 ) RETURNS boolean LANGUAGE sql STABLE AS $$
   SELECT after."currentPeriodStart" = before."currentPeriodEnd"
     AND after."currentPeriodEnd" <> before."currentPeriodEnd"
-    AND after."currentPeriodEnd" <> billing_guard_period_end(
-      after."currentPeriodStart",
-      COALESCE(after."billingAnchor", after."trialEnd", after."startDate"),
-      after."intervalSnapshot"::text,
-      after."intervalCountSnapshot"
+    AND (
+      after."currentPeriodEnd" <> billing_guard_period_end(
+        after."currentPeriodStart",
+        COALESCE(after."billingAnchor", after."trialEnd", after."startDate"),
+        after."intervalSnapshot"::text,
+        after."intervalCountSnapshot"
+      )
+      -- The current version applies it first.
+      OR EXISTS (
+        SELECT 1 FROM "SubscriptionChange" c
+        WHERE c."subscriptionId" = after."id"
+          AND c."appliedAt" IS NULL AND c."canceledAt" IS NULL
+      )
     )
 $$;
 
@@ -77,7 +87,7 @@ DECLARE
   reason text;
 BEGIN
   IF current_setting('billing_guard.wrong_renewal', true) = NEW."subscriptionId"::text THEN
-    reason := 'wrong end of the renewed period';
+    reason := 'wrong end, plan or quantity of the renewed period';
   ELSIF EXISTS (
     SELECT 1 FROM "Subscription" s
     WHERE s."id" = NEW."subscriptionId"
@@ -96,6 +106,20 @@ BEGIN
     WHERE t."tenantId" = NEW."tenantId" AND t."vatRegime" IS NOT NULL
   ) THEN
     reason := 'VAT missing';
+  -- The current version always writes the snapshot.
+  ELSIF NEW."snapshot" IS NULL AND (
+    EXISTS (
+      SELECT 1 FROM "Subscription" s
+      WHERE s."id" = NEW."subscriptionId" AND s."quantity" > 1
+    )
+    OR EXISTS (
+      SELECT 1 FROM "SubscriptionDiscount" d
+      WHERE d."subscriptionId" = NEW."subscriptionId"
+        AND d."startsAt" <= NEW."periodStart"
+        AND (d."endsAt" IS NULL OR d."endsAt" > NEW."periodStart")
+    )
+  ) THEN
+    reason := 'quantity or discount missing';
   ELSE
     RETURN NEW;
   END IF;
@@ -114,7 +138,7 @@ CREATE OR REPLACE FUNCTION billing_guard_check_subscription()
 RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF billing_guard_is_wrong_renewal(OLD, NEW) THEN
-    RAISE EXCEPTION 'billing guard: wrong end of the renewed period of subscription %', NEW."id"
+    RAISE EXCEPTION 'billing guard: wrong end, plan or quantity of the renewed period of subscription %', NEW."id"
     USING ERRCODE = 'check_violation';
   END IF;
 

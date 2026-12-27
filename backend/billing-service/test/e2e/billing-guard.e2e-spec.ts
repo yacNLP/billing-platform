@@ -244,6 +244,51 @@ describe('Billing guard e2e', () => {
       .expect(201);
   });
 
+  it('refuses to ignore a quantity, a discount or a waiting change', async () => {
+    const planId = await workspace.plan();
+    const schedule = async (id: number) => {
+      const query = 'when=NEXT_PERIOD&quantity=3';
+      const res = await workspace.admin
+        .get(`/subscriptions/${id}/changes/preview?${query}`)
+        .expect(200);
+      const { confirmation } = res.body as { confirmation: string };
+      await workspace.admin
+        .post(`/subscriptions/${id}/changes`, {
+          when: 'NEXT_PERIOD',
+          quantity: 3,
+          confirmation,
+        })
+        .expect(200);
+    };
+    const terms = [
+      { quantity: 2 },
+      { discount: { rate: 1000 } },
+      { change: true },
+    ];
+
+    for (const { change, ...dto } of terms) {
+      const { id } = await workspace.subscribe(planId, {
+        startDate: daysAgo(35),
+        ...dto,
+      });
+
+      if (change) {
+        await workspace.runJob('renew-due-subscriptions');
+        await schedule(id);
+      }
+
+      const subscription = await find(id);
+      const { periodEnd } = firstPeriod(
+        subscription,
+        subscription.currentPeriodEnd,
+      );
+      await expect(
+        renewAsOlderVersion(subscription, periodEnd),
+      ).rejects.toMatchObject(DUPLICATE_PERIOD);
+      expect(await find(id)).toEqual(subscription);
+    }
+  });
+
   it('computes the same periods as the application', async () => {
     const cases: {
       start: Date;
