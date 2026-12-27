@@ -285,6 +285,10 @@ Current metrics include:
 - estimated MRR, and MRR of active, past due, and suspended subscriptions
 - subscriptions by plan
 
+The MRR, the revenue and the unpaid invoices by age are also reported over time.
+
+`AccountingSettings` holds the accounts and journals of a company, and `AccountingExport` each file given to its accountant, unchanged.
+
 ## Deletion Strategy
 
 - Plans use soft delete.

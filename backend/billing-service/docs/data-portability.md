@@ -24,7 +24,7 @@ Everything here is for the admins of a company, except the export of one's own a
 
 The CSV files follow the language of the user: in French, a semicolon and a decimal comma, which Excel expects. A text that starts like a formula is neutralized. The files are read from the database while they are downloaded, so their size is not limited by the memory. Each export is in the audit log.
 
-These are files for a person. They are not an accounting format such as the French FEC.
+These are files for a person. For the accountant, see [accounting.md](accounting.md).
 
 ## Personal data
 
@@ -32,7 +32,7 @@ These are files for a person. They are not an accounting format such as the Fren
 - `POST /customers/:id/anonymize` erases their name, email, address and identifiers from the customer, the audit log and the sent emails. It cannot be undone, so the email has to be typed again. It is refused while a subscription is live or while there is something to pay or to give back
 - `GET /account/personal-data` gives a user what is stored about them
 
-The issued invoices and credit notes, and their PDF, keep the identity they were issued with: they are accounting documents, which a company has to store unchanged. Backups keep the erased data until they expire. The free texts (reasons, notes, references of payments) are not searched for names.
+The issued invoices and credit notes, and their PDF, keep the identity they were issued with: they are accounting documents, which a company has to store unchanged. So do the accounting entries and their exported files. Backups keep the erased data until they expire. The free texts (reasons, notes, references of payments) are not searched for names.
 
 The company decides how long it keeps its data and answers its customers: these functions help it to, and do not make it compliant by themselves. The retention periods and the processing agreement have to be validated by a professional before real use.
 

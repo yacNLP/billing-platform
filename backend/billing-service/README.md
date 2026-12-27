@@ -382,7 +382,7 @@ The backend does not currently implement:
 - coupon codes that a customer enters
 - electronic invoicing with a real approved platform (only simulated so far, see `docs/e-invoicing.md`)
 - automatic refunds: a refund is recorded, the money is given back outside
-- accounting export
+- the complete accounts of a company: only the entries of its sales and payments are exported, see `docs/accounting.md`
 - advanced revenue forecasting
 
 ## Documentation

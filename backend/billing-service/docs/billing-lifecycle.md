@@ -356,6 +356,20 @@ The MRR is an estimate of what is billed each month, not a revenue. The collecte
 
 Analytics is not stored as a separate ledger. It is derived from current billing data.
 
+Every amount is in one currency. When a company has used several, the reader chooses one: they are never added up nor converted.
+
+### Reports over time
+
+The months are in UTC, twelve by default and 36 at most.
+
+- `GET /analytics/mrr`: the MRR at the end of each month, and what made it move. It is computed again from the start, trial, changes, discounts, suspensions and end of each subscription, so a date recorded late corrects the past. The daily snapshots of `record-mrr` are not used. The current month ends now, with the same MRR as the dashboard
+- a contract is what a customer has for a product. A new subscription to the same product is an increase or a decrease, not a loss followed by a gain
+- start + new + resumed + increases - decreases - suspended - lost = end, exactly. What starts and ends within one month does not appear
+- a customer is lost when no paid subscription is left. A suspension is counted apart. Churn = customers lost / customers at the start. Revenue retention = what the contracts of the start still bring / MRR at the start
+- older subscriptions that ended without a recorded date are left out, and counted in `undatedSubscriptions`
+- `GET /analytics/revenue`: invoices and credit notes by day of issue, without VAT; payments and refunds by day of payment, VAT included. An invoice voided by an older version, without a credit note, counts for nothing
+- `GET /analytics/aging`: what is still due now, by days after the due date, for the company and by customer
+
 ## Current Limits
 
 The current lifecycle does not include:

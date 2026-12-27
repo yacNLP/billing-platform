@@ -392,8 +392,29 @@ Returns tenant-scoped metrics:
 - successful payments
 - payment success rate
 - estimated MRR, and MRR of active, past due, and suspended subscriptions
-- `currencies`, the currencies that the amounts add up without any conversion
+- `currency`, the one of the amounts, and `currencies`, all those that the company used. `?currency=USD` chooses another one
 - subscriptions by plan
+
+```text
+GET /analytics/mrr?from=2027-01&to=2027-12&currency=EUR
+GET /analytics/revenue?from=2027-01&to=2027-12&currency=EUR
+GET /analytics/aging?currency=EUR&page=1&pageSize=20
+```
+
+Every parameter is optional. See the definitions in [billing-lifecycle.md](billing-lifecycle.md), section 15.
+
+## Accounting
+
+For the admins only, and hidden from the support. See [accounting.md](accounting.md).
+
+```text
+GET  /accounting/settings
+PUT  /accounting/settings
+GET  /accounting/preview?from=2027-01-01&to=2027-01-31
+POST /accounting/exports            { "from", "to", "format": "FEC" | "CSV" }
+GET  /accounting/exports
+GET  /accounting/exports/:id/file
+```
 
 ## Versioning
 

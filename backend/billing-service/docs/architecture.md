@@ -57,6 +57,7 @@ Current backend modules:
 - `payments` — payment records and invoice settlement
 - `admin-jobs` — billing jobs (endpoints and scheduler)
 - `analytics` — tenant-scoped billing metrics
+- `accounting` — balanced entries of a period, for the accountant
 - `common` — shared DTOs, transformers, interceptors, utilities
 - `prisma` — Prisma service and database access
 

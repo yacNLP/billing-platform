@@ -23,7 +23,8 @@ Implemented modules:
 - Audit logs
 - Team management and tenant settings
 - Revenue action center
-- Analytics dashboard
+- Analytics dashboard, with the MRR, churn, revenue and unpaid invoices over time
+- Export of the accounting entries
 - Admin frontend dashboard
 - Offers, free trials and subscriptions to RevenueOps itself, with an internal administration
 
@@ -254,7 +255,7 @@ The current version does not include:
 
 - Coupon codes that a customer enters
 - Electronic invoicing with a real approved platform: only simulated so far, see [e-invoicing.md](backend/billing-service/docs/e-invoicing.md)
-- Accounting export
+- The complete accounts of a company: only the entries of its sales and payments are exported, see [accounting.md](backend/billing-service/docs/accounting.md)
 - Advanced revenue forecasting
 
 Stripe was only tested against a simulator so far: see `docs/online-payments.md` and `docs/selling-revenueops.md` in the backend.

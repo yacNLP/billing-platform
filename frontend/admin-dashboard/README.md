@@ -13,6 +13,8 @@ The frontend is built with **Next.js**, **React**, **Redux Toolkit**, and **RTK 
 The dashboard currently contains:
 
 - **Dashboard** — billing analytics and revenue metrics
+- **Reports** — MRR, retention, revenue and unpaid invoices over time
+- **Accounting** — entries of a period, for the accountant
 - **Customers** — paginated customer list, search, create/edit/delete flows
 - **Products** — paginated product list, readable labels, create/edit/delete flows
 - **Plans** — paginated plan list, product labels, create/edit/delete flows
