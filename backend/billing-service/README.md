@@ -308,7 +308,7 @@ GET  /admin/jobs/runs/:id
 
 They are restricted to `ADMIN` users and act on their tenant.
 
-The scheduler runs the same jobs for every tenant when `BILLING_JOBS_ENABLED=true`. They go through a queue in the database, which is also their journal: see `docs/automation.md`. A subscription or a job that fails is logged and counted in `failed`, and does not stop the others. Every job is idempotent. Scheduled runs are audited without an actor, and only when they changed something or failed.
+The scheduler runs the same jobs for every tenant when `BILLING_JOBS_ENABLED=true`. They go through a queue in the database, which is also their journal: see `docs/automation.md`. A subscription or a job that fails is logged and counted in `failed`, and does not stop the others. Every job is idempotent. The customers can pay online on the Stripe account of the company, once `STRIPE_SECRET_KEY` is set: see `docs/online-payments.md`. Scheduled runs are audited without an actor, and only when they changed something or failed.
 
 ## Audit Logs
 

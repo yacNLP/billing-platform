@@ -6,6 +6,7 @@ They run in this order, one at a time for a company:
 
 | Job | What it does |
 |---|---|
+| `collect-payments` | charges the due invoices of the customers who agreed to it, and checks with Stripe what is in progress. See [online-payments.md](online-payments.md) |
 | `mark-overdue-invoices` | an unpaid invoice whose due date has passed becomes `OVERDUE` |
 | `update-past-due-subscriptions` | a subscription with an overdue invoice becomes `PAST_DUE`, and back |
 | `generate-due-invoices` | bills the current periods that have no invoice |
@@ -15,7 +16,7 @@ They run in this order, one at a time for a company:
 | `send-reminders` | emails the reminders that the company chose |
 | `record-mrr` | keeps the MRR of the day |
 
-Each one is idempotent: run twice, interrupted or started again, it neither bills nor writes to a customer twice.
+Each one is idempotent: run twice, interrupted or started again, it neither bills, charges nor writes to a customer twice.
 
 ## The queue
 

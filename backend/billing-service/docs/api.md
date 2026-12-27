@@ -392,3 +392,18 @@ Returns tenant-scoped metrics:
 The API is currently unversioned.
 
 A `/v1` prefix can be introduced later if external API compatibility becomes a requirement.
+
+## Online Payments
+
+See `docs/online-payments.md`. The changes are for admins.
+
+| Route | What it does |
+|---|---|
+| `GET /payment-account` | state of the Stripe account of the company |
+| `POST /payment-account/onboarding` | address where the company creates or completes it |
+| `POST /payment-account/refresh`, `DELETE /payment-account` | reads its state again, stops the online payments |
+| `POST /invoices/:id/payment-link`, `.../payment-link/renew` | secret address of an invoice, a new one |
+| `POST /invoices/:id/online-refunds` | gives back a payment made online: `amount`, `paymentId`, `reason`, `remainingAfter` |
+| `GET /customers/:id/auto-pay`, `DELETE /customers/:id/auto-pay` | automatic payments of a customer |
+| `POST /public/invoice`, `/pdf`, `/checkout`, `/stop-auto-pay` | for the holder of the link, with its `token` in the body |
+| `POST /stripe/webhook` | events signed by Stripe |

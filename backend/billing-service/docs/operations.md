@@ -62,6 +62,15 @@ SENTRY_DSN=<sentry-dsn>
 APP_VERSION=<deployed-commit>
 ```
 
+For the online payments (see [online-payments.md](online-payments.md)):
+
+```env
+STRIPE_SECRET_KEY=<platform-secret-key>
+STRIPE_WEBHOOK_SECRET=<signing-secret-of-the-connect-endpoint>
+# Only once real payments are decided
+STRIPE_LIVE_MODE_ENABLED=false
+```
+
 Production startup fails if:
 
 - `DATABASE_URL` is missing
@@ -70,6 +79,8 @@ Production startup fails if:
 - `EMAIL_MODE` is not `noop` or `resend`
 - `EMAIL_MODE=resend` and `FRONTEND_URL` is missing
 - `EMAIL_MODE=resend` and `RESEND_API_KEY` or `EMAIL_FROM` is missing
+- `STRIPE_SECRET_KEY` is set without `STRIPE_WEBHOOK_SECRET`, or is a live key without `STRIPE_LIVE_MODE_ENABLED=true`
+- `STRIPE_API_URL` is set: it is for the tests
 
 ## Sessions And Cookies
 
