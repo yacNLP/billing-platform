@@ -118,6 +118,39 @@ describe('Onboarding e2e', () => {
   });
 
   it('tenant with data returns completed steps', async () => {
+    // The seed has the settings, a customer and products. The rest is created
+    // here: this test must not depend on what other files leave behind.
+    const customer = await prisma.customer.findFirstOrThrow({
+      where: { email: 'billing@acme.com' },
+    });
+    const product = await prisma.product.findFirstOrThrow({
+      where: { tenantId: customer.tenantId, isActive: true },
+    });
+    const plan = await adminClient
+      .post('/plans', {
+        code: `ONBOARDING_${uniqueSuffix()}`,
+        name: 'Onboarding plan',
+        amount: 1000,
+        currency: 'EUR',
+        interval: 'MONTH',
+        intervalCount: 1,
+        trialDays: 0,
+        productId: product.id,
+      })
+      .expect(201);
+    const newCustomer = await adminClient
+      .post('/customers', {
+        name: 'Onboarding customer',
+        email: `onboarding_${uniqueSuffix()}@example.com`,
+      })
+      .expect(201);
+    await adminClient
+      .post('/subscriptions', {
+        customerId: (newCustomer.body as { id: number }).id,
+        planId: (plan.body as { id: number }).id,
+      })
+      .expect(201);
+
     const status = (await adminClient.get('/onboarding/status').expect(200))
       .body as OnboardingStatusResponse;
 
