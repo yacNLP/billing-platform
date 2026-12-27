@@ -7,6 +7,7 @@ import { useToast } from "@/components/admin/toast-provider";
 import { selectCanMutateBilling } from "@/features/auth/selectors";
 import { CreateInvoiceForm } from "@/features/invoices/components/create-invoice-form";
 import { InvoicesList } from "@/features/invoices/components/invoices-list";
+import { ExportButton } from "@/features/data-export/components/export-button";
 import { useAppSelector } from "@/store/hooks";
 
 export default function InvoicesPage() {
@@ -19,6 +20,8 @@ export default function InvoicesPage() {
       <InvoicesList
         action={
           canMutateBilling ? (
+            <div className="flex flex-wrap gap-3">
+              <ExportButton filters={["status", "search"]} table="invoices" />
             <button
               className="rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800"
               onClick={() => setIsCreateDrawerOpen(true)}
@@ -26,6 +29,7 @@ export default function InvoicesPage() {
             >
               Create invoice
             </button>
+            </div>
           ) : undefined
         }
       />

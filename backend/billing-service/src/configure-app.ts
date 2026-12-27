@@ -17,7 +17,12 @@ export function configureApp(app: NestExpressApplication): void {
     }),
   );
   // The dashboard sends the session cookie.
-  app.enableCors({ origin: getCorsOrigins(), credentials: true });
+  app.enableCors({
+    origin: getCorsOrigins(),
+    credentials: true,
+    // The name of the exported files.
+    exposedHeaders: ['Content-Disposition'],
+  });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

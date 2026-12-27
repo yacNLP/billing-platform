@@ -1,10 +1,45 @@
 import type { SubscriptionStatus } from "@/features/subscriptions/types";
 
-export type JobSummary = {
+export type JobName =
+  | "mark-overdue-invoices"
+  | "update-past-due-subscriptions"
+  | "generate-due-invoices"
+  | "expire-ended-subscriptions"
+  | "renew-due-subscriptions"
+  | "send-invoices"
+  | "send-reminders"
+  | "record-mrr";
+
+export type JobRunStatus = "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED";
+
+/** A long run is answered before its end: it goes on without the request. */
+export type JobRun = {
+  id: number;
+  job: JobName;
+  trigger: "MANUAL" | "SCHEDULE";
+  status: JobRunStatus;
   scanned: number;
   updated: number;
   skipped: number;
   failed: number;
+  error: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+};
+
+export type JobRunsQueryParams = {
+  page: number;
+  pageSize: number;
+  status?: JobRunStatus;
+};
+
+export type JobRunsResponse = {
+  data: JobRun[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 };
 
 export type BillingPreviewItem = {

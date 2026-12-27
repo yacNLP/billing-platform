@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 
+import { CheckboxField } from "@/components/admin/form-field";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatePanel } from "@/components/admin/state-panel";
 import { useToast } from "@/components/admin/toast-provider";
@@ -10,6 +11,11 @@ import {
   useGetTenantSettingsQuery,
   useUpdateTenantSettingsMutation,
 } from "@/features/tenant-settings/tenant-settings-api";
+import {
+  AutomationWarning,
+  ReminderDays,
+} from "@/features/tenant-settings/components/automation-fields";
+import { WorkspaceData } from "@/features/workspace/components/workspace-data";
 import type {
   OperationCategory,
   TenantSettings,
@@ -50,6 +56,8 @@ function toFormState(settings: TenantSettings): UpdateTenantSettingsRequest {
     isVatOnDebits: settings.isVatOnDebits,
     operationCategory: settings.operationCategory,
     latePaymentTerms: settings.latePaymentTerms ?? "",
+    isAutoSendEnabled: settings.isAutoSendEnabled,
+    reminderDays: settings.reminderDays,
   };
 }
 
@@ -79,6 +87,8 @@ function toPayload(formState: UpdateTenantSettingsRequest) {
     isVatOnDebits: formState.isVatOnDebits,
     operationCategory: formState.operationCategory,
     latePaymentTerms: formState.latePaymentTerms?.trim() || null,
+    isAutoSendEnabled: formState.isAutoSendEnabled,
+    reminderDays: formState.reminderDays,
   } satisfies UpdateTenantSettingsRequest;
 }
 
@@ -221,8 +231,8 @@ export function TenantSettingsForm() {
   }
 
   return (
-    <main className="pb-8 pt-2">
-      <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
+    <main className="space-y-6 pb-8 pt-2">
+      <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <PageHeader
           eyebrow="Settings"
           title="Tenant settings"
@@ -587,6 +597,30 @@ export function TenantSettingsForm() {
             </Field>
           </SettingsSection>
 
+          <SettingsSection
+            description="What RevenueOps does without a click. Off until you turn it on."
+            title="Automatic emails"
+          >
+            {settings.isAutoSendEnabled || settings.reminderDays.length > 0 ? (
+              <AutomationWarning
+                areEmailsEnabled={data?.areEmailsEnabled ?? true}
+                areJobsScheduled={data?.areJobsScheduled ?? true}
+              />
+            ) : null}
+            <CheckboxField
+              checked={settings.isAutoSendEnabled}
+              disabled={isFormDisabled}
+              hint="Each invoice created from now on, once. The older ones are not sent."
+              label="Email the new invoices to the customers"
+              onChange={(value) => updateField("isAutoSendEnabled", value)}
+            />
+            <ReminderDays
+              days={settings.reminderDays}
+              isDisabled={isFormDisabled}
+              onChange={(value) => updateField("reminderDays", value)}
+            />
+          </SettingsSection>
+
           {errorMessage ? (
             <p className="text-sm text-red-600" role="alert">
               {errorMessage}
@@ -620,6 +654,7 @@ export function TenantSettingsForm() {
           ) : null}
         </form>
       </section>
+      {canEdit && data ? <WorkspaceData companyName={data.companyName} /> : null}
     </main>
   );
 }
@@ -635,7 +670,7 @@ type SettingsSectionProps = {
 
 function SettingsSection({ children, description, title }: SettingsSectionProps) {
   return (
-    <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+    <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
       <div className="space-y-2">
         <h3 className="text-xl font-semibold tracking-tight text-slate-950">
           {title}

@@ -1,4 +1,5 @@
 import { baseApi, BILLING_TAGS } from "@/store/api/base-api";
+import { readFile, type DownloadedFile } from "@/store/api/file-response";
 
 import type {
   CreditNote,
@@ -165,15 +166,8 @@ export const invoicesApi = baseApi
         }),
         invalidatesTags: BILLING_TAGS,
       }),
-      /** A URL of the file in this browser. The caller revokes it. */
-      downloadPdf: build.mutation<string, string>({
-        query: (url) => ({
-          url,
-          responseHandler: async (response) =>
-            response.ok
-              ? URL.createObjectURL(await response.blob())
-              : response.json(),
-        }),
+      downloadPdf: build.mutation<DownloadedFile, string>({
+        query: (url) => ({ url, responseHandler: readFile }),
       }),
     }),
   });

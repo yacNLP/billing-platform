@@ -129,7 +129,7 @@ export function EditProductForm({
   }
 
   return (
-    <section className="mt-8 rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+    <section className="mt-8 rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
       {formContent}
     </section>
   );

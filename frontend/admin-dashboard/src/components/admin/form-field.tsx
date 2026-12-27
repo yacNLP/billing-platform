@@ -49,9 +49,11 @@ export function FormError({ message }: { message: string | null }) {
 export function SubmitButton({
   children,
   isLoading,
+  loadingLabel = "Saving...",
 }: {
   children: string;
   isLoading: boolean;
+  loadingLabel?: string;
 }) {
   return (
     <button
@@ -59,7 +61,7 @@ export function SubmitButton({
       disabled={isLoading}
       type="submit"
     >
-      {isLoading ? "Saving..." : children}
+      {isLoading ? loadingLabel : children}
     </button>
   );
 }
@@ -105,6 +107,46 @@ export function SelectField<T extends string>({
           {hint}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+type CheckboxFieldProps = {
+  checked: boolean;
+  disabled?: boolean;
+  hint?: ReactNode;
+  label: string;
+  onChange: (value: boolean) => void;
+};
+
+export function CheckboxField({
+  hint,
+  label,
+  onChange,
+  ...input
+}: CheckboxFieldProps) {
+  const id = useId();
+
+  return (
+    <div className="flex items-start gap-3">
+      <input
+        {...input}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        className="mt-1 size-4 shrink-0 accent-[var(--color-accent)]"
+        id={id}
+        onChange={(event) => onChange(event.target.checked)}
+        type="checkbox"
+      />
+      <div>
+        <label className="text-sm font-medium text-slate-700" htmlFor={id}>
+          {label}
+        </label>
+        {hint ? (
+          <p className="text-xs leading-5 text-slate-600" id={`${id}-hint`}>
+            {hint}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }

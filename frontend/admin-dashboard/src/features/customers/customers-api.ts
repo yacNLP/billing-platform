@@ -1,9 +1,10 @@
-import { baseApi } from "@/store/api/base-api";
+import { baseApi, BILLING_TAGS } from "@/store/api/base-api";
 
 import type {
   Customer,
   CustomerActivity,
   CustomerInput,
+  CustomersImportReport,
   CustomersListResponse,
   CustomersQueryParams,
 } from "@/features/customers/types";
@@ -62,6 +63,42 @@ export const customersApi = baseApi
           { type: "Customers", id },
         ],
       }),
+      importCustomers: build.mutation<
+        CustomersImportReport,
+        { file: File; isDryRun: boolean }
+      >({
+        query: ({ file, isDryRun }) => {
+          const body = new FormData();
+          body.append("file", file);
+
+          return {
+            url: "/customers/import",
+            method: "POST",
+            params: { dryRun: isDryRun },
+            body,
+          };
+        },
+        invalidatesTags: (_result, _error, { isDryRun }) =>
+          isDryRun
+            ? []
+            : [
+                { type: "Analytics", id: "SUMMARY" },
+                "Onboarding",
+                { type: "Customers", id: "LIST" },
+              ],
+      }),
+      anonymizeCustomer: build.mutation<
+        Customer,
+        { id: number; email: string }
+      >({
+        query: ({ id, email }) => ({
+          url: `/customers/${id}/anonymize`,
+          method: "POST",
+          body: { email },
+        }),
+        // Their name is shown next to the invoices too.
+        invalidatesTags: ["Customers", ...BILLING_TAGS],
+      }),
       deleteCustomer: build.mutation<void, number>({
         query: (id) => ({
           url: `/customers/${id}`,
@@ -78,10 +115,12 @@ export const customersApi = baseApi
   });
 
 export const {
+  useAnonymizeCustomerMutation,
   useCreateCustomerMutation,
   useDeleteCustomerMutation,
   useGetCustomerActivityQuery,
   useGetCustomerByIdQuery,
   useGetCustomersQuery,
+  useImportCustomersMutation,
   useUpdateCustomerMutation,
 } = customersApi;

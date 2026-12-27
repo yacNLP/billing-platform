@@ -5,6 +5,7 @@ import type { OneOrTwo } from "@/lib/query-params";
 
 export type InvoiceEmail = {
   id: number;
+  kind: "invoice" | "invoice_reminder";
   recipient: string;
   status: "PENDING" | "SENT" | "SKIPPED" | "FAILED";
   attempts: number;

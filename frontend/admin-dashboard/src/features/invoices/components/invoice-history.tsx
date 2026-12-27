@@ -121,7 +121,7 @@ function HistorySection({
   title: string;
 }) {
   return (
-    <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+    <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
       <h3 className="text-xl font-semibold tracking-tight text-slate-950">
         {title}
       </h3>

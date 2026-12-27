@@ -7,10 +7,17 @@ import { useToast } from "@/components/admin/toast-provider";
 import { selectCanMutateBilling } from "@/features/auth/selectors";
 import { CustomerForm } from "@/features/customers/components/customer-form";
 import { CustomersList } from "@/features/customers/components/customers-list";
+import { ImportCustomers } from "@/features/customers/components/import-customers";
+import { useExport } from "@/features/data-export/use-export";
 import { useAppSelector } from "@/store/hooks";
+
+const secondaryClassName =
+  "rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60";
 
 export default function CustomersPage() {
   const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
+  const [isImportDrawerOpen, setIsImportDrawerOpen] = useState(false);
+  const { isLoading, save } = useExport();
   const canMutateBilling = useAppSelector(selectCanMutateBilling);
   const { showToast } = useToast();
 
@@ -19,13 +26,32 @@ export default function CustomersPage() {
       <CustomersList
         action={
           canMutateBilling ? (
-            <button
-              className="rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800"
-              onClick={() => setIsCreateDrawerOpen(true)}
-              type="button"
-            >
-              Create customer
-            </button>
+            <div className="flex flex-wrap gap-3">
+              <button
+                className={secondaryClassName}
+                onClick={() => setIsImportDrawerOpen(true)}
+                type="button"
+              >
+                Import
+              </button>
+              <button
+                className={secondaryClassName}
+                disabled={isLoading}
+                onClick={() =>
+                  save({ path: "/exports/customers" }, "customers.csv")
+                }
+                type="button"
+              >
+                Export
+              </button>
+              <button
+                className="rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800"
+                onClick={() => setIsCreateDrawerOpen(true)}
+                type="button"
+              >
+                Create customer
+              </button>
+            </div>
           ) : undefined
         }
       />
@@ -40,6 +66,22 @@ export default function CustomersPage() {
           <CustomerForm
             onSaved={(message) => {
               setIsCreateDrawerOpen(false);
+              showToast(message);
+            }}
+          />
+        </AdminDrawer>
+      ) : null}
+
+      {canMutateBilling ? (
+        <AdminDrawer
+          description="Add customers from a spreadsheet saved as a CSV file."
+          isOpen={isImportDrawerOpen}
+          onClose={() => setIsImportDrawerOpen(false)}
+          title="Import customers"
+        >
+          <ImportCustomers
+            onImported={(message) => {
+              setIsImportDrawerOpen(false);
               showToast(message);
             }}
           />

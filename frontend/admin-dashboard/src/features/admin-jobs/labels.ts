@@ -1,0 +1,19 @@
+import type { JobName, JobRunStatus } from "@/features/admin-jobs/types";
+
+export const jobLabels: Record<JobName, string> = {
+  "mark-overdue-invoices": "Mark overdue invoices",
+  "update-past-due-subscriptions": "Update past due subscriptions",
+  "generate-due-invoices": "Generate due invoices",
+  "expire-ended-subscriptions": "Expire ended subscriptions",
+  "renew-due-subscriptions": "Renew due subscriptions",
+  "send-invoices": "Send new invoices",
+  "send-reminders": "Send reminders",
+  "record-mrr": "Record the MRR of the day",
+};
+
+export const jobStatusLabels: Record<JobRunStatus, string> = {
+  QUEUED: "Waiting",
+  RUNNING: "Running",
+  SUCCEEDED: "Done",
+  FAILED: "Failed",
+};

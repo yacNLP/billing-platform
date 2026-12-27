@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatePanel } from "@/components/admin/state-panel";
+import { useExport } from "@/features/data-export/use-export";
 import { useToast } from "@/components/admin/toast-provider";
 import { useGetAccountQuery } from "@/features/account/account-api";
 import {
@@ -24,6 +25,7 @@ export function AccountPanel() {
   const { data: account, isError } = useGetAccountQuery();
   const [openForm, setOpenForm] = useState<keyof typeof FORMS | null>(null);
   const { showToast } = useToast();
+  const { isLoading: isExporting, save } = useExport();
 
   if (!account) {
     return (
@@ -86,6 +88,23 @@ export function AccountPanel() {
         <SessionsList />
       </AccountSection>
 
+      <AccountSection title="My data">
+        <p className="text-sm leading-6 text-slate-600">
+          What RevenueOps stores about you: your account, your sessions and your
+          actions.
+        </p>
+        <button
+          className="mt-4 rounded-xl border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={isExporting}
+          onClick={() =>
+            save({ path: "/account/personal-data" }, "my-data.json")
+          }
+          type="button"
+        >
+          {isExporting ? "Exporting..." : "Download my data"}
+        </button>
+      </AccountSection>
+
       <AdminDrawer
         isOpen={form !== null}
         onClose={() => setOpenForm(null)}
@@ -113,7 +132,7 @@ function AccountSection({
   title: string;
 }) {
   return (
-    <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)]">
+    <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-white p-4 sm:p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)]">
       <h3 className="mb-4 text-xl font-semibold tracking-tight text-slate-950">
         {title}
       </h3>

@@ -193,7 +193,7 @@ export function AnalyticsSummaryPanel() {
             <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
               Analytics
             </p>
-            <h2 className="text-4xl font-semibold tracking-tight text-slate-950 md:text-5xl">
+            <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950 md:text-5xl">
               RevenueOps Dashboard
             </h2>
             <p className="max-w-2xl text-base leading-7 text-slate-600">
@@ -264,12 +264,12 @@ type StatePanelProps = {
 function StatePanel({ title, message }: StatePanelProps) {
   return (
     <main className="pb-8 pt-2">
-      <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
+      <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <div className="space-y-3">
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
             Analytics
           </p>
-          <h2 className="text-4xl font-semibold tracking-tight text-slate-950">
+          <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
             {title}
           </h2>
           <p className="text-base leading-7 text-slate-600">{message}</p>
@@ -289,7 +289,7 @@ function FinancialPositionPanel({ data }: { data: AnalyticsSummary }) {
       />
 
       <div className="mt-8 grid gap-6 2xl:grid-cols-[1.15fr_0.85fr]">
-        <div className="rounded-[1.5rem] border border-indigo-100 bg-[var(--color-accent-soft)] p-6">
+        <div className="rounded-[1.5rem] border border-indigo-100 bg-[var(--color-accent-soft)] p-4 sm:p-6">
           <p className="text-sm font-medium text-[var(--color-accent)]">
             Estimated MRR
           </p>

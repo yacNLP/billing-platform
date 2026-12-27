@@ -30,6 +30,13 @@ export type TenantSettings = {
   isVatOnDebits: boolean;
   operationCategory: OperationCategory;
   latePaymentTerms: string | null;
+  /** Each new invoice is emailed to its customer. */
+  isAutoSendEnabled: boolean;
+  /** Days after the due date, or before it when negative. */
+  reminderDays: number[];
+  /** False when this server sends no email, or runs no job by itself. */
+  areEmailsEnabled: boolean;
+  areJobsScheduled: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -62,4 +69,6 @@ export type UpdateTenantSettingsRequest = {
   isVatOnDebits: boolean;
   operationCategory: OperationCategory;
   latePaymentTerms: string | null;
+  isAutoSendEnabled: boolean;
+  reminderDays: number[];
 };

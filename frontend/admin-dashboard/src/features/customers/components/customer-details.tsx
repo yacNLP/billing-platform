@@ -12,6 +12,7 @@ import {
   countryName,
   CustomerForm,
 } from "@/features/customers/components/customer-form";
+import { CustomerPrivacy } from "@/features/customers/components/customer-privacy";
 import {
   useDeleteCustomerMutation,
   useGetCustomerActivityQuery,
@@ -105,13 +106,13 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
 
   return (
     <main className="pb-8 pt-2">
-      <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
+      <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-3">
             <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
               Customers
             </p>
-            <h2 className="text-4xl font-semibold tracking-tight text-slate-950">
+            <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
               {data.name}
             </h2>
             <div className="flex flex-wrap items-center gap-3">
@@ -163,6 +164,10 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
               <DetailItem
                 label="VAT"
                 value={vatTreatmentLabels[data.vatTreatment]}
+              />
+              <DetailItem
+                label="Automatic reminders"
+                value={data.areRemindersEnabled ? "Yes" : "No"}
               />
               <DetailItem
                 label="Language"
@@ -232,7 +237,7 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
             </DetailSection>
 
             {canMutateBilling ? (
-              <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+              <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
                 <div className="space-y-2">
                   <h3 className="text-xl font-semibold tracking-tight text-slate-950">
                     Customer actions
@@ -250,13 +255,15 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
                 ) : null}
 
                 <div className="mt-5 flex flex-wrap gap-3">
-                  <button
-                    className="rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800"
-                    onClick={() => setIsEditDrawerOpen(true)}
-                    type="button"
-                  >
-                    Edit customer
-                  </button>
+                  {data.anonymizedAt ? null : (
+                    <button
+                      className="rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800"
+                      onClick={() => setIsEditDrawerOpen(true)}
+                      type="button"
+                    >
+                      Edit customer
+                    </button>
+                  )}
 
                   {!isDeleteConfirmationOpen ? (
                     <button
@@ -305,6 +312,7 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
                 ) : null}
               </section>
             ) : null}
+            {canMutateBilling ? <CustomerPrivacy customer={data} /> : null}
           </aside>
         </div>
       </section>
@@ -337,7 +345,7 @@ type DetailSectionProps = {
 
 function DetailSection({ children, description, title }: DetailSectionProps) {
   return (
-    <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+    <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
       <div className="space-y-2">
         <h3 className="text-xl font-semibold tracking-tight text-slate-950">
           {title}
@@ -376,12 +384,12 @@ type StatePanelProps = {
 function StatePanel({ title, message }: StatePanelProps) {
   return (
     <main className="pb-8 pt-2">
-      <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
+      <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <div className="space-y-3">
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
             Customers
           </p>
-          <h2 className="text-4xl font-semibold tracking-tight text-slate-950">
+          <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
             {title}
           </h2>
           <p className="text-base leading-7 text-slate-600">{message}</p>

@@ -59,7 +59,7 @@ test("an invoice of a suspended period needs a decision", async ({
   await expect(dryRun).toContainText("1 invoice(s) for a total of 10.00 EUR");
   await dryRun.getByRole("button", { name: "Confirm run" }).click();
   await expect(
-    page.getByText("Subscription renewal job completed."),
+    page.getByText("Job completed."),
   ).toBeVisible();
 
   await page.goto(`/subscriptions/${id}`);

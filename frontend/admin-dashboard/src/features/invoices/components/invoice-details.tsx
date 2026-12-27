@@ -173,13 +173,13 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
 
   return (
     <main className="pb-8 pt-2">
-      <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
+      <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <div className="space-y-3">
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
             Invoices
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-4xl font-semibold tracking-tight text-slate-950">
+            <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
               {data.invoiceNumber}
             </h2>
             <span className={statusClassNameMap[data.status]}>
@@ -281,7 +281,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
               />
             </DetailSection>
 
-            <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+            <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
               <div className="space-y-2">
                 <h3 className="text-xl font-semibold tracking-tight text-slate-950">
                   Invoice document
@@ -315,7 +315,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
             </section>
 
             {canMutateBilling ? (
-              <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+              <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
                 <div className="space-y-2">
                   <h3 className="text-xl font-semibold tracking-tight text-slate-950">
                     Invoice operations
@@ -493,7 +493,7 @@ type DetailSectionProps = {
 
 function DetailSection({ children, description, title }: DetailSectionProps) {
   return (
-    <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+    <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
       <div className="space-y-2">
         <h3 className="text-xl font-semibold tracking-tight text-slate-950">
           {title}
@@ -532,12 +532,12 @@ type StatePanelProps = {
 function StatePanel({ title, message }: StatePanelProps) {
   return (
     <main className="pb-8 pt-2">
-      <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
+      <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <div className="space-y-3">
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
             Invoices
           </p>
-          <h2 className="text-4xl font-semibold tracking-tight text-slate-950">
+          <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
             {title}
           </h2>
           <p className="text-base leading-7 text-slate-600">{message}</p>

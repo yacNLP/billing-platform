@@ -27,10 +27,11 @@ export function InvoiceEmails({ invoiceId }: { invoiceId: number }) {
     <div className="mt-5 border-t border-[var(--color-border)] pt-4">
       <h4 className="text-sm font-semibold text-slate-950">Emails</h4>
       <ul className="mt-2 space-y-3">
-        {emails.map(({ createdAt, id, lastError, recipient, status }) => (
+        {emails.map(({ createdAt, id, kind, lastError, recipient, status }) => (
           <li className="text-sm leading-6 text-slate-600" key={id}>
             <p className="break-words font-medium text-slate-800">{recipient}</p>
             <p className={status === "FAILED" ? "text-red-700" : undefined}>
+              {kind === "invoice_reminder" ? "Reminder · " : null}
               {STATUS_LABELS[status]} · {formatDateTime(createdAt)}
             </p>
             {status === "FAILED" && lastError ? (

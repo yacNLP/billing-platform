@@ -138,7 +138,7 @@ export function ServiceChangePanel({
   }
 
   return (
-    <section className="rounded-[1.5rem] border border-amber-200 bg-amber-50 p-6">
+    <section className="rounded-[1.5rem] border border-amber-200 bg-amber-50 p-4 sm:p-6">
       <h3 className="text-xl font-semibold tracking-tight text-amber-950">
         {text.title}
       </h3>

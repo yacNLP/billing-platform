@@ -65,7 +65,7 @@ export function InvoiceRegularizationPanel({
   }
 
   return (
-    <section className="rounded-[1.5rem] border border-violet-200 bg-violet-50 p-6">
+    <section className="rounded-[1.5rem] border border-violet-200 bg-violet-50 p-4 sm:p-6">
       <h3 className="text-xl font-semibold tracking-tight text-violet-950">
         Regularization
       </h3>

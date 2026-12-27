@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import {
+  CheckboxField,
   FormError,
   FormField,
   SelectField,
@@ -48,6 +49,9 @@ export function CustomerForm({ customer, onSaved }: CustomerFormProps) {
     customer?.vatTreatment ?? "DOMESTIC",
   );
   const [locale, setLocale] = useState(customer?.locale ?? "fr");
+  const [areRemindersEnabled, setAreRemindersEnabled] = useState(
+    customer?.areRemindersEnabled ?? true,
+  );
   const [createCustomer, creation] = useCreateCustomerMutation();
   const [updateCustomer, update] = useUpdateCustomerMutation();
   const { errorMessage, handleSubmit } = useFormSubmit(async () => {
@@ -63,6 +67,7 @@ export function CustomerForm({ customer, onSaved }: CustomerFormProps) {
       country: values.country.trim().toUpperCase() || null,
       vatTreatment,
       locale,
+      areRemindersEnabled,
     };
 
     if (customer) {
@@ -98,6 +103,12 @@ export function CustomerForm({ customer, onSaved }: CustomerFormProps) {
           { label: "English", value: "en" },
         ]}
         value={locale}
+      />
+      <CheckboxField
+        checked={areRemindersEnabled}
+        hint="On the days chosen in the settings, if there are any."
+        label="Send them the automatic payment reminders"
+        onChange={setAreRemindersEnabled}
       />
 
       <h3 className="border-t border-[var(--color-border)] pt-5 text-lg font-semibold text-slate-950">

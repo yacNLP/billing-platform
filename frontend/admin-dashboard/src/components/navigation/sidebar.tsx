@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
 import { selectAuthSession } from "@/features/auth/selectors";
 import { useAppSelector } from "@/store/hooks";
@@ -50,10 +51,12 @@ export function Sidebar() {
   const pathname = usePathname();
   const session = useAppSelector(selectAuthSession);
   const navigationItems = getNavigationForRole(session?.role);
+  // On a small screen, the menu is folded above the page.
+  const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <aside className="w-full rounded-[2rem] border border-slate-800/80 bg-[var(--color-sidebar)] p-5 shadow-[0_24px_80px_rgba(15,23,42,0.18)] lg:sticky lg:top-6 lg:w-72 lg:self-start">
-      <div className="rounded-[1.5rem] border border-white/10 bg-white/[0.04] p-4">
+    <aside className="w-full rounded-[2rem] border border-slate-800/80 bg-[var(--color-sidebar)] p-3 shadow-[0_24px_80px_rgba(15,23,42,0.18)] lg:p-5 lg:sticky lg:top-6 lg:w-72 lg:self-start">
+      <div className="flex items-center justify-between gap-3 rounded-[1.5rem] border border-white/10 bg-white/[0.04] p-4">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--color-accent)] text-sm font-semibold tracking-tight text-white shadow-[0_12px_30px_rgba(79,70,229,0.32)]">
             RO
@@ -67,9 +70,22 @@ export function Sidebar() {
             </p>
           </div>
         </div>
+        <button
+          aria-controls="admin-navigation"
+          aria-expanded={isOpen}
+          className="rounded-xl border border-white/20 px-3 py-2 text-sm font-medium text-white transition hover:bg-white/10 lg:hidden"
+          onClick={() => setIsOpen((current) => !current)}
+          type="button"
+        >
+          {isOpen ? "Close menu" : "Menu"}
+        </button>
       </div>
 
-      <nav aria-label="Admin navigation" className="mt-5 space-y-5">
+      <nav
+        aria-label="Admin navigation"
+        className={`mt-5 space-y-5 lg:block ${isOpen ? "block" : "hidden"}`}
+        id="admin-navigation"
+      >
         {navigationGroups.map((group) => {
           const items = group.itemIds
             .map((itemId) => navigationItems.find((item) => item.id === itemId))
@@ -77,7 +93,7 @@ export function Sidebar() {
 
           return (
             <div key={group.label}>
-              <p className="px-2 text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+              <p className="px-2 text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
                 {group.label}
               </p>
               <ul className="mt-2 space-y-1">
@@ -95,6 +111,7 @@ export function Sidebar() {
                             : "border-transparent text-slate-300 hover:border-white/10 hover:bg-white/[0.06] hover:text-white",
                         ].join(" ")}
                         href={item.path}
+                        onClick={() => setIsOpen(false)}
                       >
                         <span
                           className={[

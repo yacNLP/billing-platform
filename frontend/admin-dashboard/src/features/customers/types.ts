@@ -45,11 +45,25 @@ export type CustomerInput = {
   vatTreatment: VatTreatment;
   /** Of the documents and emails that they receive. */
   locale: "fr" | "en";
+  /** Whether they get the automatic reminders. */
+  areRemindersEnabled: boolean;
 };
 
 export type Customer = CustomerInput & {
   id: number;
+  /** Their identity was erased. */
+  anonymizedAt: string | null;
   createdAt: string;
+};
+
+export type CustomersImportReport = {
+  created: number;
+  /** Already there: they are not changed. */
+  existing: number;
+  invalid: number;
+  problems: { line: number; message: string }[];
+  ignoredColumns: string[];
+  isDryRun: boolean;
 };
 
 export type CustomersQueryParams = {

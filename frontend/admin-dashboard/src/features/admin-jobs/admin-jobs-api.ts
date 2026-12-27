@@ -1,65 +1,44 @@
 import { baseApi, BILLING_TAGS } from "@/store/api/base-api";
 
-import type { BillingPreview, JobSummary } from "@/features/admin-jobs/types";
+import type {
+  BillingPreview,
+  JobName,
+  JobRun,
+  JobRunsQueryParams,
+  JobRunsResponse,
+} from "@/features/admin-jobs/types";
 
 export const adminJobsApi = baseApi
   .enhanceEndpoints({
-    addTagTypes: ["Analytics", "Invoices", "Subscriptions"],
+    addTagTypes: ["Analytics", "Invoices", "JobRuns", "Subscriptions"],
   })
   .injectEndpoints({
     endpoints: (build) => ({
-      runMarkOverdueInvoicesJob: build.mutation<JobSummary, void>({
-        query: () => ({
-          url: "/admin/jobs/mark-overdue-invoices",
+      runJob: build.mutation<
+        JobRun,
+        { job: JobName; catchUpConfirmation?: string }
+      >({
+        query: ({ job, catchUpConfirmation }) => ({
+          url: `/admin/jobs/${job}`,
           method: "POST",
+          ...(catchUpConfirmation ? { body: { catchUpConfirmation } } : {}),
         }),
-        invalidatesTags: BILLING_TAGS,
+        invalidatesTags: [...BILLING_TAGS, "JobRuns"],
       }),
-      runUpdatePastDueSubscriptionsJob: build.mutation<JobSummary, void>({
-        query: () => ({
-          url: "/admin/jobs/update-past-due-subscriptions",
-          method: "POST",
-        }),
-        invalidatesTags: BILLING_TAGS,
-      }),
-      runExpireEndedSubscriptionsJob: build.mutation<JobSummary, void>({
-        query: () => ({
-          url: "/admin/jobs/expire-ended-subscriptions",
-          method: "POST",
-        }),
-        invalidatesTags: BILLING_TAGS,
+      getJobRuns: build.query<JobRunsResponse, JobRunsQueryParams>({
+        query: (params) => ({ url: "/admin/jobs/runs", params }),
+        providesTags: ["JobRuns"],
       }),
       getRenewalPreview: build.query<BillingPreview, void>({
         query: () => ({
           url: "/admin/jobs/renew-due-subscriptions/preview",
         }),
       }),
-      runRenewDueSubscriptionsJob: build.mutation<
-        JobSummary,
-        { catchUpConfirmation?: string }
-      >({
-        query: (body) => ({
-          url: "/admin/jobs/renew-due-subscriptions",
-          method: "POST",
-          body,
-        }),
-        invalidatesTags: BILLING_TAGS,
-      }),
-      runGenerateDueInvoicesJob: build.mutation<JobSummary, void>({
-        query: () => ({
-          url: "/admin/jobs/generate-due-invoices",
-          method: "POST",
-        }),
-        invalidatesTags: BILLING_TAGS,
-      }),
     }),
   });
 
 export const {
+  useGetJobRunsQuery,
   useGetRenewalPreviewQuery,
-  useRunExpireEndedSubscriptionsJobMutation,
-  useRunGenerateDueInvoicesJobMutation,
-  useRunMarkOverdueInvoicesJobMutation,
-  useRunRenewDueSubscriptionsJobMutation,
-  useRunUpdatePastDueSubscriptionsJobMutation,
+  useRunJobMutation,
 } = adminJobsApi;

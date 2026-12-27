@@ -37,7 +37,7 @@ export function ConfirmActionPanel({
   const classNames = variantClassNames[variant];
 
   return (
-    <section className={`rounded-[1.5rem] border p-6 ${classNames.panel}`}>
+    <section className={`rounded-[1.5rem] border p-4 sm:p-6 ${classNames.panel}`}>
       <div className="space-y-2">
         <h3 className={`text-xl font-semibold tracking-tight ${classNames.title}`}>
           {title}

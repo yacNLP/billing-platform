@@ -9,9 +9,10 @@ export type RevenueActionType =
   | "INVOICE_REGULARIZATION"
   | "REPLACED_SUBSCRIPTION"
   | "BILLING_CATCH_UP"
-  | "REFUND_DUE";
+  | "REFUND_DUE"
+  | "FAILED_JOB";
 
-export type RevenueActionEntityType = "invoice" | "subscription";
+export type RevenueActionEntityType = "invoice" | "subscription" | "admin_job";
 
 export type RevenueActionsQueryParams = {
   page?: number;

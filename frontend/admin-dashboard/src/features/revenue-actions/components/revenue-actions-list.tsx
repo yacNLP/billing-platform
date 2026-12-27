@@ -67,6 +67,10 @@ function getEntityLink(action: RevenueAction) {
     };
   }
 
+  if (action.entityType === "admin_job") {
+    return { href: "/admin-jobs", label: "View jobs" };
+  }
+
   return {
     href: "/subscriptions/" + action.entityId,
     label: "View subscription",
@@ -159,7 +163,7 @@ export function RevenueActionsList() {
 
   return (
     <main className="pb-8 pt-2">
-      <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
+      <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <PageHeader
           eyebrow="Action Center"
           title="Revenue actions"

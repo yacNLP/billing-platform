@@ -1,5 +1,6 @@
 import { useToast } from "@/components/admin/toast-provider";
 import { useDownloadPdfMutation } from "@/features/invoices/invoices-api";
+import { saveFile } from "@/store/api/file-response";
 
 /** Saves a PDF of the API under a name. */
 export function usePdfDownload() {
@@ -8,14 +9,8 @@ export function usePdfDownload() {
 
   async function download(path: string, name: string) {
     try {
-      const url = await downloadPdf(path).unwrap();
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${name}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      const { url } = await downloadPdf(path).unwrap();
+      saveFile({ url, name: `${name}.pdf` }, "document.pdf");
     } catch {
       showToast("Unable to download the PDF.", "error");
     }
