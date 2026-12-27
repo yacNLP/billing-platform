@@ -205,9 +205,10 @@ describe('Automatic collection (e2e)', () => {
     });
     expect(attempt).toMatchObject({ status: 'OPEN', paymentIntentId: null });
     // The next day, when Stripe has forgotten the idempotency key.
+    const yesterday = new Date(Date.now() - DAY_MS);
     await test.prisma.onlinePayment.update({
       where: { id: attempt.id },
-      data: { createdAt: new Date(Date.now() - DAY_MS) },
+      data: { createdAt: yesterday, updatedAt: yesterday },
     });
     const before = charges(company).length;
     await collectOn(company, 0);
@@ -270,5 +271,195 @@ describe('Automatic collection (e2e)', () => {
       await test.prisma.stripeCustomer.count({ where: { customerId } }),
     ).toBe(0);
     await test.open('', { token }).expect(404);
+  });
+
+  describe('an attempt interrupted before Stripe knew it', () => {
+    /** Reserved, then the process stopped before it asked Stripe. */
+    const interrupted = async (minutesAgo = 60) => {
+      const due = await withDueInvoice();
+      const at = new Date(Date.now() - minutesAgo * 60_000);
+      const { tenantId } = await test.prisma.invoice.findUniqueOrThrow({
+        where: { id: due.invoice.id },
+      });
+      const attempt = await test.prisma.onlinePayment.create({
+        data: {
+          tenantId,
+          invoiceId: due.invoice.id,
+          origin: 'AUTOMATIC',
+          amount: due.invoice.amountDue,
+          currency: 'EUR',
+          stripeAccountId: due.company.stripeAccountId,
+          createdAt: at,
+          updatedAt: at,
+        },
+      });
+
+      return { ...due, attempt };
+    };
+    const payByHand = (
+      company: StripeWorkspace,
+      { id, amountDue }: TestInvoice,
+      amount: number,
+    ) =>
+      company.admin
+        .post('/payments', {
+          invoiceId: id,
+          status: 'SUCCESS',
+          amount,
+          currency: 'EUR',
+          paidAt: new Date().toISOString(),
+          remainingAfter: amountDue - amount,
+        })
+        .expect(201);
+    const credit = async (
+      company: StripeWorkspace,
+      { id, amountDue }: TestInvoice,
+      amount: number,
+    ) => {
+      const line = await test.prisma.invoiceLine.findFirstOrThrow({
+        where: { invoiceId: id },
+      });
+      await company.admin
+        .post(`/invoices/${id}/credit-notes`, {
+          reason: 'Commercial gesture',
+          lines: [{ invoiceLineId: line.id, amount }],
+          remainingAfter: amountDue - amount,
+        })
+        .expect(201);
+    };
+    const amounts = (company: StripeWorkspace) =>
+      charges(company).map(({ body }) => Number(body.amount));
+
+    it('asks for the whole invoice when nothing changed', async () => {
+      const { company, invoice } = await interrupted();
+      await collectOn(company, 0);
+
+      expect(amounts(company)).toEqual([invoice.amountDue]);
+      expect((await company.find(invoice.id)).status).toBe('PAID');
+    });
+
+    it.each([
+      ['a payment', payByHand],
+      ['a credit note', credit],
+    ])('asks only for what remains after %s', async (_, reduce) => {
+      const { company, invoice, attempt } = await interrupted();
+      const part = Math.round(invoice.amountDue * 0.4);
+      await reduce(company, invoice, part);
+      await collectOn(company, 0);
+      await collectOn(company, 0);
+
+      expect(amounts(company)).toEqual([invoice.amountDue - part]);
+      expect((await company.find(invoice.id)).status).toBe('PAID');
+      expect(
+        await test.prisma.onlinePayment.findUnique({
+          where: { id: attempt.id },
+        }),
+      ).toMatchObject({ status: 'CANCELED', paymentIntentId: null });
+    });
+
+    it.each([
+      ['a payment', payByHand],
+      ['a credit note', credit],
+    ])('asks for nothing after %s of the whole', async (_, reduce) => {
+      const { company, invoice } = await interrupted();
+      await reduce(company, invoice, invoice.amountDue);
+      await collectOn(company, 0);
+
+      expect(amounts(company)).toEqual([]);
+    });
+
+    it('still finds the money that Stripe took before the payment by hand', async () => {
+      const { company, invoice } = await withDueInvoice();
+      test.stripe.failures.set('POST payment_intents', 'lose_answer');
+      await collectOn(company, 0);
+      test.stripe.failures.clear();
+      test.stripe.events.length = 0;
+      const asked = charges(company).length;
+      await payByHand(company, invoice, invoice.amountDue);
+      const early = await collectOn(company, 0);
+      const [attempt] = await company.attempts(invoice.id);
+      // Too soon: the request may still be on its way.
+      expect(early.updated).toBe(0);
+      expect(attempt.status).toBe('OPEN');
+      const at = new Date(Date.now() - 3_600_000);
+      await test.prisma.onlinePayment.update({
+        where: { id: attempt.id },
+        data: { createdAt: at, updatedAt: at },
+      });
+      await collectOn(company, 0);
+
+      expect(charges(company)).toHaveLength(asked);
+      // Both are real: the action center then asks to give one back.
+      expect((await company.find(invoice.id)).amountPaid).toBe(
+        2 * invoice.amountDue,
+      );
+    });
+
+    it('leaves alone an attempt that another process is sending', async () => {
+      const { company, invoice, attempt } = await interrupted(0);
+      await payByHand(company, invoice, Math.round(invoice.amountDue * 0.4));
+      await collectOn(company, 0);
+
+      expect(amounts(company)).toEqual([]);
+      expect(
+        await test.prisma.onlinePayment.findUnique({
+          where: { id: attempt.id },
+        }),
+      ).toMatchObject({ status: 'OPEN' });
+    });
+
+    it('asks once for the right amount, with two jobs and a payment together', async () => {
+      const { company, invoice } = await interrupted();
+      const part = Math.round(invoice.amountDue * 0.4);
+      await Promise.all([
+        collectOn(company, 0),
+        payByHand(company, invoice, part).catch(() => undefined),
+        collectOn(company, 0),
+      ]);
+      await collectOn(company, 0);
+      const asked = new Set(
+        charges(company).map(({ idempotencyKey }) => idempotencyKey),
+      );
+      const { amountPaid } = await company.find(invoice.id);
+
+      expect(asked.size).toBe(1);
+      // The payment came before the request, was refused after it, or crossed it.
+      expect([invoice.amountDue, invoice.amountDue + part]).toContain(
+        amountPaid,
+      );
+    });
+
+    it('asks nothing on an account that the company left', async () => {
+      const { company } = await interrupted();
+      await test.prisma.stripeAccount.updateMany({
+        where: { stripeAccountId: company.stripeAccountId },
+        data: { chargesEnabled: false },
+      });
+      await collectOn(company, 0);
+
+      expect(amounts(company)).toEqual([]);
+    });
+  });
+
+  it('opens no page for an amount that was paid while it was prepared', async () => {
+    const company = await test.connected();
+    const invoice = await company.invoice();
+    const token = await company.token(invoice.id);
+    // Stripe answers only once the payment by hand is written.
+    test.stripe.beforeAnswer = async ({ method, path }) => {
+      if (method === 'POST' && path === 'checkout/sessions') {
+        test.stripe.beforeAnswer = undefined;
+        await company.workspace.pay(invoice);
+      }
+    };
+    await test.open('/checkout', { token, savesMethod: false }).expect(409);
+    const [attempt] = await company.attempts(invoice.id);
+    const [{ body }] = test.stripe
+      .callsTo('POST', 'checkout/sessions')
+      .filter(({ account }) => account === company.stripeAccountId);
+
+    expect(attempt.status).toBe('CANCELED');
+    expect(body.client_reference_id).toBe(attempt.reference);
+    expect(test.stripe.sessionOf(attempt.reference).status).toBe('expired');
   });
 });

@@ -169,10 +169,18 @@ export class OnlinePaymentsService {
         throw new Error('Stripe gave no address for a checkout');
       }
 
-      await this.prisma.onlinePayment.update({
-        where: { id: attempt.id },
-        data: { checkoutSessionId: session.id },
-      });
+      if (!(await this.publish(attempt, session.id))) {
+        await this.stripe.ask('checkout expiration', (api) =>
+          api.checkout.sessions.expire(
+            session.id,
+            {},
+            { stripeAccount: account.stripeAccountId },
+          ),
+        );
+        throw new ConflictException(
+          'The balance of the invoice changed. Reload it and try again.',
+        );
+      }
 
       return { url: session.url };
     } catch (error: unknown) {
@@ -217,6 +225,64 @@ export class OnlinePaymentsService {
         },
       });
     });
+  }
+
+  /**
+   * Links the page to its attempt, unless the invoice changed while Stripe
+   * prepared it. Whatever changes the invoice afterwards finds this page, and
+   * closes it: both hold the lock of the invoice.
+   */
+  private publish(
+    { amount, id, invoiceId, tenantId }: OnlinePayment,
+    checkoutSessionId: string,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const invoice = await lockInvoice(tx, tenantId, invoiceId);
+
+      if (!(await this.isDue(tx, invoice, amount))) {
+        return false;
+      }
+
+      await tx.onlinePayment.update({
+        where: { id },
+        data: { checkoutSessionId },
+      });
+
+      return true;
+    });
+  }
+
+  /** Whether the amount reserved some time ago can still be asked for. */
+  async isStillDue({
+    amount,
+    invoiceId,
+    stripeAccountId,
+    tenantId,
+  }: OnlinePayment): Promise<boolean> {
+    const account = await this.findActiveAccount();
+
+    return (
+      account?.stripeAccountId === stripeAccountId &&
+      this.prisma.$transaction(async (tx) =>
+        this.isDue(tx, await lockInvoice(tx, tenantId, invoiceId), amount),
+      )
+    );
+  }
+
+  private async isDue(
+    tx: Prisma.TransactionClient,
+    invoice: Invoice,
+    amount: number,
+  ): Promise<boolean> {
+    return (
+      amount > 0 &&
+      remainingAmount(invoice) === amount &&
+      invoice.status !== InvoiceStatus.PAID &&
+      invoice.status !== InvoiceStatus.VOID &&
+      (await tx.invoiceRegularization.count({
+        where: { invoiceId: invoice.id, resolvedAt: null },
+      })) === 0
+    );
   }
 
   /** Reads the attempt in progress again, when the customer comes back. */

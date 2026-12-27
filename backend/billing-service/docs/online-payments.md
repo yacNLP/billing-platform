@@ -34,6 +34,9 @@ OPEN ──► PROCESSING ──► SUCCEEDED
 - a partial unique index allows one attempt in progress for each invoice. It is reserved under the lock of the invoice, before Stripe is asked
 - each request that moves money has an idempotency key. After a day, when Stripe forgets it, the payment is searched by its reference before another one is made
 - starting again, a payment by hand, a credit note, a void, a disconnection or the closing of the workspace closes the open payment pages
+- an automatic charge that was interrupted is looked up at Stripe before anything else. If Stripe does not know it, the invoice is read again: when it was paid, credited or contested since, the attempt is canceled, and only what remains is asked for. For 5 minutes, it is left to the process that may still wait for the answer
+- a payment page is only given to the customer if the balance did not change while Stripe prepared it
+- a payment recorded in the instant between this check and the answer of Stripe cannot be seen: both are then real
 - what still arrives twice is recorded, since the money is there, and the action center asks to give it back
 
 ## The events

@@ -46,6 +46,10 @@ export class StripeSimulator {
   nextCharge?: 'processing' | 'network_error' | (string & {});
   /** Answers to refuse, by "METHOD path". */
   readonly failures = new Map<string, 'refuse' | 'lose_answer'>();
+  /** Status of the next refund: a bank can take several days. */
+  nextRefund?: 'pending' | (string & {});
+  /** Runs once a request is done, for what happens before its answer arrives. */
+  beforeAnswer?: (call: Call) => Promise<void>;
   url = '';
   /** For the browser tests, where nobody else delivers the events. */
   webhookUrl?: string;
@@ -80,6 +84,12 @@ export class StripeSimulator {
     }
 
     return found.item;
+  }
+
+  sessionOf(reference: string): Item {
+    return this.itemsOf('session').find(
+      ({ client_reference_id }) => client_reference_id === reference,
+    )!;
   }
 
   callsTo(method: string, path: string): Call[] {
@@ -370,6 +380,8 @@ export class StripeSimulator {
       }
     }
 
+    await this.beforeAnswer?.(call);
+
     if (failure === 'lose_answer') {
       request.socket.destroy();
       return;
@@ -603,10 +615,13 @@ export class StripeSimulator {
       );
     }
 
+    const status = this.nextRefund ?? 'succeeded';
+    this.nextRefund = undefined;
+
     return this.add('refund', account, {
       id: newId('re'),
       object: 'refund',
-      status: 'succeeded',
+      status,
       created: now(),
       metadata: {},
       ...body,

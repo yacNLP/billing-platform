@@ -24,6 +24,8 @@ import { PaymentSyncService } from './payment-sync.service';
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Days to wait after each automatic failure. Then the customer has to act. */
 const RETRY_DAYS = [3, 5];
+/** Longer than a request to Stripe with its retries: nobody waits any more. */
+const REQUEST_MS = 5 * 60_000;
 
 type DueInvoice = Invoice & {
   customer: Customer & { stripeCustomer: StripeCustomer | null };
@@ -157,7 +159,16 @@ export class AutomaticCollectionService {
       origin: OnlinePaymentOrigin.AUTOMATIC,
     });
 
-    return this.charge(attempt, invoice);
+    return this.follow(
+      attempt,
+      // Read now: the customer can have stopped since the list was made.
+      await this.createIntent(
+        attempt,
+        await this.prisma.stripeCustomer.findUnique({
+          where: { customerId: invoice.customerId },
+        }),
+      ),
+    );
   }
 
   private async reconcile(attempt: OnlinePayment, now: Date): Promise<boolean> {
@@ -181,26 +192,71 @@ export class AutomaticCollectionService {
       return count > 0;
     }
 
-    // Interrupted while it asked Stripe: maybe collected, maybe not.
+    return this.resume(attempt);
+  }
+
+  /**
+   * An attempt interrupted while it asked Stripe: maybe collected, maybe not.
+   * What Stripe knows is followed. Otherwise the invoice is read again, because
+   * it can have been paid or credited since the amount was reserved.
+   */
+  private async resume(attempt: OnlinePayment): Promise<boolean> {
+    if (!(await this.takeOver(attempt))) {
+      return false;
+    }
+
     const invoice = await this.prisma.invoice.findUniqueOrThrow({
       where: { id: attempt.invoiceId, tenantId: attempt.tenantId },
       include: { customer: { include: { stripeCustomer: true } } },
     });
+    const { stripeCustomer } = invoice.customer;
+    const known = await this.findIntent(attempt, stripeCustomer);
 
-    return this.charge(attempt, invoice);
+    if (known) {
+      return this.follow(attempt, known);
+    }
+
+    // The next step of the job reserves what is really due, if anything is.
+    return this.follow(
+      attempt,
+      (await this.onlinePayments.isStillDue(attempt))
+        ? await this.createIntent(attempt, stripeCustomer)
+        : null,
+    );
   }
 
-  private async charge(
-    attempt: OnlinePayment,
-    { customer }: Pick<DueInvoice, 'customer'>,
-  ): Promise<boolean> {
-    const intentId =
-      (await this.findIntent(attempt, customer.stripeCustomer)) ??
-      (await this.createIntent(attempt, customer.stripeCustomer));
+  /** False when another process may still be waiting for the answer of Stripe. */
+  private async takeOver({ id, updatedAt }: OnlinePayment): Promise<boolean> {
+    if (Date.now() - updatedAt.getTime() < REQUEST_MS) {
+      return false;
+    }
 
-    if (!intentId) {
-      await this.prisma.onlinePayment.update({
-        where: { id: attempt.id },
+    const { count } = await this.prisma.onlinePayment.updateMany({
+      where: {
+        id,
+        updatedAt,
+        status: OnlinePaymentStatus.OPEN,
+        paymentIntentId: null,
+      },
+      data: { updatedAt: new Date() },
+    });
+
+    return count > 0;
+  }
+
+  /** Without a payment at Stripe, the attempt ends: nothing was collected. */
+  private async follow(
+    attempt: OnlinePayment,
+    paymentIntentId: string | null,
+  ): Promise<boolean> {
+    if (!paymentIntentId) {
+      // Unless an event of Stripe said something else meanwhile.
+      await this.prisma.onlinePayment.updateMany({
+        where: {
+          id: attempt.id,
+          status: OnlinePaymentStatus.OPEN,
+          paymentIntentId: null,
+        },
         data: { status: OnlinePaymentStatus.CANCELED },
       });
       return false;
@@ -208,7 +264,7 @@ export class AutomaticCollectionService {
 
     const known = await this.prisma.onlinePayment.update({
       where: { id: attempt.id },
-      data: { paymentIntentId: intentId },
+      data: { paymentIntentId },
     });
     const { status } = await this.paymentSync.sync(known);
 
@@ -223,7 +279,7 @@ export class AutomaticCollectionService {
     attempt: OnlinePayment,
     stripeCustomer: StripeCustomer | null,
   ): Promise<string | null> {
-    if (!stripeCustomer || Date.now() - attempt.createdAt.getTime() < 60_000) {
+    if (!stripeCustomer) {
       return null;
     }
 
