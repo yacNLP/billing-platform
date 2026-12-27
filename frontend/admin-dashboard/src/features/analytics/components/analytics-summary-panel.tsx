@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 
 import type { I18n, MessageKey } from "@/i18n/create-i18n";
 import { useI18n } from "@/i18n/i18n";
 import { useGetAnalyticsSummaryQuery } from "@/features/analytics/analytics-api";
+import { CurrencySelect } from "@/features/analytics/components/currency-select";
 import { OnboardingChecklist } from "@/features/onboarding/components/onboarding-checklist";
 import type {
   AnalyticsSummary,
@@ -24,7 +26,10 @@ type MetricTone = "default" | "success" | "warning" | "danger" | "accent";
 type MetricDefinition = {
   description?: string;
   format?: MetricFormat;
-  key: keyof Omit<AnalyticsSummary, "currencies" | "subscriptionsByPlan">;
+  key: keyof Omit<
+    AnalyticsSummary,
+    "currencies" | "currency" | "subscriptionsByPlan"
+  >;
   label: MessageKey;
   tone?: MetricTone;
 };
@@ -158,7 +163,10 @@ const actionSeverityClassNameMap: Record<RevenueActionSeverity, string> = {
 
 export function AnalyticsSummaryPanel() {
   const { t } = useI18n();
-  const { data, error, isLoading, isFetching } = useGetAnalyticsSummaryQuery();
+  const [currency, setCurrency] = useState<string>();
+  const { data, error, isLoading, isFetching } = useGetAnalyticsSummaryQuery({
+    currency,
+  });
 
   if (isLoading) {
     return (
@@ -205,7 +213,8 @@ export function AnalyticsSummaryPanel() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <CurrencySelect onChange={setCurrency} report={data} />
             <span className="inline-flex items-center gap-2 rounded-full bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-slate-600">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]" />
               {t("Tenant billing overview")}
@@ -219,18 +228,6 @@ export function AnalyticsSummaryPanel() {
         </header>
 
         <OnboardingChecklist />
-
-        {data.currencies.length > 1 ? (
-          <p
-            className="rounded-[1.25rem] border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-950"
-            role="status"
-          >
-            {t(
-              "This workspace bills in {currencies}. The amounts below are added up without any conversion: use them with care.",
-              { currencies: data.currencies.join(", ") },
-            )}
-          </p>
-        ) : null}
 
         <section className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_0.8fr]">
           <FinancialPositionPanel data={data} />
@@ -302,7 +299,7 @@ function FinancialPositionPanel({ data }: { data: AnalyticsSummary }) {
             {t("Estimated MRR")}
           </p>
           <p className="mt-3 text-5xl font-semibold tracking-[-0.04em] text-slate-950">
-            {formatAmount(data.estimatedMrr, data.currencies, i18n)}
+            {i18n.formatMoney(data.estimatedMrr, data.currency)}
           </p>
           <p className="mt-3 max-w-sm text-sm leading-6 text-slate-600">
             {t(
@@ -312,19 +309,19 @@ function FinancialPositionPanel({ data }: { data: AnalyticsSummary }) {
           <dl className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <MrrItem
               className="border-emerald-200 text-emerald-700"
-              currencies={data.currencies}
+              currency={data.currency}
               label={t("Active MRR")}
               value={data.activeMrr}
             />
             <MrrItem
               className="border-red-200 text-red-700"
-              currencies={data.currencies}
+              currency={data.currency}
               label={t("Past due MRR")}
               value={data.pastDueMrr}
             />
             <MrrItem
               className="border-violet-200 text-violet-700"
-              currencies={data.currencies}
+              currency={data.currency}
               label={t("Suspended MRR")}
               note={t("Not included above")}
               value={data.suspendedMrr}
@@ -336,25 +333,25 @@ function FinancialPositionPanel({ data }: { data: AnalyticsSummary }) {
           <MetricRow
             label={t("Collected this month")}
             note={t("Before refunds made outside RevenueOps")}
-            value={formatAmount(data.revenueThisMonth, data.currencies, i18n)}
+            value={i18n.formatMoney(data.revenueThisMonth, data.currency)}
           />
           <MetricRow
             label={t("Total collected")}
             note={t("Before refunds made outside RevenueOps")}
             tone="success"
-            value={formatAmount(data.totalRevenuePaid, data.currencies, i18n)}
+            value={i18n.formatMoney(data.totalRevenuePaid, data.currency)}
           />
           <MetricRow
             label={t("Amount due")}
             tone="warning"
-            value={formatAmount(data.totalAmountDue, data.currencies, i18n)}
+            value={i18n.formatMoney(data.totalAmountDue, data.currency)}
           />
           <MetricRow
             label={t("Payment success rate")}
             tone="success"
             value={formatMetricValue(
               data.paymentSuccessRate,
-              data.currencies,
+              data.currency,
               "percent",
               i18n,
             )}
@@ -367,19 +364,19 @@ function FinancialPositionPanel({ data }: { data: AnalyticsSummary }) {
 
 type MrrItemProps = {
   className: string;
-  currencies: string[];
+  currency: string;
   label: string;
   note?: string;
   value: number;
 };
 
-function MrrItem({ className, currencies, label, note, value }: MrrItemProps) {
+function MrrItem({ className, currency, label, note, value }: MrrItemProps) {
   const i18n = useI18n();
   return (
     <div className={`rounded-xl border bg-white px-3 py-2 ${className}`}>
       <dt className="text-xs font-semibold">{label}</dt>
       <dd className="break-words mt-1 text-lg font-semibold text-slate-950">
-        {formatAmount(value, currencies, i18n)}
+        {i18n.formatMoney(value, currency)}
         {note ? (
           <span className="block text-xs font-normal text-slate-600">
             {note}
@@ -555,7 +552,7 @@ function CollectionRiskPanel({ data }: { data: AnalyticsSummary }) {
             {t("Overdue amount")}
           </p>
           <p className="mt-1 text-2xl font-semibold tracking-tight">
-            {formatAmount(data.overdueAmount, data.currencies, i18n)}
+            {i18n.formatMoney(data.overdueAmount, data.currency)}
           </p>
         </div>
       </div>
@@ -568,7 +565,7 @@ function CollectionRiskPanel({ data }: { data: AnalyticsSummary }) {
             tone={metric.tone}
             value={formatMetricValue(
               data[metric.key],
-              data.currencies,
+              data.currency,
               metric.format,
               i18n,
             )}
@@ -670,7 +667,7 @@ function MetricGroup({
             tone={metric.tone}
             value={formatMetricValue(
               data[metric.key],
-              data.currencies,
+              data.currency,
               metric.format,
               i18n,
             )}
@@ -743,23 +740,14 @@ function getToneClassNames(tone: MetricTone) {
   return toneClassNames[tone];
 }
 
-/** Amounts in several currencies are added up without any conversion. */
-function formatAmount(
-  cents: number,
-  currencies: string[],
-  { formatMoney }: I18n,
-) {
-  return formatMoney(cents, currencies.join(" + "));
-}
-
 function formatMetricValue(
   value: number,
-  currencies: string[],
+  currency: string,
   format: MetricFormat | undefined,
   i18n: I18n,
 ) {
   if (format === "money") {
-    return formatAmount(value, currencies, i18n);
+    return i18n.formatMoney(value, currency);
   }
 
   if (format === "percent") {

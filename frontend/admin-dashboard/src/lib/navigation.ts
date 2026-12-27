@@ -19,6 +19,13 @@ export const adminNavigation: AdminNavigationItem[] = [
   { id: "subscriptions", label: "Subscriptions", path: "/subscriptions" },
   { id: "invoices", label: "Invoices", path: "/invoices" },
   { id: "payments", label: "Payments", path: "/payments" },
+  { id: "reports", label: "Reports", path: "/reports" },
+  {
+    id: "accounting",
+    label: "Accounting",
+    path: "/accounting",
+    roles: ["ADMIN"],
+  },
   { id: "revenue-actions", label: "Action Center", path: "/revenue-actions" },
   {
     id: "admin-jobs",

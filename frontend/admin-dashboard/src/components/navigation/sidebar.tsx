@@ -26,6 +26,10 @@ const navigationGroups: { label: MessageKey; itemIds: string[] }[] = [
     itemIds: ["subscriptions", "invoices", "payments"],
   },
   {
+    label: "Analysis",
+    itemIds: ["reports", "accounting"],
+  },
+  {
     label: "Automation",
     itemIds: ["revenue-actions", "admin-jobs"],
   },
@@ -40,6 +44,7 @@ const navigationGroups: { label: MessageKey; itemIds: string[] }[] = [
 ];
 
 const navigationIconMap: Record<string, string> = {
+  accounting: "CP",
   "admin-jobs": "AJ",
   "audit-logs": "AL",
   customers: "CU",
@@ -51,6 +56,7 @@ const navigationIconMap: Record<string, string> = {
   "platform-offers": "OF",
   "platform-workspaces": "CO",
   products: "PR",
+  reports: "RP",
   "revenue-actions": "AC",
   settings: "SE",
   subscriptions: "SU",

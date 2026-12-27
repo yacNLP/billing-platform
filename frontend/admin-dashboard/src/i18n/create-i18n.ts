@@ -24,6 +24,15 @@ export function createI18n(locale: Locale) {
     dateStyle: "medium",
     timeStyle: "short",
   });
+  const months = new Intl.DateTimeFormat(intlLocale, {
+    year: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+  const compactNumbers = new Intl.NumberFormat(intlLocale, {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  });
   const regions = new Intl.DisplayNames(intlLocale, { type: "region" });
 
   /**
@@ -58,16 +67,16 @@ export function createI18n(locale: Locale) {
     countryName: (code: string) => regions.of(code) ?? code,
     formatDate: (value: string | Date) => dates.format(new Date(value)),
     formatDateTime: (value: string | Date) => dateTimes.format(new Date(value)),
+    /** From a month such as "2027-01". */
+    formatMonth: (month: string) => months.format(new Date(`${month}-01`)),
+    /** Without the currency, for the axis of a chart. */
+    formatCompactMoney: (minorUnits: number, currency: string) =>
+      compactNumbers.format(minorUnits / 10 ** minorUnitDigits(currency)),
     formatMoney(minorUnits: number, currency: string): string {
       const amount = toAmountInput(minorUnits, currency);
 
       if (locale === "en") {
         return `${amount} ${currency}`;
-      }
-
-      // Not "EUR + USD", for amounts added up without a conversion.
-      if (!/^[A-Z]{3}$/.test(currency)) {
-        return `${amount.replace(".", ",")} ${currency}`;
       }
 
       return new Intl.NumberFormat(intlLocale, {

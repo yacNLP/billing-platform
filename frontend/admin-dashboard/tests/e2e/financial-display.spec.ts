@@ -43,20 +43,33 @@ test("the dashboard separates the MRR from what was collected", async ({
       /^Total collectedBefore refunds made outside RevenueOps10\.00 EUR$/,
     ),
   ).toBeVisible();
-  await expect(page.getByText("without any conversion")).toHaveCount(0);
+  await expect(page.getByLabel("Currency of the amounts")).toHaveCount(0);
 
-  // Amounts in two currencies are never shown as if they were in one.
-  // The API no longer creates such data, but an older version could.
-  await page.route("**/analytics/summary", async (route) => {
+  // Amounts in two currencies are never added up: the user chooses one. The API
+  // no longer creates such data, but an older version could.
+  await page.route("**/analytics/summary*", async (route) => {
+    const currency =
+      new URL(route.request().url()).searchParams.get("currency") ?? "EUR";
     const response = await route.fetch();
     return route.fulfill({
       response,
-      json: { ...(await response.json()), currencies: ["EUR", "USD"] },
+      json: {
+        ...(await response.json()),
+        currency,
+        currencies: ["EUR", "USD"],
+        totalRevenuePaid: currency === "EUR" ? 1000 : 2500,
+      },
     });
   });
   await page.reload();
-  await expect(page.getByText("without any conversion")).toBeVisible();
-  await expect(page.getByText(/10\.00 EUR \+ USD/).first()).toBeVisible();
+  await expect(page.getByLabel("Currency of the amounts")).toHaveValue("EUR");
+  await page.getByLabel("Currency of the amounts").selectOption("USD");
+  await expect(
+    page.getByText(
+      /^Total collectedBefore refunds made outside RevenueOps25\.00 USD$/,
+    ),
+  ).toBeVisible();
+  await expect(page.getByText(/\d EUR/)).toHaveCount(0);
 });
 
 test("a replaced subscription never announces a renewal", async ({

@@ -88,6 +88,14 @@ const messages: Record<string, string> = {
   "This workspace is not closed": "Cet espace n'est pas fermé",
   "You are not in the workspace of a company":
     "Vous n'êtes pas dans l'espace d'une entreprise",
+  "The period ends before it starts":
+    "La période se termine avant de commencer",
+  "The period cannot end in the future":
+    "La période ne peut pas se terminer dans le futur",
+  "There is nothing to export in this period":
+    "Il n'y a rien à exporter sur cette période",
+  "An accounting export covers a year at most":
+    "Un export comptable couvre un an au plus",
   "A CSV file is required": "Un fichier CSV est nécessaire",
   "A confirmed period could not be billed":
     "Une période confirmée n'a pas pu être facturée",
@@ -314,6 +322,22 @@ const messages: Record<string, string> = {
 /** $1 and $2 are the parts that vary. */
 const patterns: [RegExp, string][] = [
   [
+    /^A report covers (\d+) months at most$/,
+    "Une analyse couvre $1 mois au plus",
+  ],
+  [
+    /^Accounting export with id=(\d+) not found$/,
+    "Export comptable n°\u00a0$1 introuvable",
+  ],
+  [
+    /^(\w+) must have (\d+) to (\d+) letters or digits$/,
+    "« $1 » doit avoir de $2 à $3 lettres ou chiffres",
+  ],
+  [
+    /^(\w+) must be a (month|day) such as ([\d-]+)$/,
+    "« $1 » doit être une date comme $3",
+  ],
+  [
     /^A subscription with status (\w+) cannot be changed$/,
     "Cet abonnement ne peut pas être modifié (état\u00a0: $1)",
   ],
@@ -505,6 +529,17 @@ const patterns: [RegExp, string][] = [
 
 /** The names of the fields in the rules above. */
 const fields: Record<string, string> = {
+  salesJournal: "Journal des ventes",
+  bankJournal: "Journal de banque",
+  customersAccount: "Compte clients",
+  salesAccount: "Compte de ventes",
+  salesAbroadAccount: "Compte de ventes à l'étranger",
+  taxAccount: "Compte de TVA collectée",
+  bankAccount: "Compte de banque",
+  onlinePaymentsAccount: "Compte des paiements en ligne",
+  feesAccount: "Compte des frais de paiement en ligne",
+  from: "Du",
+  to: "Au",
   clientId: "Identifiant API",
   clientSecret: "Secret API",
   electronicAddress: "Adresse de facturation électronique",

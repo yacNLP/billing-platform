@@ -52,6 +52,8 @@ export const auditLogActionLabels: Record<AuditLogAction, MessageKey> = {
   "e_invoicing.document_sent": "Electronic invoice sent",
   "admin_job.run": "Admin job run",
   "tenant_settings.updated": "Tenant settings updated",
+  "accounting.settings_updated": "Accounting settings changed",
+  "accounting.exported": "Accounting entries exported",
   "workspace.data_exported": "Data exported",
   "workspace.closed": "Workspace closed",
   "workspace.reopened": "Workspace opened again",
