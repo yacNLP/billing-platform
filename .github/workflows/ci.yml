@@ -1,5 +1,13 @@
 name: CI
 
+# The checks only read the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 on:
   push:
     branches:
@@ -37,10 +45,16 @@ jobs:
       - name: Use Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: backend/billing-service/package-lock.json
 
       - name: Install dependencies
         run: npm ci
+        working-directory: backend/billing-service
+
+      - name: Check the production dependencies
+        run: npm audit --omit=dev --audit-level=high
         working-directory: backend/billing-service
 
       - name: Generate Prisma client
@@ -76,10 +90,16 @@ jobs:
       - name: Use Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/admin-dashboard/package-lock.json
 
       - name: Install dependencies
         run: npm ci
+        working-directory: frontend/admin-dashboard
+
+      - name: Check the production dependencies
+        run: npm audit --omit=dev --audit-level=high
         working-directory: frontend/admin-dashboard
 
       - name: Run lint
@@ -121,7 +141,11 @@ jobs:
       - name: Use Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            backend/billing-service/package-lock.json
+            frontend/admin-dashboard/package-lock.json
 
       - name: Install backend dependencies
         run: npm ci
@@ -172,3 +196,16 @@ jobs:
           name: playwright-report
           path: frontend/admin-dashboard/playwright-report
           retention-days: 7
+
+  # The image that runs the API: migrations, start, and no privileges.
+  image:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build --tag billing-service:ci backend/billing-service
+
+      - name: Run it against an empty database
+        run: backend/billing-service/scripts/check-image.sh billing-service:ci

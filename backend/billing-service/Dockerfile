@@ -1,43 +1,44 @@
-# ---------- stage 1 : build ----------
-FROM node:20-alpine AS builder
+# ---------- dependencies and build ----------
+FROM node:24-alpine AS builder
 
-# set working directory
 WORKDIR /app
 
-# install all dependencies (including dev)
 COPY package*.json ./
 RUN npm ci
 
-# copy source code
 COPY . .
+RUN npx prisma generate && npm run build
 
-# build nestjs application (typescript -> javascript)
-RUN npm run build
+# ---------- production dependencies ----------
+FROM node:24-alpine AS dependencies
 
-# ---------- stage 2 : production ----------
-FROM node:20-alpine
-
-# set working directory
 WORKDIR /app
-
-# set production environment
 ENV NODE_ENV=production
 
-# install production dependencies only
 COPY package*.json ./
 RUN npm ci --omit=dev
 
-# copy prisma files (schema + client needs)
 COPY prisma ./prisma
-
-# generate prisma client
 RUN npx prisma generate
 
-# copy compiled output from builder stage
-COPY --from=builder /app/dist ./dist
+# ---------- runtime ----------
+FROM node:24-alpine
 
-# expose application port
+WORKDIR /app
+ENV NODE_ENV=production
+
+# Owned by root and read-only for the process, which runs without privileges.
+COPY --from=dependencies /app/node_modules ./node_modules
+COPY --from=builder /app/dist ./dist
+COPY package.json ./
+COPY prisma ./prisma
+
+USER node
+
 EXPOSE 3000
 
-# start application
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD wget --quiet --spider "http://127.0.0.1:${PORT:-3000}/healthz" || exit 1
+
+# The migrations are a separate step of the deploy: npx prisma migrate deploy
 CMD ["node", "dist/src/main.js"]
