@@ -473,7 +473,7 @@ describe('Customer portal (e2e)', () => {
         .expect(200);
       const sessionId = (res.body as { url: string }).url.split('/').pop()!;
       expect(test.stripe.get(sessionId).success_url).toMatch(
-        new RegExp(`/portal/${key}/invoices\\?invoice=${invoice.id}&result=`),
+        new RegExp(`/portal/${key}/invoices/${invoice.id}\\?result=`),
       );
       await test.stripe.pay(sessionId);
 

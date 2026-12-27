@@ -129,8 +129,7 @@ export class PortalBillingService {
 
     return this.payments.startCheckout(
       invoice,
-      (result) =>
-        `${portalUrl(settings)}/invoices?invoice=${id}&result=${result}`,
+      (result) => `${portalUrl(settings)}/invoices/${id}?result=${result}`,
       savesMethod,
     );
   }
