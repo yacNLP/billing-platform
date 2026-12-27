@@ -9,6 +9,7 @@ export const jobLabels: Record<JobName, MessageKey> = {
   "expire-ended-subscriptions": "Expire ended subscriptions",
   "renew-due-subscriptions": "Renew due subscriptions",
   "send-invoices": "Send new invoices",
+  "exchange-e-invoices": "Exchange electronic invoices",
   "send-reminders": "Send reminders",
   "record-mrr": "Record the MRR of the day",
 };

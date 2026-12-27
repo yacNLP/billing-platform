@@ -3,6 +3,42 @@
  * shown in English: a test reads the sources of the API to find those.
  */
 const messages: Record<string, string> = {
+  "Electronic invoicing is not available":
+    "La facturation électronique n'est pas disponible",
+  "Add the SIREN of the company to its settings first":
+    "Ajoutez d'abord le SIREN de l'entreprise dans les paramètres",
+  "The electronic address must start with the SIREN of the company":
+    "L'adresse électronique doit commencer par le SIREN de l'entreprise",
+  "clientSecret is required": "Le secret API est nécessaire",
+  "The e-invoicing platform does not answer. Try again later.":
+    "La plateforme de facturation électronique ne répond pas. Réessayez plus tard.",
+  "The e-invoicing platform refused these credentials":
+    "La plateforme de facturation électronique a refusé ces identifiants",
+  "The platform already has this document": "La plateforme a déjà ce document",
+  "The invoice was refused or rejected: its credit note stays in the company":
+    "La facture a été refusée ou rejetée\u00a0: son avoir reste interne à l'entreprise",
+  "The platform must have the invoice before its credit note":
+    "La plateforme doit avoir la facture avant son avoir",
+  "This document lacks information that an electronic invoice needs":
+    "Il manque à ce document des informations nécessaires à une facture électronique",
+  "Connect the company to the e-invoicing platform first":
+    "Connectez d'abord l'entreprise à la plateforme de facturation électronique",
+  "Electronic invoice refused": "Facture électronique refusée",
+  "Credit it in full, then issue a new one":
+    "Créez un avoir total, puis émettez une nouvelle facture",
+  "The customer has a question on an electronic invoice":
+    "Le client a une question sur une facture électronique",
+  "Read the reason, then answer the customer":
+    "Lisez le motif, puis répondez au client",
+  "Electronic invoice not accepted by the platform":
+    "Facture électronique non acceptée par la plateforme",
+  "Read the reason, then send it again": "Lisez le motif, puis renvoyez",
+  "Payment not accepted by the platform":
+    "Encaissement non accepté par la plateforme",
+  "Electronic invoice that cannot be sent":
+    "Facture électronique impossible à envoyer",
+  "Complete the settings or the customer, credit it, then issue a new one":
+    "Complétez les paramètres ou le client, créez un avoir, puis émettez une nouvelle facture",
   "Only the owner of the workspace can do it":
     "Seul le propriétaire de l'espace peut le faire",
   "The support can only read this workspace":
@@ -255,6 +291,11 @@ const messages: Record<string, string> = {
 
 /** $1 and $2 are the parts that vary. */
 const patterns: [RegExp, string][] = [
+  [/^Electronic document (.+)$/, "Document $1"],
+  [
+    /^(\w+) must start with a SIREN of 9 digits$/,
+    "« $1 » doit commencer par un SIREN de 9 chiffres",
+  ],
   [
     /^Your offer includes (\d+) customers at most$/,
     "Votre offre comprend $1 clients au maximum",
@@ -430,6 +471,10 @@ const patterns: [RegExp, string][] = [
 
 /** The names of the fields in the rules above. */
 const fields: Record<string, string> = {
+  clientId: "Identifiant API",
+  clientSecret: "Secret API",
+  electronicAddress: "Adresse de facturation électronique",
+  organizationId: "Identifiant d'organisation",
   amount: "Montant",
   amountDue: "Montant",
   billingEmail: "E-mail de facturation",

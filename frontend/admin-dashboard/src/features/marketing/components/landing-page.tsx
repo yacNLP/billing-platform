@@ -116,7 +116,7 @@ export function LandingPage() {
           </li>
           <li>
             {t(
-              "Electronic invoicing through an approved platform is not available yet.",
+              "Your electronic invoices need an account at an approved platform. RevenueOps prepares them, and is not such a platform itself.",
             )}
           </li>
           <li>

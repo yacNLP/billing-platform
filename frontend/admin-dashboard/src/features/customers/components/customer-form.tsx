@@ -41,6 +41,7 @@ export function CustomerForm({ customer, onSaved }: CustomerFormProps) {
     postalCode: customer?.postalCode ?? "",
     city: customer?.city ?? "",
     country: customer ? (customer.country ?? "") : "FR",
+    electronicAddress: customer?.electronicAddress ?? "",
   });
   const [vatTreatment, setVatTreatment] = useState<VatTreatment>(
     customer?.vatTreatment ?? "DOMESTIC",
@@ -63,6 +64,7 @@ export function CustomerForm({ customer, onSaved }: CustomerFormProps) {
       city: values.city.trim() || null,
       country: values.country.trim().toUpperCase() || null,
       vatTreatment,
+      electronicAddress: values.electronicAddress.trim() || null,
       locale,
       areRemindersEnabled,
     };
@@ -158,6 +160,14 @@ export function CustomerForm({ customer, onSaved }: CustomerFormProps) {
           Object.entries(vatTreatmentLabels) as [VatTreatment, MessageKey][]
         ).map(([value, label]) => ({ label: t(label), value }))}
         value={vatTreatment}
+      />
+      <FormField
+        hint={t(
+          "Where their electronic invoices go. Their SIREN when empty, which is right for most companies.",
+        )}
+        label={t("Electronic invoicing address")}
+        maxLength={125}
+        {...bind("electronicAddress")}
       />
 
       <FormError message={errorMessage} />

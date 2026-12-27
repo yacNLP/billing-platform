@@ -8,6 +8,7 @@ export type JobName =
   | "expire-ended-subscriptions"
   | "renew-due-subscriptions"
   | "send-invoices"
+  | "exchange-e-invoices"
   | "send-reminders"
   | "record-mrr";
 

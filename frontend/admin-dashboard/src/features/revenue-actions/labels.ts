@@ -11,6 +11,7 @@ export const revenueActionTypeLabels: Record<RevenueActionType, MessageKey> = {
   BILLING_CATCH_UP: "Billing catch-up",
   REFUND_DUE: "Refund due",
   PAYMENT_DISPUTE: "Contested payment",
+  E_INVOICE: "Electronic invoice",
   FAILED_JOB: "Failed job",
   FAILED_PAYMENT: "Failed payment",
 };

@@ -90,6 +90,15 @@ export function AdminJobsPanel() {
           />
           <JobCard
             confirmationMessage={t(
+              "This will send the new electronic invoices to the platform, if the settings say so, and read what became of the others.",
+            )}
+            description={t(
+              "Exchange with the approved platform: new documents, payments, and statuses. It does nothing until a platform is connected.",
+            )}
+            job="exchange-e-invoices"
+          />
+          <JobCard
+            confirmationMessage={t(
               "This will email the reminders whose day has come to the customers, if there are any in the settings.",
             )}
             description={t(

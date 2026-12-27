@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
 import { selectCanMutateBilling } from "@/features/auth/selectors";
+import { EInvoiceSection } from "@/features/e-invoicing/components/e-invoice-section";
 import { CreditNoteForm } from "@/features/invoices/components/credit-note-form";
 import { InvoiceEmails } from "@/features/invoices/components/invoice-emails";
 import { InvoiceHistory } from "@/features/invoices/components/invoice-history";
@@ -217,7 +218,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
               {t(data.status)}
             </span>
           </div>
-          <p className="text-base leading-7 text-slate-600">
+          <p className="break-words text-base leading-7 text-slate-600">
             {customerLabel} · {subscriptionLabel} · {amountDueLabel}
           </p>
         </div>
@@ -354,6 +355,11 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
               {canMutateBilling ? <PaymentLink invoice={data} /> : null}
               {canMutateBilling ? <InvoiceEmails invoiceId={id} /> : null}
             </section>
+
+            <EInvoiceSection
+              canMutateBilling={canMutateBilling}
+              invoice={data}
+            />
 
             {canMutateBilling ? (
               <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">

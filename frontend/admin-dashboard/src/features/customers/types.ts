@@ -43,6 +43,8 @@ export type CustomerInput = {
   /** ISO 3166, 2 letters. */
   country: string | null;
   vatTreatment: VatTreatment;
+  /** Where its electronic invoices go, when it is not its SIREN. */
+  electronicAddress: string | null;
   /** Of the documents and emails that they receive. */
   locale: "fr" | "en";
   /** Whether they get the automatic reminders. */
