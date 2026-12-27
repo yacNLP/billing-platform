@@ -136,6 +136,29 @@ export function securityNoticeEmail(
       });
 }
 
+/** For the admins: the detail stays in the application. */
+export function jobFailureEmail(locale: Locale, url: string): RenderedEmail {
+  return locale === 'fr'
+    ? build(locale, {
+        subject: 'Un traitement automatique a échoué',
+        title: 'Un traitement automatique a échoué',
+        paragraphs: [
+          'Une partie de la facturation automatique ne s’est pas terminée. Rien n’a été facturé deux fois.',
+          'Consultez le journal, puis relancez le traitement concerné.',
+        ],
+        action: { label: 'Voir le journal', url },
+      })
+    : build(locale, {
+        subject: 'A scheduled job failed',
+        title: 'A scheduled job failed',
+        paragraphs: [
+          'Part of the automatic billing did not finish. Nothing was billed twice.',
+          'Look at the journal, then run the job again.',
+        ],
+        action: { label: 'Open the journal', url },
+      });
+}
+
 function build(
   locale: Locale,
   {

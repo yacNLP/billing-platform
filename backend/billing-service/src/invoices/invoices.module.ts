@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { EmailModule } from 'src/email/email.module';
 import { PaymentsModule } from '../payments/payments.module';
+import { AutomaticEmailsService } from './automatic-emails.service';
 import { CreditNotesService } from './credit-notes.service';
 import { InvoiceRegularizationService } from './invoice-regularization.service';
 import { InvoicesController } from './invoices.controller';
@@ -24,11 +25,12 @@ import { InvoicePdfService } from './invoice-pdf.service';
   controllers: [InvoicesController],
   providers: [
     InvoicesService,
+    AutomaticEmailsService,
     CreditNotesService,
     InvoicePdfService,
     InvoiceEmailService,
     InvoiceRegularizationService,
   ],
-  exports: [InvoicesService],
+  exports: [InvoicesService, AutomaticEmailsService],
 })
 export class InvoicesModule {}

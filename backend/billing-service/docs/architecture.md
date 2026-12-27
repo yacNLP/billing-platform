@@ -137,6 +137,7 @@ Billing orchestration is exposed through the billing jobs:
 - generate due invoices
 - expire ended subscriptions
 - renew due subscriptions
+- send the new invoices and the reminders
 
 These jobs are ADMIN-only and return a summary:
 
@@ -149,7 +150,7 @@ These jobs are ADMIN-only and return a summary:
 }
 ```
 
-`BillingSchedulerService` can run them on a schedule, inside the API process. For each tenant it creates a Nest request context that carries the tenant id, so the services keep the tenant scoping they have for HTTP requests. After the jobs, it records the MRR of the day in `MrrSnapshot`, by currency: a past MRR cannot be computed again.
+They are queued in `JobRun` by an admin or by `BillingSchedulerService`, and `JobRunnerService` runs them inside the API process, outside the HTTP requests. For each run it creates a Nest request context that carries the tenant id, so the services keep the tenant scoping they have for HTTP requests. The last job records the MRR of the day in `MrrSnapshot`, by currency: a past MRR cannot be computed again. See `docs/automation.md`.
 
 The previews and the jobs read the invoices of 1,000 subscriptions at a time, and only lock those that have something to bill.
 

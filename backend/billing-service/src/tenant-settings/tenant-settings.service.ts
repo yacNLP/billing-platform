@@ -7,6 +7,8 @@ import { Prisma, TenantSettings, VatRegime } from '@prisma/client';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { EmailVerificationService } from '../auth/email-verification.service';
+import { areEmailsEnabled, getBillingJobsCron } from '../config/env';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
@@ -23,6 +25,7 @@ export class TenantSettingsService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContext,
     private readonly auditLogs: AuditLogsService,
+    private readonly emailVerification: EmailVerificationService,
   ) {}
 
   async findCurrentTenantSettings(): Promise<TenantSettingsResponseDto> {
@@ -45,13 +48,26 @@ export class TenantSettingsService {
     const settings = await this.prisma.$transaction(async (tx) => {
       await lockTenant(tx, tenantId);
       await this.assertCurrencyCanChange(tx, tenantId, dto.defaultCurrency);
+      const previous = await tx.tenantSettings.findUnique({
+        where: { tenantId },
+      });
+      const { isAutoSendEnabled, reminderDays, ...fields } = dto;
+      const automation = automationChanges(previous, {
+        isAutoSendEnabled,
+        reminderDays,
+      });
+
+      if (automation.autoSendInvoicesSince || automation.reminderDays?.length) {
+        // The emails leave in the name of the company: somebody answers for it.
+        await this.emailVerification.assertVerified(
+          this.tenantContext.getActorUserId(),
+        );
+      }
+
       const settings = await tx.tenantSettings.upsert({
         where: { tenantId },
-        create: {
-          tenantId,
-          ...dto,
-        },
-        update: dto,
+        create: { tenantId, ...fields, ...automation },
+        update: { ...fields, ...automation },
       });
       assertLegalIdentity(settings);
       await this.auditLogs.recordIn(tx, [
@@ -150,10 +166,39 @@ export class TenantSettingsService {
       paymentTerms: settings.paymentTerms,
       suspensionDecisionDays: settings.suspensionDecisionDays,
       invoiceFooter: settings.invoiceFooter,
+      isAutoSendEnabled: settings.autoSendInvoicesSince !== null,
+      reminderDays: settings.reminderDays,
+      areEmailsEnabled: areEmailsEnabled(),
+      areJobsScheduled: getBillingJobsCron() !== null,
       createdAt: settings.createdAt,
       updatedAt: settings.updatedAt,
     };
   }
+}
+
+/**
+ * What was already due before a change is left alone: turning the emails on must
+ * not write to every customer about old invoices.
+ */
+function automationChanges(
+  previous: TenantSettings | null,
+  {
+    isAutoSendEnabled,
+    reminderDays,
+  }: Pick<UpdateTenantSettingsDto, 'isAutoSendEnabled' | 'reminderDays'>,
+) {
+  const now = new Date();
+  const wasEnabled = Boolean(previous?.autoSendInvoicesSince);
+  const days = reminderDays && [...reminderDays].sort((a, b) => a - b);
+  const haveDaysChanged =
+    days !== undefined && days.join() !== (previous?.reminderDays ?? []).join();
+
+  return {
+    ...(isAutoSendEnabled !== undefined && isAutoSendEnabled !== wasEnabled
+      ? { autoSendInvoicesSince: isAutoSendEnabled ? now : null }
+      : {}),
+    ...(haveDaysChanged ? { reminderDays: days, remindersSince: now } : {}),
+  };
 }
 
 /** An invoice that mentions the VAT must also say who issues it. */

@@ -109,7 +109,7 @@ With `resend`, the API retries by itself every 30 seconds. It only sends emails 
 | A billing job failed | Sentry rule: the `operation` tag is present |
 | The database is almost full | Neon usage notification |
 
-A schedule that never runs raises no error: until the runs are recorded, check the `billing jobs` lines in the logs after 02:00 UTC.
+A schedule that never runs raises no error. `SELECT * FROM "JobSchedule"` gives its last time, and `/admin-jobs` in the dashboard the runs of a company.
 
 ## Migrations
 

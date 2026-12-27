@@ -1,10 +1,10 @@
 import type { INestApplication } from '@nestjs/common';
 import type { Server } from 'http';
 import { MrrSnapshotsService } from '../../src/analytics/mrr-snapshots.service';
-import { BillingSchedulerService } from '../../src/admin-jobs/billing-scheduler.service';
 import { PrismaService } from '../../src/prisma.service';
 import { createE2eApp } from '../utils/e2e-app';
 import { DAY_MS, TestWorkspace } from '../utils/e2e-billing';
+import { runScheduledJobs } from '../utils/e2e-jobs';
 
 type Summary = {
   activeSubscriptions: number;
@@ -108,7 +108,7 @@ describe('Upcoming subscriptions e2e', () => {
       failed: 1,
     });
 
-    await app.get(BillingSchedulerService).runForAllTenants();
+    await runScheduledJobs(app);
     const invoices = await workspace.invoices(id);
     expect(invoices).toHaveLength(2);
     expect(invoices[1].periodStart).toBe(invoices[0].periodEnd);

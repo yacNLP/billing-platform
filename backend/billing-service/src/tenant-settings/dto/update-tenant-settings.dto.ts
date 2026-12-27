@@ -1,5 +1,8 @@
 import { OperationCategory, VatRegime } from '@prisma/client';
 import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
   IsBoolean,
   IsEmail,
   IsEnum,
@@ -125,4 +128,19 @@ export class UpdateTenantSettingsDto {
   /** Replaces the usual text on late payments. */
   @OptionalText(1000)
   latePaymentTerms?: string | null;
+
+  /** Emails each new invoice to its customer. Unchanged when absent. */
+  @NotNull()
+  @IsBoolean()
+  isAutoSendEnabled?: boolean;
+
+  /** Days after the due date, or before it when negative. Empty for none. */
+  @NotNull()
+  @IsArray()
+  @ArrayMaxSize(6)
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(-30, { each: true })
+  @Max(180, { each: true })
+  reminderDays?: number[];
 }

@@ -290,6 +290,10 @@ POST /admin/jobs/generate-due-invoices
 POST /admin/jobs/expire-ended-subscriptions
 GET  /admin/jobs/renew-due-subscriptions/preview
 POST /admin/jobs/renew-due-subscriptions
+POST /admin/jobs/send-invoices
+POST /admin/jobs/send-reminders
+GET  /admin/jobs/runs?job=&status=&page=&pageSize=
+GET  /admin/jobs/runs/:id
 ```
 
 All admin jobs are ADMIN-only.
@@ -297,13 +301,24 @@ All admin jobs are ADMIN-only.
 They return:
 
 ```ts
-type JobSummary = {
+type JobRun = {
+  id: number;
+  job: string;
+  trigger: 'MANUAL' | 'SCHEDULE';
+  status: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED';
+  requestedByUserId: number | null;
   scanned: number;
   updated: number;
   skipped: number;
   failed: number;
+  error: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
 };
 ```
+
+A run that takes more than 10 seconds is answered before its end, with the status `QUEUED` or `RUNNING`. It goes on, and `GET /admin/jobs/runs/:id` gives its result. See `docs/automation.md`.
 
 Run them in this order: the renewal reports a subscription whose current period is not billed as failed, instead of skipping that period.
 

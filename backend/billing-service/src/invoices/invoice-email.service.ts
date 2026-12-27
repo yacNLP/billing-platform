@@ -4,15 +4,16 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EmailStatus, Prisma } from '@prisma/client';
+import { Customer, EmailStatus, Invoice, Prisma } from '@prisma/client';
 import { EmailVerificationService } from '../auth/email-verification.service';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { getEmailMode } from '../config/env';
 import { EmailOutboxService } from '../email/email-outbox.service';
-import { renderEmail, toLocale } from '../email/email-template';
+import { toLocale } from '../email/email-template';
 import { EmailProvider } from '../email/email.types';
 import { PrismaService } from '../prisma.service';
 import { TenantSettingsService } from '../tenant-settings/tenant-settings.service';
+import { invoiceEmail, invoiceReminderEmail } from './invoice-emails';
 import { InvoicePdfService } from './invoice-pdf.service';
 
 export type SendInvoiceEmailResult = {
@@ -31,6 +32,7 @@ const MAX_PER_TENANT_PER_DAY = 500;
 
 const EMAIL_SUMMARY = {
   id: true,
+  kind: true,
   recipient: true,
   status: true,
   attempts: true,
@@ -65,41 +67,50 @@ export class InvoiceEmailService {
     await this.emailVerification.assertVerified(requestedByUserId);
     await this.assertWithinLimits(tenantId, invoiceId);
 
-    const [pdf, settings] = await Promise.all([
+    const emailId = await this.queue(invoice, { requestedByUserId });
+    const status = await this.outbox.deliver(emailId);
+
+    return {
+      sent: status === EmailStatus.SENT || status === EmailStatus.SKIPPED,
+      status,
+      provider: getEmailMode(),
+      recipient: invoice.customer.email,
+    };
+  }
+
+  /**
+   * Writes the email of an invoice, with its PDF. It is not sent yet. A reminder
+   * says what remains to pay.
+   */
+  async queue(
+    invoice: Invoice & { customer: Pick<Customer, 'email' | 'locale'> },
+    {
+      reminderDay,
+      requestedByUserId,
+    }: { reminderDay?: number; requestedByUserId?: number } = {},
+  ): Promise<number> {
+    const [pdf, { billingEmail, companyName }] = await Promise.all([
       this.invoicePdfService.generateInvoicePdf(invoice.id),
       this.tenantSettingsService.getCurrentTenantSettingsEntity(),
     ]);
-    const { invoiceNumber, customer } = invoice;
-    const locale = toLocale(customer.locale);
-    const text =
-      locale === 'en'
-        ? {
-            title: `Invoice ${invoiceNumber}`,
-            paragraphs: [
-              'Hello,',
-              `Please find invoice ${invoiceNumber} from ${settings.companyName} attached.`,
-              'Thank you.',
-            ],
-          }
-        : {
-            title: `Facture ${invoiceNumber}`,
-            paragraphs: [
-              'Bonjour,',
-              `Vous trouverez ci-jointe la facture ${invoiceNumber} de ${settings.companyName}.`,
-              'Merci.',
-            ],
-          };
-    const emailId = await this.outbox.queue(this.prisma, {
-      tenantId,
-      kind: 'invoice',
-      invoiceId,
+    const locale = toLocale(invoice.customer.locale);
+    const isReminder = reminderDay !== undefined;
+    const { subject, ...content } = isReminder
+      ? invoiceReminderEmail(locale, companyName, invoice)
+      : invoiceEmail(locale, companyName, invoice.invoiceNumber);
+
+    return this.outbox.queue(this.prisma, {
+      tenantId: invoice.tenantId,
+      kind: isReminder ? 'invoice_reminder' : 'invoice',
+      invoiceId: invoice.id,
+      reminderDay,
       requestedByUserId,
-      recipient: customer.email,
+      recipient: invoice.customer.email,
       // The tenant chooses this address freely, so it must never be the sender:
       // any workspace could then send mail as someone else.
-      replyTo: settings.billingEmail,
-      subject: text.title,
-      ...renderEmail({ locale, sender: settings.companyName, ...text }),
+      replyTo: billingEmail,
+      subject,
+      ...content,
       attachments: [
         {
           filename: pdf.filename,
@@ -108,14 +119,18 @@ export class InvoiceEmailService {
         },
       ],
     });
-    const status = await this.outbox.deliver(emailId);
+  }
 
-    return {
-      sent: status === EmailStatus.SENT || status === EmailStatus.SKIPPED,
-      status,
-      provider: getEmailMode(),
-      recipient: customer.email,
-    };
+  /** How many more emails the company can send to its customers today. */
+  async getDailyAllowance(): Promise<number> {
+    const sent = await this.prisma.emailMessage.count({
+      where: {
+        tenantId: this.tenantContext.getTenantId(),
+        ...sentToday(),
+      },
+    });
+
+    return Math.max(MAX_PER_TENANT_PER_DAY - sent, 0);
   }
 
   /** The emails of an invoice, the most recent first. */
@@ -141,20 +156,14 @@ export class InvoiceEmailService {
     tenantId: number,
     invoiceId: number,
   ): Promise<void> {
-    const today = {
-      tenantId,
-      kind: 'invoice',
-      createdAt: { gt: new Date(Date.now() - DAY_MS) },
-    };
-    const [forInvoice, forTenant] = await Promise.all([
-      this.prisma.emailMessage.count({ where: { ...today, invoiceId } }),
-      this.prisma.emailMessage.count({ where: today }),
+    const [forInvoice, allowance] = await Promise.all([
+      this.prisma.emailMessage.count({
+        where: { tenantId, invoiceId, ...sentToday() },
+      }),
+      this.getDailyAllowance(),
     ]);
 
-    if (
-      forInvoice >= MAX_PER_INVOICE_PER_DAY ||
-      forTenant >= MAX_PER_TENANT_PER_DAY
-    ) {
+    if (forInvoice >= MAX_PER_INVOICE_PER_DAY || allowance === 0) {
       throw new HttpException(
         forInvoice >= MAX_PER_INVOICE_PER_DAY
           ? `This invoice was already sent ${MAX_PER_INVOICE_PER_DAY} times in 24 hours`
@@ -163,6 +172,13 @@ export class InvoiceEmailService {
       );
     }
   }
+}
+
+function sentToday() {
+  return {
+    kind: { in: ['invoice', 'invoice_reminder'] },
+    createdAt: { gt: new Date(Date.now() - DAY_MS) },
+  } satisfies Prisma.EmailMessageWhereInput;
 }
 
 function invoiceNotFound(id: number): NotFoundException {

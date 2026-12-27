@@ -67,6 +67,8 @@ model Customer {
   // ISO 3166-1 alpha-2.
   country      String? @db.VarChar(2)
   vatTreatment VatTreatment @default(DOMESTIC)
+  // False for a customer who must not get automatic reminders.
+  areRemindersEnabled Boolean @default(true)
   // Language of the documents: "fr" or "en".
   locale       String  @default("fr") @db.VarChar(5)
 
@@ -509,6 +511,7 @@ model Tenant {
   creditNoteLines CreditNoteLine[]
   refunds         Refund[]
   documents       StoredDocument[]
+  jobRuns         JobRun[]
 }
 
 /// The MRR on a day, by currency: it cannot be computed afterwards.
@@ -569,6 +572,14 @@ model TenantSettings {
   suspensionDecisionDays Int @default(15)
   invoiceFooter   String?  @db.Text
 
+  // Set when the company turns the automatic sending on: the invoices already
+  // there are not sent. Null when it is off.
+  autoSendInvoicesSince DateTime?
+  // Days after the due date, or before it when negative. Empty: no reminder.
+  reminderDays    Int[]    @default([])
+  // Last change of reminderDays: the days that had already passed are skipped.
+  remindersSince  DateTime?
+
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 }
@@ -598,6 +609,7 @@ model User {
   emailVerifications  EmailVerificationToken[]
   invitationsSent     Invitation[]
   emailsRequested     EmailMessage[]
+  jobRuns             JobRun[]
 
   createdAt DateTime @default(now())
 }
@@ -718,6 +730,8 @@ model EmailMessage {
 
   invoiceId         Int?
   invoice           Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  // Of an automatic reminder: which one of TenantSettings.reminderDays.
+  reminderDay       Int?
   requestedByUserId Int?
   requestedBy       User?    @relation(fields: [requestedByUserId], references: [id], onDelete: SetNull)
 
@@ -733,7 +747,63 @@ model EmailMessage {
   createdAt DateTime  @default(now())
   sentAt    DateTime?
 
+  // The same reminder is never sent twice.
+  @@unique([invoiceId, reminderDay])
   @@index([status, nextAttemptAt])
   @@index([tenantId, createdAt])
   @@index([invoiceId])
+}
+
+enum JobTrigger {
+  MANUAL
+  SCHEDULE
+}
+
+enum JobRunStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+/// The queue of the billing jobs, and their journal. One runs at a time for each
+/// company (JobRun_one_running_per_tenant_key).
+model JobRun {
+  id       Int    @id @default(autoincrement())
+  tenantId Int
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  job     String       @db.VarChar(60)
+  trigger JobTrigger
+  status  JobRunStatus @default(QUEUED)
+  options Json?
+
+  requestedByUserId Int?
+  requestedBy       User? @relation(fields: [requestedByUserId], references: [id], onDelete: SetNull)
+
+  // Not before.
+  runAt      DateTime  @default(now())
+  // A process that stops while it runs a job leaves it to another one.
+  leaseUntil DateTime?
+  attempts   Int       @default(0)
+
+  scanned Int     @default(0)
+  updated Int     @default(0)
+  skipped Int     @default(0)
+  failed  Int     @default(0)
+  error   String? @db.VarChar(500)
+
+  createdAt  DateTime  @default(now())
+  startedAt  DateTime?
+  finishedAt DateTime?
+
+  @@index([tenantId, createdAt])
+  @@index([status, runAt])
+}
+
+/// When a schedule last ran. Shared by the API instances, and kept while they
+/// are stopped, so that a run is neither done twice nor forgotten.
+model JobSchedule {
+  name       String   @id @db.VarChar(60)
+  lastSlotAt DateTime
 }

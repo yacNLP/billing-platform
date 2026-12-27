@@ -1,20 +1,31 @@
 import { Module } from '@nestjs/common';
-import { ScheduleModule } from '@nestjs/schedule';
 import { AnalyticsModule } from '../analytics/analytics.module';
+import { TenantModule } from '../common/tenant/tenant.module';
+import { EmailModule } from '../email/email.module';
 import { InvoicesModule } from '../invoices/invoices.module';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 import { AdminJobsController } from './admin-jobs.controller';
 import { BillingJobsService } from './billing-jobs.service';
 import { BillingSchedulerService } from './billing-scheduler.service';
+import { JobFailureNotifier } from './job-failure-notifier.service';
+import { JobRunnerService } from './job-runner.service';
+import { JobRunsService } from './job-runs.service';
 
 @Module({
   imports: [
-    ScheduleModule.forRoot(),
+    TenantModule,
     AnalyticsModule,
+    EmailModule,
     InvoicesModule,
     SubscriptionsModule,
   ],
   controllers: [AdminJobsController],
-  providers: [BillingJobsService, BillingSchedulerService],
+  providers: [
+    BillingJobsService,
+    BillingSchedulerService,
+    JobFailureNotifier,
+    JobRunnerService,
+    JobRunsService,
+  ],
 })
 export class AdminJobsModule {}

@@ -1,5 +1,6 @@
 import { VatTreatment } from '@prisma/client';
 import {
+  IsBoolean,
   IsEmail,
   IsEnum,
   IsIn,
@@ -60,4 +61,9 @@ export class CreateCustomerDto {
   @NotNull()
   @IsIn(['fr', 'en'])
   locale?: string;
+
+  /** False to never send an automatic reminder to this customer. */
+  @NotNull()
+  @IsBoolean()
+  areRemindersEnabled?: boolean;
 }

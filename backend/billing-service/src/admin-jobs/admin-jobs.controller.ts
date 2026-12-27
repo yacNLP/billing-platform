@@ -1,10 +1,19 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Role } from '../auth/role.enum';
 import { Roles } from '../auth/roles.decorator';
 import { SubscriptionBillingService } from '../subscriptions/subscription-billing.service';
-import { BillingJobsService } from './billing-jobs.service';
+import { JobRunsQueryDto } from './dto/job-runs-query.dto';
 import { RenewDueSubscriptionsDto } from './dto/renew-due-subscriptions.dto';
+import { JobRunsService } from './job-runs.service';
 
 @ApiTags('admin-jobs')
 @ApiBearerAuth()
@@ -12,23 +21,23 @@ import { RenewDueSubscriptionsDto } from './dto/renew-due-subscriptions.dto';
 @Controller('admin/jobs')
 export class AdminJobsController {
   constructor(
-    private readonly billingJobs: BillingJobsService,
+    private readonly jobRuns: JobRunsService,
     private readonly subscriptionBilling: SubscriptionBillingService,
   ) {}
 
   @Post('mark-overdue-invoices')
   markOverdueInvoices() {
-    return this.billingJobs.runFromAdmin('mark-overdue-invoices');
+    return this.jobRuns.run('mark-overdue-invoices');
   }
 
   @Post('update-past-due-subscriptions')
   updatePastDueSubscriptions() {
-    return this.billingJobs.runFromAdmin('update-past-due-subscriptions');
+    return this.jobRuns.run('update-past-due-subscriptions');
   }
 
   @Post('expire-ended-subscriptions')
   expireEndedSubscriptions() {
-    return this.billingJobs.runFromAdmin('expire-ended-subscriptions');
+    return this.jobRuns.run('expire-ended-subscriptions');
   }
 
   /** Dry run: nothing is written. */
@@ -39,7 +48,7 @@ export class AdminJobsController {
 
   @Post('renew-due-subscriptions')
   renewDueSubscriptions(@Body() dto?: RenewDueSubscriptionsDto) {
-    return this.billingJobs.runFromAdmin('renew-due-subscriptions', {
+    return this.jobRuns.run('renew-due-subscriptions', {
       catchUpConfirmation: dto?.catchUpConfirmation,
     });
   }
@@ -52,6 +61,27 @@ export class AdminJobsController {
 
   @Post('generate-due-invoices')
   generateDueInvoices() {
-    return this.billingJobs.runFromAdmin('generate-due-invoices');
+    return this.jobRuns.run('generate-due-invoices');
+  }
+
+  @Post('send-invoices')
+  sendInvoices() {
+    return this.jobRuns.run('send-invoices');
+  }
+
+  @Post('send-reminders')
+  sendReminders() {
+    return this.jobRuns.run('send-reminders');
+  }
+
+  @Get('runs')
+  findRuns(@Query() query: JobRunsQueryDto) {
+    return this.jobRuns.findAll(query);
+  }
+
+  /** For a job that takes longer than its request. */
+  @Get('runs/:id')
+  findRun(@Param('id', ParseIntPipe) id: number) {
+    return this.jobRuns.findOne(id);
   }
 }

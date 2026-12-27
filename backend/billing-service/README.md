@@ -176,7 +176,7 @@ BILLING_JOBS_ENABLED=true
 BILLING_JOBS_CRON=0 2 * * *
 ```
 
-They are disabled by default. The cron expression is in UTC. The schedule runs inside the API process, so nothing runs while the host is asleep. A scheduled run never bills several missed periods of a subscription at once: an admin reviews a dry run and confirms the catch-up.
+They are disabled by default. The cron expression is in UTC. The schedule runs inside the API process: the times missed while the host is asleep make one run when it wakes up. See `docs/automation.md`. A scheduled run never bills several missed periods of a subscription at once: an admin reviews a dry run and confirms the catch-up.
 
 When `EMAIL_MODE=resend`, also configure:
 
@@ -300,11 +300,15 @@ GET  /admin/jobs/renew-due-subscriptions/preview
 POST /admin/jobs/renew-due-subscriptions
 GET  /admin/jobs/generate-due-invoices/preview
 POST /admin/jobs/generate-due-invoices
+POST /admin/jobs/send-invoices
+POST /admin/jobs/send-reminders
+GET  /admin/jobs/runs
+GET  /admin/jobs/runs/:id
 ```
 
 They are restricted to `ADMIN` users and act on their tenant.
 
-The scheduler runs the same jobs, in this order, for every tenant when `BILLING_JOBS_ENABLED=true`. A subscription or a job that fails is logged and counted in `failed`, and does not stop the others. Every job is idempotent, so manual and scheduled runs can overlap. Scheduled runs are audited without an actor, and only when they changed something or failed.
+The scheduler runs the same jobs for every tenant when `BILLING_JOBS_ENABLED=true`. They go through a queue in the database, which is also their journal: see `docs/automation.md`. A subscription or a job that fails is logged and counted in `failed`, and does not stop the others. Every job is idempotent. Scheduled runs are audited without an actor, and only when they changed something or failed.
 
 ## Audit Logs
 

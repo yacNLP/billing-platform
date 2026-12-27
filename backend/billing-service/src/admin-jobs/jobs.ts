@@ -1,0 +1,24 @@
+/**
+ * In execution order. Debts are evaluated first, so that statuses are up to
+ * date. The current periods are billed before a subscription ends or moves to
+ * the next one, and ended subscriptions expire before the renewals. A late
+ * payment does not stop billing: only a suspension confirmed by an admin does.
+ * The emails and the figures of the day come once everything is billed.
+ */
+export const BILLING_JOBS = [
+  'mark-overdue-invoices',
+  'update-past-due-subscriptions',
+  'generate-due-invoices',
+  'expire-ended-subscriptions',
+  'renew-due-subscriptions',
+  'send-invoices',
+  'send-reminders',
+  'record-mrr',
+] as const;
+
+export type BillingJob = (typeof BILLING_JOBS)[number];
+
+export type JobOptions = {
+  /** Of the renewal preview, for the renewal job only. */
+  catchUpConfirmation?: string;
+};

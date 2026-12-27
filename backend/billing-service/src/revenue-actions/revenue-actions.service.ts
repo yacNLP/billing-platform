@@ -87,6 +87,11 @@ export class RevenueActionsService {
         build: () => this.buildCatchUpActions(),
       },
       {
+        types: [RevenueActionType.FAILED_JOB],
+        severity: RevenueActionSeverity.HIGH,
+        build: () => this.buildFailedJobActions(tenantId),
+      },
+      {
         types: [RevenueActionType.REFUND_DUE],
         severity: RevenueActionSeverity.HIGH,
         build: () => this.buildRefundActions(tenantId),
@@ -402,6 +407,42 @@ export class RevenueActionsService {
         metadata: { customerId, invoices: invoices.length },
       }),
     );
+  }
+
+  /** The scheduled jobs that failed and did not succeed since. */
+  private async buildFailedJobActions(
+    tenantId: number,
+  ): Promise<RevenueActionResponseDto[]> {
+    const lastRuns = await this.prisma.jobRun.findMany({
+      where: {
+        tenantId,
+        OR: [
+          { status: 'SUCCEEDED' },
+          { status: 'FAILED', trigger: 'SCHEDULE' },
+        ],
+      },
+      orderBy: [{ job: 'asc' }, { id: 'desc' }],
+      distinct: ['job'],
+      select: { id: true, job: true, status: true, failed: true },
+    });
+
+    return lastRuns
+      .filter(({ status }) => status === 'FAILED')
+      .map(({ id, job, failed }): RevenueActionResponseDto => ({
+        key: `failed-job:${job}`,
+        severity: RevenueActionSeverity.HIGH,
+        type: RevenueActionType.FAILED_JOB,
+        title: `The scheduled job "${job}" failed`,
+        description:
+          failed > 0
+            ? `${failed} items were not processed. The others were.`
+            : 'The job stopped before the end.',
+        entityType: 'admin_job',
+        entityId: id,
+        suggestedAction: 'Run the job again in Admin Jobs',
+        createdFromRule: 'failed-job',
+        metadata: { job },
+      }));
   }
 
   private async buildFailedPaymentActions(

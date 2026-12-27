@@ -27,6 +27,7 @@ Business domains:
 - free trials
 - suspensions and resumptions, confirmed by an admin
 - invoice PDF and email
+- automatic invoice emails and reminders
 - team, tenant settings, onboarding
 - audit logs
 - revenue action center
@@ -88,7 +89,6 @@ High-value next improvements:
 Potential product improvements:
 
 - customer/user portal for viewing subscriptions, invoices, and payments
-- email reminders for overdue invoices
 - real payment provider integration
 - webhook handling
 - proration

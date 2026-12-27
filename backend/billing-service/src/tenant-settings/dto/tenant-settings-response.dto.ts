@@ -26,6 +26,11 @@ export class TenantSettingsResponseDto {
   paymentTerms!: number;
   suspensionDecisionDays!: number;
   invoiceFooter!: string | null;
+  isAutoSendEnabled!: boolean;
+  reminderDays!: number[];
+  /** Whether this installation can send emails, and runs the jobs by itself. */
+  areEmailsEnabled!: boolean;
+  areJobsScheduled!: boolean;
   createdAt!: Date;
   updatedAt!: Date;
 }

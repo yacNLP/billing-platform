@@ -1,129 +1,124 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { ContextIdFactory, ModuleRef } from '@nestjs/core';
-import { SchedulerRegistry } from '@nestjs/schedule';
-import { CronJob } from 'cron';
-import { MrrSnapshotsService } from '../analytics/mrr-snapshots.service';
+import {
+  Injectable,
+  Logger,
+  OnApplicationBootstrap,
+  OnApplicationShutdown,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { CronTime } from 'cron';
 import { errorMessage } from '../common/error.util';
-import { SYSTEM_ACTOR } from '../common/tenant/tenant.context';
 import { getBillingJobsCron } from '../config/env';
 import { reportError } from '../monitoring/error-reporting';
 import { PrismaService } from '../prisma.service';
-import {
-  BILLING_JOBS,
-  BillingJob,
-  BillingJobsService,
-} from './billing-jobs.service';
+import { JobRunnerService } from './job-runner.service';
+import { BILLING_JOBS } from './jobs';
+
+const NAME = 'billing-jobs';
+const CHECK_INTERVAL_MS = 60_000;
+const JOURNAL_DAYS = 90;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Runs the billing jobs of every tenant on a schedule.
+ * Queues the billing jobs of every company at the times of BILLING_JOBS_CRON.
  *
- * Every job is idempotent and writes conditionally, so an overlap with a manual
- * run or with another API instance cannot bill a period twice.
+ * The last time is in the database. A run missed while the API was stopped is
+ * therefore done when it starts again, once, and several instances share it.
  */
 @Injectable()
-export class BillingSchedulerService implements OnModuleInit {
+export class BillingSchedulerService
+  implements OnApplicationBootstrap, OnApplicationShutdown
+{
   private readonly logger = new Logger(BillingSchedulerService.name);
-  private isRunning = false;
+  private timer?: NodeJS.Timeout;
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly moduleRef: ModuleRef,
-    private readonly schedulerRegistry: SchedulerRegistry,
+    private readonly runner: JobRunnerService,
   ) {}
 
-  onModuleInit(): void {
-    const cronExpression = getBillingJobsCron();
+  onApplicationBootstrap(): void {
+    const cron = getBillingJobsCron();
 
-    if (!cronExpression) {
+    if (!cron) {
       this.logger.log('scheduled billing jobs are disabled');
       return;
     }
 
-    const cronJob = CronJob.from({
-      cronTime: cronExpression,
-      timeZone: 'UTC',
-      onTick: () => this.runForAllTenants(),
-    });
-
-    this.schedulerRegistry.addCronJob('billing-jobs', cronJob);
-    cronJob.start();
-    this.logger.log(`scheduled billing jobs cron="${cronExpression}" UTC`);
+    this.logger.log(`scheduled billing jobs cron="${cron}" UTC`);
+    this.timer = setInterval(() => void this.check(cron), CHECK_INTERVAL_MS);
+    void this.check(cron);
   }
 
-  async runForAllTenants(): Promise<void> {
-    if (this.isRunning) {
-      this.logger.warn('previous scheduled billing run is still in progress');
-      return;
-    }
+  onApplicationShutdown(): void {
+    clearInterval(this.timer);
+  }
 
-    this.isRunning = true;
-
+  async check(cron: string, now = new Date()): Promise<void> {
     try {
-      const tenants = await this.prisma.tenant.findMany({
-        select: { id: true },
-        orderBy: { id: 'asc' },
+      const queued = await this.queueIfDue(cron, now);
+
+      if (queued !== null) {
+        this.logger.log(`scheduled billing run queued=${queued}`);
+      }
+
+      // Also starts the new attempts of the jobs that failed.
+      this.runner.wake();
+    } catch (error: unknown) {
+      reportError(error, { operation: 'billing schedule' });
+      this.logger.error(`billing schedule failed: ${errorMessage(error)}`);
+    }
+  }
+
+  /**
+   * The number of jobs queued, or null when it is not the time. Several missed
+   * times make a single run: the jobs catch up by themselves.
+   */
+  private async queueIfDue(cron: string, now: Date): Promise<number | null> {
+    return this.prisma.$transaction(async (tx) => {
+      // Turning the schedule on does not run it at once.
+      await tx.jobSchedule.createMany({
+        data: { name: NAME, lastSlotAt: now },
+        skipDuplicates: true,
+      });
+      // Another instance that does the same waits here, then finds it done.
+      const [{ lastSlotAt }] = await tx.$queryRaw<{ lastSlotAt: Date }[]>`
+        SELECT "lastSlotAt" FROM "JobSchedule" WHERE "name" = ${NAME} FOR UPDATE`;
+      const next = new CronTime(cron, 'UTC').getNextDateFrom(lastSlotAt);
+
+      if (next.toMillis() > now.getTime()) {
+        return null;
+      }
+
+      await tx.jobSchedule.update({
+        where: { name: NAME },
+        data: { lastSlotAt: now },
+      });
+      await tx.jobRun.deleteMany({
+        where: {
+          status: { in: ['SUCCEEDED', 'FAILED'] },
+          createdAt: { lt: new Date(now.getTime() - JOURNAL_DAYS * DAY_MS) },
+        },
       });
 
-      for (const tenant of tenants) {
-        await this.runForTenant(tenant.id);
-      }
-
-      this.logger.log(`scheduled billing run done tenants=${tenants.length}`);
-    } catch (e: unknown) {
-      reportError(e, { operation: 'scheduled billing run' });
-      this.logger.error(`scheduled billing run failed: ${errorMessage(e)}`);
-    } finally {
-      this.isRunning = false;
-    }
+      return this.queueForAllTenants(tx, now);
+    });
   }
 
-  private async runForTenant(tenantId: number): Promise<void> {
-    // The billing services are request-scoped and read their tenant from the
-    // request, so each tenant gets its own context and its own instances.
-    const contextId = ContextIdFactory.create();
-    this.moduleRef.registerRequestByContextId(
-      { tenantId, actor: SYSTEM_ACTOR },
-      contextId,
-    );
-
-    try {
-      const billingJobs = await this.moduleRef.resolve(
-        BillingJobsService,
-        contextId,
-      );
-
-      for (const job of BILLING_JOBS) {
-        await this.runJob(billingJobs, job, tenantId);
-      }
-
-      const snapshots = await this.moduleRef.resolve(
-        MrrSnapshotsService,
-        contextId,
-        { strict: false },
-      );
-      await snapshots.recordToday();
-    } catch (e: unknown) {
-      reportError(e, { operation: 'scheduled billing jobs', tenantId });
-      // One failing tenant must not stop billing for the others.
-      this.logger.error(
-        `scheduled billing jobs failed tenantId=${tenantId}: ${errorMessage(e)}`,
-      );
-    }
-  }
-
-  private async runJob(
-    billingJobs: BillingJobsService,
-    job: BillingJob,
-    tenantId: number,
-  ): Promise<void> {
-    try {
-      await billingJobs.runFromSchedule(job);
-    } catch (e: unknown) {
-      reportError(e, { operation: job, tenantId });
-      // The other jobs do not need this one to succeed.
-      this.logger.error(
-        `scheduled job ${job} failed tenantId=${tenantId}: ${errorMessage(e)}`,
-      );
-    }
+  /** A job still waiting from the previous time is not queued twice. */
+  async queueForAllTenants(
+    tx: Prisma.TransactionClient,
+    now = new Date(),
+  ): Promise<number> {
+    return tx.$executeRaw`
+      INSERT INTO "JobRun" ("tenantId", "job", "trigger", "runAt", "createdAt")
+      SELECT t."id", j."job", 'SCHEDULE', ${now}, ${now}
+      FROM "Tenant" t
+      CROSS JOIN unnest(${[...BILLING_JOBS]}::text[]) WITH ORDINALITY AS j("job", "position")
+      WHERE NOT EXISTS (
+        SELECT 1 FROM "JobRun" r
+        WHERE r."tenantId" = t."id" AND r."job" = j."job"
+          AND r."trigger" = 'SCHEDULE' AND r."status" = 'QUEUED'
+      )
+      ORDER BY t."id", j."position"`;
   }
 }

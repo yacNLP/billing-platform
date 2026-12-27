@@ -14,7 +14,9 @@ export type EmailKind =
   | 'email_verification'
   | 'invitation'
   | 'security_notice'
-  | 'invoice';
+  | 'invoice'
+  | 'invoice_reminder'
+  | 'job_failure';
 
 export type OutgoingEmail = {
   tenantId: number;
@@ -26,6 +28,8 @@ export type OutgoingEmail = {
   replyTo?: string;
   attachments?: EmailAttachment[];
   invoiceId?: number;
+  /** Which automatic reminder of the invoice: each one is sent once. */
+  reminderDay?: number;
   requestedByUserId?: number;
   /** Not sent afterwards, as with a link that has expired. */
   expiresAt?: Date;
@@ -206,6 +210,7 @@ export class EmailOutboxService {
       id: number;
       tenantId: number;
       invoiceId: number | null;
+      kind: string;
       invoice: { invoiceNumber: string } | null;
       recipient: string;
       requestedByUserId: number | null;
@@ -236,6 +241,7 @@ export class EmailOutboxService {
             metadata: {
               invoiceNumber: message.invoice?.invoiceNumber,
               recipient: message.recipient,
+              kind: message.kind,
               provider: getEmailMode(),
               messageId: providerMessageId,
             },

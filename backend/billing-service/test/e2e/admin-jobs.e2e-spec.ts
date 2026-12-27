@@ -402,7 +402,8 @@ describe('Admin Jobs e2e', () => {
       .expect(201);
 
     const payload = res.body as JobSummaryResponse;
-    expect(payload).toEqual({
+    expect(payload).toMatchObject({
+      status: 'SUCCEEDED',
       scanned: expectedScanned,
       updated: expectedUpdated,
       skipped: expectedScanned - expectedUpdated,
@@ -553,7 +554,8 @@ describe('Admin Jobs e2e', () => {
       .expect(201);
 
     const payload = res.body as JobSummaryResponse;
-    expect(payload).toEqual({
+    expect(payload).toMatchObject({
+      status: 'SUCCEEDED',
       scanned: expectedScanned,
       updated: expectedUpdated,
       skipped: expectedScanned - expectedUpdated,
@@ -672,7 +674,8 @@ describe('Admin Jobs e2e', () => {
       .expect(201);
 
     const payload = res.body as JobSummaryResponse;
-    expect(payload).toEqual({
+    expect(payload).toMatchObject({
+      status: 'SUCCEEDED',
       scanned: expectedScanned,
       updated: expectedUpdated,
       skipped: expectedScanned - expectedUpdated,
@@ -849,7 +852,8 @@ describe('Admin Jobs e2e', () => {
     const createdInvoicesCount =
       invoicesAfterFirstRun.length - invoicesBefore.length;
 
-    expect(payload).toEqual({
+    expect(payload).toMatchObject({
+      status: 'SUCCEEDED',
       scanned: expectedScanned,
       updated: createdInvoicesCount,
       skipped: expectedScanned - createdInvoicesCount,
@@ -909,7 +913,8 @@ describe('Admin Jobs e2e', () => {
       .expect(201);
 
     const secondPayload = secondRes.body as JobSummaryResponse;
-    expect(secondPayload).toEqual({
+    expect(secondPayload).toMatchObject({
+      status: 'SUCCEEDED',
       scanned: expectedScanned,
       updated: 0,
       skipped: expectedScanned,

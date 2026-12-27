@@ -1,69 +1,56 @@
 import { Injectable } from '@nestjs/common';
+import { MrrSnapshotsService } from '../analytics/mrr-snapshots.service';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { AutomaticEmailsService } from '../invoices/automatic-emails.service';
 import { InvoicesService } from '../invoices/invoices.service';
 import { SubscriptionBillingService } from '../subscriptions/subscription-billing.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import type { JobSummary } from './job-summary.type';
+import type { BillingJob, JobOptions } from './jobs';
 
-/**
- * In execution order. Debts are evaluated first, so that statuses are up to
- * date. The current periods are billed before a subscription ends or moves to
- * the next one, and ended subscriptions expire before the renewals. A late payment does not
- * stop billing: only a suspension confirmed by an admin does.
- */
-export const BILLING_JOBS = [
-  'mark-overdue-invoices',
-  'update-past-due-subscriptions',
-  'generate-due-invoices',
-  'expire-ended-subscriptions',
-  'renew-due-subscriptions',
-] as const;
-
-export type BillingJob = (typeof BILLING_JOBS)[number];
-
-type JobOptions = {
-  /** Of the renewal preview, for the renewal job only. */
-  catchUpConfirmation?: string;
-};
-
-/** Billing jobs of the current tenant, shared by the API and the scheduler. */
+/** The billing jobs of the current tenant. */
 @Injectable()
 export class BillingJobsService {
   constructor(
     private readonly invoicesService: InvoicesService,
     private readonly subscriptionsService: SubscriptionsService,
     private readonly subscriptionBilling: SubscriptionBillingService,
+    private readonly automaticEmails: AutomaticEmailsService,
+    private readonly mrrSnapshots: MrrSnapshotsService,
     private readonly auditLogs: AuditLogsService,
   ) {}
 
-  async runFromAdmin(
+  /**
+   * A scheduled run never catches up on several missed periods, which needs an
+   * admin to review a dry run. It is not audited when it did nothing, to keep
+   * the log readable: the journal of the jobs has every run.
+   */
+  async run(
     job: BillingJob,
-    options: JobOptions = {},
+    trigger: 'manual' | 'schedule',
+    options: JobOptions,
   ): Promise<JobSummary> {
     const summary = await this.execute(job, options);
-    await this.recordRun(job, 'manual', summary);
-    return summary;
-  }
 
-  /**
-   * Never catches up on several missed periods, which needs an admin to review a
-   * dry run. Runs that did nothing are not audited, to keep the log readable.
-   */
-  async runFromSchedule(job: BillingJob): Promise<JobSummary> {
-    const summary = await this.execute(job);
-
-    if (summary.updated > 0 || summary.failed > 0) {
-      await this.recordRun(job, 'schedule', summary);
+    if (
+      trigger === 'manual' ||
+      (job !== 'record-mrr' && (summary.updated > 0 || summary.failed > 0))
+    ) {
+      await this.auditLogs.record({
+        action: AuditLogAction.AdminJobRun,
+        entityType: AuditLogEntityType.AdminJob,
+        metadata: { job, trigger, ...summary },
+      });
     }
 
     return summary;
   }
 
-  private execute(
+  private async execute(
     job: BillingJob,
-    { catchUpConfirmation }: JobOptions = {},
+    { catchUpConfirmation }: JobOptions,
   ): Promise<JobSummary> {
     switch (job) {
       case 'mark-overdue-invoices':
@@ -78,18 +65,13 @@ export class BillingJobsService {
         );
       case 'generate-due-invoices':
         return this.subscriptionBilling.runGenerateDueInvoicesJob();
+      case 'send-invoices':
+        return this.automaticEmails.sendNewInvoices();
+      case 'send-reminders':
+        return this.automaticEmails.sendReminders();
+      case 'record-mrr':
+        await this.mrrSnapshots.recordToday();
+        return { scanned: 1, updated: 1, skipped: 0, failed: 0 };
     }
-  }
-
-  private async recordRun(
-    job: BillingJob,
-    trigger: 'manual' | 'schedule',
-    summary: JobSummary,
-  ): Promise<void> {
-    await this.auditLogs.record({
-      action: AuditLogAction.AdminJobRun,
-      entityType: AuditLogEntityType.AdminJob,
-      metadata: { job, trigger, ...summary },
-    });
   }
 }
