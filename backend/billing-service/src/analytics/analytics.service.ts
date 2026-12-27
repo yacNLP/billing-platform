@@ -5,6 +5,7 @@ import {
   SubscriptionStatus,
 } from '@prisma/client';
 import { TenantContext } from '../common/tenant/tenant.context';
+import { CONFIRMED_REFUND, RESERVED_REFUND } from '../payments/refund-states';
 import { PrismaService } from '../prisma.service';
 import { LIVE_STATUSES } from '../subscriptions/live-statuses';
 import { hasStarted } from '../subscriptions/subscription-trial';
@@ -167,7 +168,13 @@ export class AnalyticsService {
       }),
     ]);
 
-    const totalRevenuePaid = collectedAmounts._sum.amountPaid ?? 0;
+    const reserved = await this.prisma.refund.aggregate({
+      where: { tenantId, currency, ...RESERVED_REFUND },
+      _sum: { amount: true },
+    });
+    // The money of a refund that is not confirmed is still here.
+    const totalRevenuePaid =
+      (collectedAmounts._sum.amountPaid ?? 0) + (reserved._sum.amount ?? 0);
     const revenueThisMonth = await this.getCollected(
       tenantId,
       currency,
@@ -259,7 +266,7 @@ export class AnalyticsService {
     };
   }
 
-  /** Payments received in a period, less the money given back. */
+  /** Payments received in a period, less the refunds confirmed in it. */
   private async getCollected(
     tenantId: number,
     currency: string,
@@ -282,6 +289,7 @@ export class AnalyticsService {
           tenantId,
           currency,
           canceledAt: null,
+          ...CONFIRMED_REFUND,
           refundedAt: { gte: from, lt: to },
         },
         _sum: { amount: true },

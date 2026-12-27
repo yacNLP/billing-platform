@@ -65,7 +65,8 @@ export class RevenueReportService {
     const to = startOfMonth(addMonths(months[months.length - 1], 1));
     const { currency } = found;
     // An invoice voided by an older version has no credit note: it counts for
-    // nothing. One marked as paid may have no payment: its amount is known.
+    // nothing. One marked as paid may have no payment: its amount is known. A
+    // refund counts once it is confirmed (see refund-states.ts).
     const rows = await this.prisma.$queryRaw<
       ({ month: Month } & { [Key in keyof Amounts]: bigint })[]
     >`
@@ -102,6 +103,7 @@ export class RevenueReportService {
         FROM "Refund" r
         WHERE r."tenantId" = ${tenantId} AND r."currency" = ${currency}
           AND r."canceledAt" IS NULL
+          AND r."onlineStatus" IS DISTINCT FROM 'PENDING'
           AND r."refundedAt" >= ${from} AND r."refundedAt" < ${to}
         UNION ALL
         SELECT i."paidAt", 0, 0, 0, 0, 0, i."amountPaid", 0

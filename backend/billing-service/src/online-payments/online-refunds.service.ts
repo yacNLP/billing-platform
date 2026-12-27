@@ -17,6 +17,7 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { processEach } from '../common/process-each';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { lockInvoice, settleInvoice } from '../invoices/invoice-settlement';
+import { cancelRefund } from '../payments/refund-states';
 import { RefundsService } from '../payments/refunds.service';
 import { PrismaService } from '../prisma.service';
 import { isRefusal, StripeClient } from '../stripe/stripe-client.service';
@@ -167,35 +168,9 @@ export class OnlineRefundsService {
   }
 
   async cancel(refund: Refund, reason: string): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      const invoice = await lockInvoice(tx, refund.tenantId, refund.invoiceId);
-      const canceledAt = new Date();
-      const { count } = await tx.refund.updateMany({
-        where: { id: refund.id, canceledAt: null },
-        data: { canceledAt, cancelReason: reason },
-      });
-
-      if (count === 0) {
-        return;
-      }
-
-      await settleInvoice(tx, invoice, { paid: refund.amount }, canceledAt);
-      await this.auditLogs.recordIn(tx, [
-        {
-          action: AuditLogAction.RefundCanceled,
-          entityType: AuditLogEntityType.Refund,
-          entityId: refund.id,
-          metadata: {
-            invoiceId: refund.invoiceId,
-            invoiceNumber: invoice.invoiceNumber,
-            paymentId: refund.paymentId,
-            amount: refund.amount,
-            currency: refund.currency,
-            reason,
-          },
-        },
-      ]);
-    });
+    await this.prisma.$transaction((tx) =>
+      cancelRefund(tx, this.auditLogs, refund, reason),
+    );
   }
 
   private async send(refund: Refund, payment: OnlinePayment): Promise<void> {
@@ -219,11 +194,8 @@ export class OnlineRefundsService {
   ): Promise<void> {
     const hasFailed =
       remote.status === 'failed' || remote.status === 'canceled';
-    const onlineStatus =
-      remote.status === 'succeeded'
-        ? OnlineRefundStatus.SUCCEEDED
-        : OnlineRefundStatus.PENDING;
-    const refund = await this.prisma.$transaction(async (tx) => {
+    const isConfirmed = remote.status === 'succeeded';
+    await this.prisma.$transaction(async (tx) => {
       const invoice = await lockInvoice(
         tx,
         payment.tenantId,
@@ -232,29 +204,57 @@ export class OnlineRefundsService {
       const known = await this.findRecorded(tx, payment, remote);
 
       if (known) {
-        return tx.refund.update({
-          where: { id: known.id },
-          data: { stripeRefundId: remote.id, onlineStatus },
+        await this.update(tx, known, remote, isConfirmed);
+
+        if (hasFailed) {
+          await cancelRefund(tx, this.auditLogs, known, FAILED_REFUND);
+        }
+      } else if (!hasFailed) {
+        // Made in the Stripe dashboard: the books say it, even without a credit
+        // note. The invoice is then due again.
+        await this.record(tx, invoice, {
+          paymentId: payment.paymentId!,
+          stripeRefundId: remote.id,
+          amount: remote.amount,
+          reason: 'Refunded in Stripe',
+          refundedAt: new Date(remote.created * 1000),
+          onlineStatus: isConfirmed
+            ? OnlineRefundStatus.SUCCEEDED
+            : OnlineRefundStatus.PENDING,
         });
       }
-
-      // Made in the Stripe dashboard: the money left, so the books say it, even
-      // without a credit note. The invoice is then due again.
-      return hasFailed
-        ? null
-        : this.record(tx, invoice, {
-            paymentId: payment.paymentId!,
-            stripeRefundId: remote.id,
-            amount: remote.amount,
-            reason: 'Refunded in Stripe',
-            refundedAt: new Date(remote.created * 1000),
-            onlineStatus,
-          });
     });
+  }
 
-    if (refund && hasFailed && !refund.canceledAt) {
-      await this.cancel(refund, FAILED_REFUND);
-    }
+  /**
+   * A confirmation is never taken back: an answer of Stripe can arrive after a
+   * more recent one, and a later failure has its own line in the books.
+   */
+  private async update(
+    tx: Prisma.TransactionClient,
+    { canceledAt, id, onlineStatus, stripeRefundId }: Refund,
+    remote: Stripe.Refund,
+    isConfirmed: boolean,
+  ): Promise<void> {
+    const isNews =
+      isConfirmed &&
+      onlineStatus === OnlineRefundStatus.PENDING &&
+      canceledAt === null;
+
+    await tx.refund.update({
+      where: { id },
+      data: {
+        stripeRefundId: remote.id,
+        ...(isNews && {
+          onlineStatus: OnlineRefundStatus.SUCCEEDED,
+          // Stripe does not date the confirmation. It is the day it is learned,
+          // unless nothing was known of this refund: then the day it was made.
+          refundedAt: stripeRefundId
+            ? new Date()
+            : new Date(remote.created * 1000),
+        }),
+      },
+    });
   }
 
   private async findRecorded(

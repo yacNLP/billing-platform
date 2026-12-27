@@ -7,10 +7,14 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { getFrontendUrl } from '../config/env';
+import { cancelRefund, RESERVED_REFUND } from '../payments/refund-states';
 import { PrismaService } from '../prisma.service';
 import { StripeAccountResponseDto } from './dto/stripe-account-response.dto';
 import { OpenCheckoutsService } from './open-checkouts.service';
 import { StripeClient } from './stripe-client.service';
+
+const UNKNOWN_REFUND =
+  'Stripe was disconnected before it confirmed this refund: check it in Stripe';
 
 /** The Stripe account that receives the money of the current company. */
 @Injectable()
@@ -119,10 +123,15 @@ export class StripeAccountService {
         where: { tenantId, status: { in: ['OPEN', 'PROCESSING'] } },
         data: { status: 'CANCELED' },
       });
-      await tx.refund.updateMany({
-        where: { tenantId, onlineStatus: 'PENDING', canceledAt: null },
-        data: { onlineStatus: null },
-      });
+
+      // Nothing says that their money left: the company looks in Stripe, then
+      // records those that did, with their date.
+      for (const refund of await tx.refund.findMany({
+        where: { tenantId, ...RESERVED_REFUND },
+        orderBy: { id: 'asc' },
+      })) {
+        await cancelRefund(tx, this.auditLogs, refund, UNKNOWN_REFUND);
+      }
 
       if (count > 0) {
         await this.auditLogs.recordIn(tx, [

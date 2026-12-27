@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { readInBatches } from '../common/read-in-batches';
+import { CONFIRMED_REFUND } from '../payments/refund-states';
 import type { AccountingSettingsView } from './accounting-settings';
 import { type JournalEntry, JournalEntryFactory } from './journal-entries';
 
@@ -157,7 +158,10 @@ export class JournalReader {
       tx.refund.findMany({
         where: {
           ...where,
-          OR: [{ refundedAt: period }, { canceledAt: period }],
+          AND: [
+            CONFIRMED_REFUND,
+            { OR: [{ refundedAt: period }, { canceledAt: period }] },
+          ],
           id: { gt: id },
         },
         include: { invoice: PAID_INVOICE },

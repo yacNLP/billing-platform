@@ -52,6 +52,9 @@ An invoice is charged on its due date by `collect-payments`. After a refusal, it
 ## Refunds and disputes
 
 - a refund from RevenueOps follows the usual rule: a credit note first, then the money. It is written, then sent to Stripe, and canceled if Stripe refuses it
+- a refund asked online reserves its money on the invoice at once, so that it is not given back twice. It counts as money given back only once Stripe confirms it: in the analytics, the customer page and the accounting entries, on the day of the confirmation. A bank can take several days
+- a refund that fails before its confirmation was never in the books. One that fails afterwards has two entries: the refund, then its cancellation
+- when the company removes RevenueOps in Stripe, the refunds still waiting are canceled: look in Stripe, then record by hand those that were made
 - a refund made in the Stripe dashboard is recorded too. Without a credit note, the invoice is due again
 - a contested payment appears in the action center until the company answers in Stripe. If it is lost, the money is recorded as taken back and the invoice is due again. If it is won later, this is undone
 - a payment or a refund made online cannot be canceled by hand

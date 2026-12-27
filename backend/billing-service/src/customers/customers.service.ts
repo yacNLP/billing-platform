@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { endPortalAccess } from '../portal/portal-access';
+import { RESERVED_REFUND } from '../payments/refund-states';
 import { PrismaService } from '../prisma.service';
 import { Customer, InvoiceStatus, Prisma, VatTreatment } from '@prisma/client';
 import { remainingAmount } from '../invoices/invoice-settlement';
@@ -111,7 +112,7 @@ export class CustomersService {
       amountCredited: true,
     } as const;
 
-    const [subscriptions, liveSubscriptions, byStatus, late] =
+    const [subscriptions, liveSubscriptions, byStatus, late, reserved] =
       await Promise.all([
         this.prisma.subscription.count({ where }),
         this.prisma.subscription.findMany({
@@ -130,6 +131,11 @@ export class CustomersService {
           by: ['currency'],
           where: { ...where, status: unpaid, dueAt: { lt: new Date() } },
           _sum: amounts,
+        }),
+        this.prisma.refund.groupBy({
+          by: ['currency'],
+          where: { tenantId, invoice: { customerId: id }, ...RESERVED_REFUND },
+          _sum: { amount: true },
         }),
       ]);
 
@@ -162,6 +168,15 @@ export class CustomersService {
 
       if (balance) {
         balance.overdue = remainingOf(_sum);
+      }
+    }
+
+    for (const { currency, _sum } of reserved) {
+      const balance = balances.get(currency);
+
+      if (balance) {
+        // Asked, but not confirmed: this money is still here.
+        balance.paid += _sum.amount ?? 0;
       }
     }
 

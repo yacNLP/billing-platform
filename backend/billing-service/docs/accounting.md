@@ -43,7 +43,7 @@ The accounts and the journal codes are those of the accountant. By default: `411
 - the fee of an online payment, while Stripe has not given it
 - the money of the invoices marked as paid by an older version, without a payment
 
-Also left out: the transfers from Stripe to the bank, the fees of disputes, and the purchases.
+Also left out: a refund that Stripe has not confirmed yet, the transfers from Stripe to the bank, the fees of disputes, and the purchases.
 
 ## To confirm with an accountant
 
