@@ -157,6 +157,9 @@ describe('Route permissions e2e', () => {
         role: 'USER',
       })
       .expect(201);
+    const run = await owner.admin
+      .post('/admin/jobs/mark-overdue-invoices')
+      .expect(201);
     const sessions = await owner.admin.get('/account/sessions').expect(200);
     const idOf = (body: unknown) => (body as { id: number }).id;
     const ids: Record<string, number> = {
@@ -168,6 +171,7 @@ describe('Route permissions e2e', () => {
       '/payments': idOf(payment.body),
       '/team/members': member.id,
       '/team/invitations': idOf(invitation.body),
+      '/admin/jobs/runs': idOf(run.body),
       '/account/sessions': idOf((sessions.body as unknown[])[0]),
     };
     // Valid bodies: a refusal must come from the isolation.
@@ -189,6 +193,7 @@ describe('Route permissions e2e', () => {
       'PATCH /invoices/:id/refunds/:refundId/cancel': { reason: 'Reason' },
       'PATCH /payments/:id/cancel': { reason: 'Reason' },
       'PATCH /customers/:id': { name: 'Stolen' },
+      'POST /customers/:id/anonymize': { email: 'a@example.com' },
       'PATCH /products/:id': { name: 'Stolen' },
       'PATCH /plans/:id': { name: 'Stolen' },
       'PATCH /payments/:id': { status: 'FAILED' },

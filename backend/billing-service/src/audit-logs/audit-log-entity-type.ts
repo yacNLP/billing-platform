@@ -9,6 +9,7 @@ export const AuditLogEntityType = {
   Refund: 'refund',
   AdminJob: 'admin_job',
   TenantSettings: 'tenant_settings',
+  Workspace: 'workspace',
   TeamMember: 'team_member',
   Invitation: 'invitation',
   Demo: 'demo',

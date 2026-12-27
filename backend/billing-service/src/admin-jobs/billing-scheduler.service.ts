@@ -114,7 +114,7 @@ export class BillingSchedulerService
       SELECT t."id", j."job", 'SCHEDULE', ${now}, ${now}
       FROM "Tenant" t
       CROSS JOIN unnest(${[...BILLING_JOBS]}::text[]) WITH ORDINALITY AS j("job", "position")
-      WHERE NOT EXISTS (
+      WHERE t."closedAt" IS NULL AND NOT EXISTS (
         SELECT 1 FROM "JobRun" r
         WHERE r."tenantId" = t."id" AND r."job" = j."job"
           AND r."trigger" = 'SCHEDULE' AND r."status" = 'QUEUED'

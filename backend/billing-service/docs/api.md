@@ -326,6 +326,22 @@ The previews are dry runs. The renewal job bills several missed periods of a sub
 
 The same jobs can run on a schedule. See the backend README.
 
+## Import, Exports And Personal Data
+
+```text
+POST /customers/import?dryRun=
+GET  /customers/:id/personal-data
+POST /customers/:id/anonymize
+GET  /exports/customers
+GET  /exports/invoices
+GET  /exports/payments
+GET  /exports/workspace
+GET  /account/personal-data
+POST /workspace/close
+```
+
+See `docs/data-portability.md`.
+
 ## Audit Logs
 
 ```text

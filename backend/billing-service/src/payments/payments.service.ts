@@ -16,7 +16,7 @@ import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { Paginated } from '../common/dto/paginated.type';
-import { CUSTOMER_SUMMARY, customerMatches } from '../common/linked-entities';
+import { CUSTOMER_SUMMARY } from '../common/linked-entities';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
 import { SubscriptionRecoveryService } from '../subscriptions/subscription-recovery.service';
@@ -28,6 +28,7 @@ import {
 } from '../invoices/invoice-settlement';
 import { CancelMoneyDto } from './dto/cancel-money.dto';
 import { CreatePaymentDto } from './dto/create-payment.dto';
+import { paymentFilter } from './payment-filter';
 import { PaymentsQueryDto } from './dto/payments-query.dto';
 import { recordPayment } from './record-payment';
 
@@ -231,39 +232,7 @@ export class PaymentsService {
       `list payments tenantId=${tenantId} status=${query.status ?? ''} invoiceId=${query.invoiceId ?? ''} customerId=${query.customerId ?? ''} page=${page} pageSize=${pageSize}`,
     );
 
-    const where: Prisma.PaymentWhereInput = {
-      tenantId,
-      ...(query.status ? { status: query.status } : {}),
-      ...(query.invoiceId ? { invoiceId: query.invoiceId } : {}),
-      ...(query.customerId
-        ? {
-            invoice: {
-              customerId: query.customerId,
-            },
-          }
-        : {}),
-      ...(query.search
-        ? {
-            OR: [
-              {
-                providerReference: {
-                  contains: query.search,
-                  mode: 'insensitive',
-                },
-              },
-              {
-                invoice: {
-                  invoiceNumber: {
-                    contains: query.search,
-                    mode: 'insensitive',
-                  },
-                },
-              },
-              { invoice: { customer: customerMatches(query.search) } },
-            ],
-          }
-        : {}),
-    };
+    const where = paymentFilter(tenantId, query);
 
     const [total, data] = await this.prisma.$transaction([
       this.prisma.payment.count({ where }),

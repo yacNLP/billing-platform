@@ -14,11 +14,7 @@ import {
 } from '@prisma/client';
 import { Paginated } from '../common/dto/paginated.type';
 import { errorMessage } from '../common/error.util';
-import {
-  CUSTOMER_SUMMARY,
-  customerMatches,
-  PLAN_SUMMARY,
-} from '../common/linked-entities';
+import { CUSTOMER_SUMMARY, PLAN_SUMMARY } from '../common/linked-entities';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
@@ -38,6 +34,7 @@ import {
   subscriptionLineText,
 } from './issue-invoice';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
+import { invoiceFilter } from './invoice-filter';
 import { InvoicesQueryDto } from './dto/invoices-query.dto';
 
 const INVOICE_LINKS = {
@@ -269,22 +266,7 @@ export class InvoicesService {
       `list invoices tenantId=${tenantId} page=${page} pageSize=${pageSize} status=${query.status?.join() ?? ''}`,
     );
 
-    const where: Prisma.InvoiceWhereInput = {
-      tenantId,
-      ...(query.status ? { status: { in: query.status } } : {}),
-      ...(query.customerId ? { customerId: query.customerId } : {}),
-      ...(query.subscriptionId ? { subscriptionId: query.subscriptionId } : {}),
-      ...(query.search
-        ? {
-            OR: [
-              {
-                invoiceNumber: { contains: query.search, mode: 'insensitive' },
-              },
-              { customer: customerMatches(query.search) },
-            ],
-          }
-        : {}),
-    };
+    const where = invoiceFilter(tenantId, query);
 
     const [total, data] = await this.prisma.$transaction([
       this.prisma.invoice.count({ where }),

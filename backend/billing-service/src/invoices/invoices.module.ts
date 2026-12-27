@@ -31,6 +31,6 @@ import { InvoicePdfService } from './invoice-pdf.service';
     InvoiceEmailService,
     InvoiceRegularizationService,
   ],
-  exports: [InvoicesService, AutomaticEmailsService],
+  exports: [InvoicesService, AutomaticEmailsService, InvoicePdfService],
 })
 export class InvoicesModule {}

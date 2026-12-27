@@ -28,6 +28,7 @@ Business domains:
 - suspensions and resumptions, confirmed by an admin
 - invoice PDF and email
 - automatic invoice emails and reminders
+- customer import, CSV exports, export and closing of a workspace
 - team, tenant settings, onboarding
 - audit logs
 - revenue action center

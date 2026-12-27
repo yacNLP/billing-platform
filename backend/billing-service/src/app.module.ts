@@ -19,6 +19,8 @@ import { TenantSettingsModule } from './tenant-settings/tenant-settings.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { AccountModule } from './account/account.module';
 import { TeamModule } from './team/team.module';
+import { DataExportModule } from './data-export/data-export.module';
+import { WorkspaceModule } from './workspace/workspace.module';
 import { DemoModule } from './demo/demo.module';
 
 import { ApiExceptionFilter } from './common/filters/api-exception.filter';
@@ -46,6 +48,8 @@ import { RolesGuard } from './auth/roles.guard';
     OnboardingModule,
     TeamModule,
     AccountModule,
+    DataExportModule,
+    WorkspaceModule,
     DemoModule,
   ],
   controllers: [AppController],

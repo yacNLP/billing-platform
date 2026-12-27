@@ -89,6 +89,44 @@ export class AccountService {
     };
   }
 
+  /** What is stored about the user. Never the password nor a token. */
+  async exportPersonalData() {
+    const userId = this.tenantContext.getActorUserId();
+
+    return this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        locale: true,
+        emailVerifiedAt: true,
+        createdAt: true,
+        tenant: { select: { id: true, name: true } },
+        sessions: {
+          orderBy: { id: 'asc' },
+          select: {
+            userAgent: true,
+            createdAt: true,
+            refreshedAt: true,
+            expiresAt: true,
+            revokedAt: true,
+          },
+        },
+        auditLogs: {
+          orderBy: { id: 'asc' },
+          select: {
+            action: true,
+            entityType: true,
+            entityId: true,
+            createdAt: true,
+          },
+        },
+      },
+    });
+  }
+
   async update(dto: UpdateAccountDto): Promise<AccountResponse> {
     await this.prisma.user.update({
       where: { id: this.tenantContext.getActorUserId() },

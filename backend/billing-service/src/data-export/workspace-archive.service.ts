@@ -1,0 +1,217 @@
+import { Readable } from 'node:stream';
+import {
+  HttpException,
+  HttpStatus,
+  Injectable,
+  StreamableFile,
+} from '@nestjs/common';
+import { ZipFile } from 'yazl';
+import { AuditLogAction } from '../audit-logs/audit-log-action';
+import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
+import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { TenantContext } from '../common/tenant/tenant.context';
+import { toLocale } from '../email/email-template';
+import { InvoicePdfService } from '../invoices/invoice-pdf.service';
+import { PrismaService } from '../prisma.service';
+import { CsvExportsService } from './csv-exports.service';
+import { readInBatches } from './read-in-batches';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_PER_DAY = 10;
+const CONTENT = 'workspace';
+
+/**
+ * Everything that a company has in RevenueOps, to leave with it: the tables in
+ * JSON, the main ones in CSV too, and the PDF of its invoices and credit notes.
+ * Without passwords, tokens, nor the content of the emails.
+ */
+@Injectable()
+export class WorkspaceArchiveService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContext,
+    private readonly auditLogs: AuditLogsService,
+    private readonly csvExports: CsvExportsService,
+    private readonly invoicePdfs: InvoicePdfService,
+  ) {}
+
+  async create(): Promise<StreamableFile> {
+    const tenantId = this.tenantContext.getTenantId();
+    await this.assertWithinLimit(tenantId);
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: this.tenantContext.getActorUserId() },
+      select: { locale: true },
+    });
+    const locale = toLocale(user.locale);
+    await this.auditLogs.record({
+      action: AuditLogAction.WorkspaceDataExported,
+      entityType: AuditLogEntityType.Workspace,
+      metadata: { content: CONTENT },
+    });
+
+    const zip = new ZipFile();
+    // Each entry is read when its turn comes, at the speed of the download.
+    const add = (path: string, read: () => AsyncIterable<string | Buffer>) =>
+      zip.addReadStreamLazy(path, (callback) =>
+        callback(null, Readable.from(read(), { objectMode: false })),
+      );
+
+    for (const table of ['customers', 'invoices', 'payments'] as const) {
+      add(`csv/${table}.csv`, () => this.csvExports.lines(table, locale));
+    }
+
+    for (const [name, read] of Object.entries(this.tables(tenantId))) {
+      add(`json/${name}.json`, () => toJson(read()));
+    }
+
+    const [invoices, creditNotes] = await Promise.all([
+      this.prisma.invoice.findMany({
+        where: { tenantId },
+        orderBy: { id: 'asc' },
+        select: { id: true, invoiceNumber: true },
+      }),
+      this.prisma.creditNote.findMany({
+        where: { tenantId },
+        orderBy: { id: 'asc' },
+        select: { id: true, invoiceId: true, creditNoteNumber: true },
+      }),
+    ]);
+
+    for (const { id, invoiceNumber } of invoices) {
+      add(`invoices/${toFileName(invoiceNumber)}.pdf`, () =>
+        once(
+          async () => (await this.invoicePdfs.generateInvoicePdf(id)).buffer,
+        ),
+      );
+    }
+
+    for (const { id, invoiceId, creditNoteNumber } of creditNotes) {
+      add(`credit-notes/${toFileName(creditNoteNumber)}.pdf`, () =>
+        once(
+          async () =>
+            (await this.invoicePdfs.generateCreditNotePdf(invoiceId, id))
+              .buffer,
+        ),
+      );
+    }
+
+    zip.end();
+    const day = new Date().toISOString().slice(0, 10);
+
+    return new StreamableFile(zip.outputStream as Readable, {
+      type: 'application/zip',
+      disposition: `attachment; filename="revenueops-${day}.zip"`,
+    });
+  }
+
+  private tables(
+    tenantId: number,
+  ): Record<string, () => AsyncIterable<unknown>> {
+    const { prisma } = this;
+    const page = (id: number, take: number) => ({
+      where: { tenantId, id: { gt: id } },
+      orderBy: { id: 'asc' as const },
+      take,
+    });
+    const read =
+      <T extends { id: number }>(
+        find: (args: ReturnType<typeof page>) => Promise<T[]>,
+      ) =>
+      () =>
+        readInBatches((id, take) => find(page(id, take)));
+
+    return {
+      settings: () =>
+        once(() =>
+          prisma.tenantSettings.findUniqueOrThrow({ where: { tenantId } }),
+        ),
+      members: read((args) =>
+        prisma.user.findMany({
+          ...args,
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            role: true,
+            locale: true,
+            emailVerifiedAt: true,
+            createdAt: true,
+          },
+        }),
+      ),
+      customers: read((args) => prisma.customer.findMany(args)),
+      products: read((args) => prisma.product.findMany(args)),
+      plans: read((args) => prisma.plan.findMany(args)),
+      subscriptions: read((args) => prisma.subscription.findMany(args)),
+      suspensions: read((args) =>
+        prisma.subscriptionSuspension.findMany({
+          ...args,
+          include: { regularizations: true },
+        }),
+      ),
+      invoices: read((args) =>
+        prisma.invoice.findMany({ ...args, include: { lines: true } }),
+      ),
+      'credit-notes': read((args) =>
+        prisma.creditNote.findMany({ ...args, include: { lines: true } }),
+      ),
+      payments: read((args) => prisma.payment.findMany(args)),
+      refunds: read((args) => prisma.refund.findMany(args)),
+      'mrr-history': read((args) => prisma.mrrSnapshot.findMany(args)),
+      emails: read((args) =>
+        prisma.emailMessage.findMany({
+          ...args,
+          select: {
+            id: true,
+            kind: true,
+            recipient: true,
+            subject: true,
+            status: true,
+            invoiceId: true,
+            createdAt: true,
+            sentAt: true,
+          },
+        }),
+      ),
+      'audit-log': read((args) => prisma.auditLog.findMany(args)),
+    };
+  }
+
+  /** The archive reads the whole company: it is not for a loop. */
+  private async assertWithinLimit(tenantId: number): Promise<void> {
+    const recent = await this.prisma.auditLog.count({
+      where: {
+        tenantId,
+        action: AuditLogAction.WorkspaceDataExported,
+        createdAt: { gt: new Date(Date.now() - DAY_MS) },
+        metadata: { path: ['content'], equals: CONTENT },
+      },
+    });
+
+    if (recent >= MAX_PER_DAY) {
+      throw new HttpException(
+        `A workspace can be exported ${MAX_PER_DAY} times in 24 hours`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+}
+
+async function* once<T>(read: () => Promise<T>): AsyncGenerator<T> {
+  yield await read();
+}
+
+async function* toJson(rows: AsyncIterable<unknown>): AsyncGenerator<string> {
+  let separator = '[\n';
+
+  for await (const row of rows) {
+    yield `${separator}${JSON.stringify(row)}`;
+    separator = ',\n';
+  }
+
+  yield separator === '[\n' ? '[]\n' : '\n]\n';
+}
+
+function toFileName(number: string): string {
+  return number.replace(/[^\w-]/g, '_');
+}

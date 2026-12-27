@@ -121,6 +121,14 @@ export class SubscriptionsService {
     try {
       const created = await this.prisma.$transaction(async (tx) => {
         await lockTenant(tx, tenantId);
+        const anonymized = await tx.customer.count({
+          where: { id: customer.id, anonymizedAt: { not: null } },
+        });
+
+        if (anonymized > 0) {
+          throw new ConflictException('This customer was anonymized');
+        }
+
         const replaced = await this.subscriptionReplacement.confirm(
           tx,
           { customerId: customer.id, productId: plan.productId },

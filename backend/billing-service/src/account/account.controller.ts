@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   Param,
   ParseIntPipe,
@@ -30,6 +31,13 @@ export class AccountController {
   @Get()
   getAccount(): Promise<AccountResponse> {
     return this.accountService.getAccount();
+  }
+
+  /** Also for a member who is not an admin: it is about themselves. */
+  @Header('Cache-Control', 'no-store')
+  @Get('personal-data')
+  exportPersonalData() {
+    return this.accountService.exportPersonalData();
   }
 
   @Patch()

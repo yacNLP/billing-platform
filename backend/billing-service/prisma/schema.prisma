@@ -72,6 +72,9 @@ model Customer {
   // Language of the documents: "fr" or "en".
   locale       String  @default("fr") @db.VarChar(5)
 
+  // Their identity was erased, except from the invoices, which are kept.
+  anonymizedAt DateTime?
+
   tenantId  Int
   tenant    Tenant   @relation(fields: [tenantId], references: [id])
 
@@ -491,6 +494,8 @@ model Tenant {
   lastInvoiceNumber Int @default(0)
   lastCreditNoteNumber Int @default(0)
   createdAt DateTime @default(now())
+  // Nobody signs in and nothing is billed any more. The data is kept.
+  closedAt  DateTime?
 
   settings      TenantSettings?
   users         User[]

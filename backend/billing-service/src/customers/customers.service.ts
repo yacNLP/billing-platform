@@ -221,6 +221,11 @@ export class CustomersService {
           },
           data,
         });
+
+        if (customer.anonymizedAt) {
+          throw new ConflictException('This customer was anonymized');
+        }
+
         assertVatTreatment(customer);
         await this.auditLogs.recordIn(tx, [
           {
@@ -318,7 +323,7 @@ function remainingOf({ amountDue, amountPaid, amountCredited }: Sums): number {
 }
 
 /** Without its number, the reverse charge has no legal ground. */
-function assertVatTreatment(
+export function assertVatTreatment(
   customer: Pick<CreateCustomerDto, 'vatTreatment' | 'vatNumber'>,
 ): void {
   if (

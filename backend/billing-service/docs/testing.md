@@ -25,6 +25,7 @@ The suites are in `test/e2e`, one file per module, plus:
 - `financial-consistency.e2e-spec.ts` — billed = collected + due, through payments, voids, and external refunds
 - `billing-guard.e2e-spec.ts` — the database guard of `prisma/rollback`, against the writes of an older version
 - `billing-scheduler.e2e-spec.ts` — queue, schedule, retries and journal of the jobs, across tenants
+- `data-portability.e2e-spec.ts` — customer import, exports, anonymization, closing a workspace
 - `automatic-emails.e2e-spec.ts` — automatic invoices and reminders
 - `data-integrity.e2e-spec.ts` — concurrent writes, invalid input, session revocation
 

@@ -1,4 +1,9 @@
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { createHmac } from 'crypto';
 import { Prisma, User } from '@prisma/client';
@@ -44,6 +49,16 @@ export class SessionsService {
   ) {}
 
   async open(user: SessionUser, userAgent?: string): Promise<IssuedSession> {
+    const { closedAt } = await this.prisma.tenant.findUniqueOrThrow({
+      where: { id: user.tenantId },
+      select: { closedAt: true },
+    });
+
+    if (closedAt) {
+      // Only told to somebody who gave the right password.
+      throw new ForbiddenException('This workspace is closed');
+    }
+
     const { token, tokenHash } = createSecretToken();
     const now = Date.now();
     const expiresAt = new Date(now + IDLE_MS);
