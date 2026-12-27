@@ -18,6 +18,7 @@ import { EmailOutboxService } from '../email/email-outbox.service';
 import { toLocale } from '../email/email-template';
 import { PrismaService } from '../prisma.service';
 import { DEFAULT_PAYMENT_TERMS_DAYS } from '../tenant-settings/payment-terms';
+import { startTrial } from '../workspace-plan/trial';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { SignupDto } from './dto/signup.dto';
@@ -228,6 +229,8 @@ export class AuthService {
       },
     });
 
+    await startTrial(tx, tenant.id, dto.offer);
+
     return tx.user.create({
       data: {
         email,
@@ -235,6 +238,7 @@ export class AuthService {
         name,
         locale,
         role: Role.ADMIN,
+        isOwner: true,
         tenantId: tenant.id,
       },
     });

@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AllowedWhenReadOnly } from '../auth/access.decorators';
 import { Role } from 'src/auth/role.enum';
 import { Roles } from 'src/auth/roles.decorator';
 import { CancelMoneyDto } from '../payments/dto/cancel-money.dto';
@@ -127,6 +128,8 @@ export class InvoicesController {
   }
 
   @Roles(Role.ADMIN)
+  // The money due to a customer does not wait.
+  @AllowedWhenReadOnly()
   @Post(':id/refunds')
   createRefund(
     @Param('id', ParseIntPipe) id: number,

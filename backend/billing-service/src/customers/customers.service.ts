@@ -15,10 +15,13 @@ import { errorMessage } from '../common/error.util';
 import { customerMatches, PLAN_SUMMARY } from '../common/linked-entities';
 import { CustomersQueryDto } from './dto/customers-query.dto';
 import { LIVE_STATUSES } from '../subscriptions/live-statuses';
+import { lockTenant } from '../common/tenant/lock-tenant';
+import { assertWithinLimits } from '../workspace-plan/workspace-limits';
 import { TenantContext } from 'src/common/tenant/tenant.context';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+
 export type CustomerBalance = {
   currency: string;
   paid: number;
@@ -174,6 +177,8 @@ export class CustomersService {
     const tenantId = this.tenantContext.getTenantId();
     try {
       const customer = await this.prisma.$transaction(async (tx) => {
+        await lockTenant(tx, tenantId);
+        await assertWithinLimits(tx, tenantId, { customers: 1 });
         const customer = await tx.customer.create({
           data: {
             ...data,

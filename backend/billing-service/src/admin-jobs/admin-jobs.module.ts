@@ -5,6 +5,7 @@ import { EmailModule } from '../email/email.module';
 import { InvoicesModule } from '../invoices/invoices.module';
 import { OnlinePaymentsModule } from '../online-payments/online-payments.module';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
+import { WorkspacePlanModule } from '../workspace-plan/workspace-plan.module';
 import { AdminJobsController } from './admin-jobs.controller';
 import { BillingJobsService } from './billing-jobs.service';
 import { BillingSchedulerService } from './billing-scheduler.service';
@@ -20,6 +21,7 @@ import { JobRunsService } from './job-runs.service';
     InvoicesModule,
     OnlinePaymentsModule,
     SubscriptionsModule,
+    WorkspacePlanModule,
   ],
   controllers: [AdminJobsController],
   providers: [

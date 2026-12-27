@@ -11,7 +11,9 @@ import { getBillingJobsCron } from '../config/env';
 import { reportError } from '../monitoring/error-reporting';
 import { PrismaService } from '../prisma.service';
 import { JobRunnerService } from './job-runner.service';
-import { BILLING_JOBS } from './jobs';
+import { getWorkspaceAccess } from '../workspace-plan/workspace-access';
+import { TrialNoticesService } from '../workspace-plan/trial-notices.service';
+import { BILLING_JOBS, JOBS_OF_A_PLAN } from './jobs';
 
 const NAME = 'billing-jobs';
 const CHECK_INTERVAL_MS = 60_000;
@@ -34,6 +36,7 @@ export class BillingSchedulerService
   constructor(
     private readonly prisma: PrismaService,
     private readonly runner: JobRunnerService,
+    private readonly trialNotices: TrialNoticesService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -59,6 +62,7 @@ export class BillingSchedulerService
 
       if (queued !== null) {
         this.logger.log(`scheduled billing run queued=${queued}`);
+        await this.trialNotices.send(now);
       }
 
       // Also starts the new attempts of the jobs that failed.
@@ -110,17 +114,30 @@ export class BillingSchedulerService
     });
   }
 
-  /** A job still waiting from the previous time is not queued twice. */
+  /**
+   * A job still waiting from the previous time is not queued twice. A company
+   * whose plan has ended is not billed for: its own debts are still followed.
+   */
   async queueForAllTenants(
     tx: Prisma.TransactionClient,
     now = new Date(),
   ): Promise<number> {
+    const plans = await tx.workspacePlan.findMany({
+      where: { status: { not: 'ACTIVE' } },
+    });
+    const readOnly = plans
+      .filter((plan) => getWorkspaceAccess(plan, now).isReadOnly)
+      .map(({ tenantId }) => tenantId);
+
     return tx.$executeRaw`
       INSERT INTO "JobRun" ("tenantId", "job", "trigger", "runAt", "createdAt")
       SELECT t."id", j."job", 'SCHEDULE', ${now}, ${now}
       FROM "Tenant" t
       CROSS JOIN unnest(${[...BILLING_JOBS]}::text[]) WITH ORDINALITY AS j("job", "position")
-      WHERE t."closedAt" IS NULL AND NOT EXISTS (
+      WHERE t."closedAt" IS NULL
+        AND NOT (t."id" = ANY(${readOnly}::int[])
+          AND j."job" = ANY(${[...JOBS_OF_A_PLAN]}::text[]))
+        AND NOT EXISTS (
         SELECT 1 FROM "JobRun" r
         WHERE r."tenantId" = t."id" AND r."job" = j."job"
           AND r."trigger" = 'SCHEDULE' AND r."status" = 'QUEUED'

@@ -10,6 +10,7 @@ import { Prisma, User } from '@prisma/client';
 import { PrismaService } from '../prisma.service';
 import { getJwtSecret } from './jwt-secret';
 import { createSecretToken, hashSecretToken } from './secret-token';
+import { activeGrant } from './support-grant';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Without any use, a session ends. */
@@ -32,6 +33,7 @@ const SESSION_USER = {
   tenantId: true,
   role: true,
   tokenVersion: true,
+  isStaff: true,
 } satisfies Prisma.UserSelect;
 
 /**
@@ -95,7 +97,7 @@ export class SessionsService {
     const next = nextToken(token);
     const session = await this.prisma.userSession.findFirst({
       where: { OR: [{ tokenHash }, { previousTokenHash: tokenHash }] },
-      include: { user: { select: SESSION_USER } },
+      include: { supportGrant: true, user: { select: SESSION_USER } },
     });
     const now = new Date();
 
@@ -108,7 +110,13 @@ export class SessionsService {
       throw new UnauthorizedException('Invalid session');
     }
 
-    const accessToken = this.signAccessToken(session.user, session.id);
+    const support = session.user.isStaff
+      ? activeGrant(session.supportGrant)
+      : null;
+    const accessToken = this.signAccessToken(
+      support ? inSupport(session.user, support.tenantId) : session.user,
+      session.id,
+    );
 
     if (session.tokenHash === tokenHash) {
       const expiresAt = new Date(
@@ -190,6 +198,11 @@ export class SessionsService {
       tokenVersion: user.tokenVersion,
     });
   }
+}
+
+/** The staff in the workspace of a company, which it reads as an admin. */
+export function inSupport(user: SessionUser, tenantId: number): SessionUser {
+  return { ...user, tenantId, role: 'ADMIN' };
 }
 
 /**

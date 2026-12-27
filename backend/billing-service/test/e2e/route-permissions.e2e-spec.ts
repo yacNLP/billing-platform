@@ -4,10 +4,11 @@ import { ModulesContainer, Reflector } from '@nestjs/core';
 import { Server } from 'http';
 
 import { IS_PUBLIC_KEY } from '../../src/auth/public.decorator';
+import { STAFF_ONLY_KEY } from '../../src/auth/access.decorators';
 import { ROLES_KEY } from '../../src/auth/roles.decorator';
 import { PrismaService } from '../../src/prisma.service';
 import { createE2eApp } from '../utils/e2e-app';
-import { TestWorkspace } from '../utils/e2e-billing';
+import { PASSWORD, TestWorkspace } from '../utils/e2e-billing';
 import { E2EClient } from '../utils/e2e-client';
 import { uniqueEmail, verifyWithoutEmail } from '../utils/e2e-signup';
 
@@ -17,6 +18,7 @@ type Route = {
   path: string;
   isPublic: boolean;
   roles: string[];
+  isStaffOnly: boolean;
 };
 
 /** What any member may change: only their own account. */
@@ -49,6 +51,9 @@ const PUBLIC_ROUTES = [
   'POST /public/invoice/stop-auto-pay',
   // With the signature of Stripe.
   'POST /stripe/webhook',
+  'POST /stripe/platform-webhook',
+  // The prices.
+  'GET /public/offers',
 ];
 
 function findRoutes(app: INestApplication): Route[] {
@@ -95,6 +100,11 @@ function findRoutes(app: INestApplication): Route[] {
               handler,
               controller,
             ]) ?? [],
+          isStaffOnly:
+            reflector.getAllAndOverride<boolean>(STAFF_ONLY_KEY, [
+              handler,
+              controller,
+            ]) ?? false,
         });
       }
     }
@@ -143,12 +153,27 @@ describe('Route permissions e2e', () => {
   it('reserves every change to the admins, except on one’s own account', () => {
     const open = routes
       .filter(
-        ({ isPublic, method, roles }) =>
-          !isPublic && method !== 'GET' && !roles.includes('ADMIN'),
+        ({ isPublic, isStaffOnly, method, roles }) =>
+          !isPublic &&
+          !isStaffOnly &&
+          method !== 'GET' &&
+          !roles.includes('ADMIN'),
       )
       .map(({ name }) => name);
 
     expect(open.sort()).toEqual([...OPEN_TO_MEMBERS].sort());
+  });
+
+  it('reserves the internal administration to the staff', async () => {
+    const platform = routes.filter(({ path }) => path.startsWith('/platform'));
+
+    expect(platform.length).toBeGreaterThan(10);
+
+    for (const { method, path, isStaffOnly } of platform) {
+      const url = path.replace(/:\w+/, '1');
+      expect({ path, isStaffOnly }).toEqual({ path, isStaffOnly: true });
+      expect(await statusOf(owner.admin, method, url)).toBe(403);
+    }
   });
 
   it('answers 404 to another company on every route with an id', async () => {
@@ -210,11 +235,12 @@ describe('Route permissions e2e', () => {
       'PATCH /plans/:id': { name: 'Stolen' },
       'PATCH /payments/:id': { status: 'FAILED' },
       'PATCH /team/members/:id/role': { role: 'ADMIN' },
+      'POST /team/members/:id/ownership': { currentPassword: PASSWORD },
     };
     const results: Record<string, number> = {};
 
-    for (const { name, method, path, isPublic } of routes) {
-      if (isPublic || !path.includes(':')) {
+    for (const { name, method, path, isPublic, isStaffOnly } of routes) {
+      if (isPublic || isStaffOnly || !path.includes(':')) {
         continue;
       }
 

@@ -1,17 +1,10 @@
-import {
-  BadRequestException,
-  Controller,
-  Headers,
-  HttpCode,
-  Post,
-  Req,
-} from '@nestjs/common';
+import { Controller, Headers, HttpCode, Post, Req } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import type { Request } from 'express';
-import type Stripe from 'stripe';
 import { Public } from '../auth/public.decorator';
 import { StripeClient } from '../stripe/stripe-client.service';
+import { verifyEvent } from '../stripe/verify-event';
 import { StripeEventsService } from './stripe-events.service';
 
 @ApiExcludeController()
@@ -29,20 +22,10 @@ export class StripeWebhookController {
     @Req() request: RawBodyRequest<Request>,
     @Headers('stripe-signature') signature = '',
   ): Promise<{ received: true }> {
-    await this.events.receive(this.verify(request.rawBody, signature));
+    await this.events.receive(
+      verifyEvent(this.stripe, request, signature, 'companies'),
+    );
 
     return { received: true };
-  }
-
-  private verify(body: Buffer | undefined, signature: string): Stripe.Event {
-    try {
-      return this.stripe.readEvent(body ?? Buffer.alloc(0), signature);
-    } catch (error: unknown) {
-      if (!this.stripe.isEnabled) {
-        throw error;
-      }
-
-      throw new BadRequestException('Invalid signature');
-    }
   }
 }

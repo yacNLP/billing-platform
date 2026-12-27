@@ -159,6 +159,62 @@ export function jobFailureEmail(locale: Locale, url: string): RenderedEmail {
       });
 }
 
+/** To the owner, a few days before. */
+export function trialEndingEmail(
+  locale: Locale,
+  trialEndsAt: Date,
+  url: string,
+): RenderedEmail {
+  const date = new Intl.DateTimeFormat(locale, {
+    dateStyle: 'long',
+    timeZone: 'Europe/Paris',
+  }).format(trialEndsAt);
+
+  return locale === 'fr'
+    ? build(locale, {
+        subject: `Votre essai de RevenueOps se termine le ${date}`,
+        title: 'Votre essai se termine bientôt',
+        paragraphs: [
+          `Votre essai gratuit se termine le ${date}. Choisissez une offre pour continuer à facturer.`,
+          "Sans offre, votre espace passera en lecture seule : rien n'est supprimé, et vous pourrez toujours exporter vos données.",
+        ],
+        action: { label: 'Choisir une offre', url },
+      })
+    : build(locale, {
+        subject: `Your RevenueOps trial ends on ${date}`,
+        title: 'Your trial ends soon',
+        paragraphs: [
+          `Your free trial ends on ${date}. Choose an offer to go on billing.`,
+          'Without an offer, your workspace becomes read-only: nothing is deleted, and you can still export your data.',
+        ],
+        action: { label: 'Choose an offer', url },
+      });
+}
+
+/** To the previous owner, who may not be the author of the change. */
+export function ownershipEmail(
+  locale: Locale,
+  nextOwner: string,
+): RenderedEmail {
+  return locale === 'fr'
+    ? build(locale, {
+        subject: 'Votre espace RevenueOps a changé de propriétaire',
+        title: 'Un nouveau propriétaire',
+        paragraphs: [
+          `${nextOwner} est maintenant propriétaire de votre espace, à votre place. Vous restez administrateur.`,
+          "Si ce n'est pas vous, prévenez-nous immédiatement.",
+        ],
+      })
+    : build(locale, {
+        subject: 'Your RevenueOps workspace has a new owner',
+        title: 'A new owner',
+        paragraphs: [
+          `${nextOwner} now owns your workspace, in your place. You are still an admin.`,
+          'If this was not you, tell us at once.',
+        ],
+      });
+}
+
 function build(
   locale: Locale,
   {

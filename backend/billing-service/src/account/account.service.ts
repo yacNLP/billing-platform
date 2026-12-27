@@ -12,6 +12,7 @@ import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { EmailVerificationService } from '../auth/email-verification.service';
 import { hashPassword, isPasswordValid } from '../auth/password';
+import { isEffectiveOwner } from '../auth/workspace-owner';
 import { SessionsService } from '../auth/sessions.service';
 import type { LoginResponse } from '../auth/types/auth-response.type';
 import { TenantContext } from '../common/tenant/tenant.context';
@@ -33,6 +34,11 @@ export type AccountResponse = {
   isEmailVerified: boolean;
   /** Waits for its verification: the current address is still used. */
   pendingEmail: string | null;
+  isOwner: boolean;
+  /** Can open the internal administration of RevenueOps. */
+  isStaff: boolean;
+  /** Reads the workspace of a company, which let the support in until then. */
+  supportUntil: Date | null;
   workspace: { id: number; name: string };
   /** False when this server sends no email: an address cannot be verified. */
   areEmailsEnabled: boolean;
@@ -59,31 +65,47 @@ export class AccountService {
   ) {}
 
   async getAccount(): Promise<AccountResponse> {
-    const user = await this.prisma.user.findUniqueOrThrow({
-      where: { id: this.tenantContext.getActorUserId() },
-      include: {
-        tenant: { include: { settings: { select: { companyName: true } } } },
-        emailVerifications: {
-          where: { expiresAt: { gt: new Date() } },
-          select: { email: true },
+    const tenantId = this.tenantContext.getTenantId();
+    const [user, tenant, session] = await Promise.all([
+      this.prisma.user.findUniqueOrThrow({
+        where: { id: this.tenantContext.getActorUserId() },
+        include: {
+          emailVerifications: {
+            where: { expiresAt: { gt: new Date() } },
+            select: { email: true },
+          },
         },
-      },
-    });
+      }),
+      this.prisma.tenant.findUniqueOrThrow({
+        where: { id: tenantId },
+        include: { settings: { select: { companyName: true } } },
+      }),
+      this.prisma.userSession.findUniqueOrThrow({
+        where: { id: this.tenantContext.getSessionId() },
+        select: { supportGrant: true },
+      }),
+    ]);
     const pending = user.emailVerifications.find(
       ({ email }) => email !== user.email,
     );
+    // The staff keeps its own name in the workspace of a company.
+    const isVisit = user.tenantId !== tenantId;
 
     return {
       id: user.id,
       email: user.email,
       name: user.name,
       locale: toLocale(user.locale),
-      role: user.role,
+      role: isVisit ? 'ADMIN' : user.role,
+      isOwner:
+        !isVisit && (await isEffectiveOwner(this.prisma, tenantId, user)),
+      isStaff: user.isStaff,
+      supportUntil: isVisit ? (session.supportGrant?.expiresAt ?? null) : null,
       isEmailVerified: user.emailVerifiedAt !== null,
       pendingEmail: pending?.email ?? null,
       workspace: {
-        id: user.tenantId,
-        name: user.tenant.settings?.companyName ?? user.tenant.name,
+        id: tenantId,
+        name: tenant.settings?.companyName ?? tenant.name,
       },
       areEmailsEnabled: areEmailsEnabled(),
     };

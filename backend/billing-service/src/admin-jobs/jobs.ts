@@ -18,6 +18,14 @@ export const BILLING_JOBS = [
   'record-mrr',
 ] as const;
 
+/** Those that stop once the plan of the company at RevenueOps has ended. */
+export const JOBS_OF_A_PLAN = [
+  'generate-due-invoices',
+  'renew-due-subscriptions',
+  'send-invoices',
+  'send-reminders',
+] as const satisfies readonly (typeof BILLING_JOBS)[number][];
+
 export type BillingJob = (typeof BILLING_JOBS)[number];
 
 export type JobOptions = {

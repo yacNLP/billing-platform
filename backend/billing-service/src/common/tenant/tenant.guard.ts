@@ -6,17 +6,25 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { Prisma } from '@prisma/client';
 import { Request } from 'express';
 
 import { IS_PUBLIC_KEY } from '../../auth/public.decorator';
 import { Role } from '../../auth/role.enum';
 import { AuthenticatedUser } from '../../auth/types/authenticated-user.type';
+import { activeGrant } from '../../auth/support-grant';
 import { PrismaService } from '../../prisma.service';
+import { getWorkspaceAccess } from '../../workspace-plan/workspace-access';
 
 export interface TenantRequest extends Request {
   tenantId?: number;
   user?: AuthenticatedUser;
 }
+
+const WORKSPACE = {
+  tenantId: true,
+  tenant: { select: { plan: true } },
+} satisfies Prisma.UserSelect & Prisma.SupportGrantSelect;
 
 @Injectable()
 export class TenantGuard implements CanActivate {
@@ -48,11 +56,24 @@ export class TenantGuard implements CanActivate {
     const session = await this.prisma.userSession.findFirst({
       where: {
         id: user.sessionId,
+        userId: user.id,
         revokedAt: null,
         expiresAt: { gt: new Date() },
-        user: { id: user.id, tenantId: user.tenantId },
       },
-      select: { user: { select: { role: true, tokenVersion: true } } },
+      select: {
+        user: {
+          select: {
+            isOwner: true,
+            isStaff: true,
+            role: true,
+            tokenVersion: true,
+            ...WORKSPACE,
+          },
+        },
+        supportGrant: {
+          select: { id: true, expiresAt: true, revokedAt: true, ...WORKSPACE },
+        },
+      },
     });
     const persistedUser = session?.user;
 
@@ -60,9 +81,25 @@ export class TenantGuard implements CanActivate {
       throw new UnauthorizedException('Invalid session');
     }
 
+    const support = persistedUser.isStaff
+      ? activeGrant(session.supportGrant)
+      : null;
+    const { tenant, tenantId } = support ?? persistedUser;
+
+    // Also when the company has just ended the access of the support.
+    if (tenantId !== user.tenantId) {
+      throw new UnauthorizedException('Invalid session');
+    }
+
     // The database is authoritative: a role change applies immediately instead
-    // of waiting for the access token to expire.
-    user.role = persistedUser.role === 'ADMIN' ? Role.ADMIN : Role.USER;
+    // of waiting for the access token to expire. The support reads what an admin
+    // reads, and changes nothing: see AccessGuard.
+    user.role =
+      support || persistedUser.role === 'ADMIN' ? Role.ADMIN : Role.USER;
+    user.isOwner = !support && persistedUser.isOwner;
+    user.isStaff = persistedUser.isStaff;
+    user.supportGrantId = support?.id ?? null;
+    user.isWorkspaceReadOnly = getWorkspaceAccess(tenant.plan).isReadOnly;
 
     // Inject tenantId for downstream usage (TenantContext, Prisma, services)
     request.tenantId = user.tenantId;

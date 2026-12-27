@@ -12,6 +12,7 @@ import { SessionsService } from '../auth/sessions.service';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
+import { PlatformBillingService } from '../workspace-plan/platform-billing.service';
 import { CloseWorkspaceDto } from './dto/close-workspace.dto';
 
 @Injectable()
@@ -22,6 +23,7 @@ export class WorkspaceService {
     private readonly auditLogs: AuditLogsService,
     private readonly sessions: SessionsService,
     private readonly openCheckouts: OpenCheckoutsService,
+    private readonly platformBilling: PlatformBillingService,
   ) {}
 
   /**
@@ -50,6 +52,8 @@ export class WorkspaceService {
       );
     }
 
+    // First: a company that leaves must never go on paying RevenueOps.
+    await this.platformBilling.cancelNow(tenantId);
     await this.prisma.$transaction(async (tx) => {
       await lockTenant(tx, tenantId);
       await tx.tenant.update({
@@ -62,6 +66,10 @@ export class WorkspaceService {
         data: { tokenVersion: { increment: 1 } },
       });
       await this.sessions.revoke({ user: { tenantId } }, tx);
+      await tx.supportGrant.updateMany({
+        where: { tenantId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
       await tx.invitation.deleteMany({ where: { tenantId } });
       await tx.jobRun.deleteMany({ where: { tenantId, status: 'QUEUED' } });
       await this.auditLogs.recordIn(tx, [

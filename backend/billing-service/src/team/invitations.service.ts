@@ -18,6 +18,7 @@ import { invitationEmail } from '../email/account-emails';
 import { EmailOutboxService } from '../email/email-outbox.service';
 import { toLocale } from '../email/email-template';
 import { PrismaService } from '../prisma.service';
+import { assertWithinLimits } from '../workspace-plan/workspace-limits';
 import { CreateInvitationDto } from './dto/create-invitation.dto';
 
 export type InvitationResponse = {
@@ -88,6 +89,7 @@ export class InvitationsService {
           );
         }
 
+        await assertWithinLimits(tx, tenantId, { members: 1 });
         const { token, tokenHash } = createSecretToken();
         const invitation = await tx.invitation.create({
           data: {
@@ -128,6 +130,11 @@ export class InvitationsService {
             'This invitation was just sent. Wait a minute before sending it again.',
             HttpStatus.TOO_MANY_REQUESTS,
           );
+        }
+
+        // An expired one no longer had a place.
+        if (existing.expiresAt <= new Date()) {
+          await assertWithinLimits(tx, tenantId, { members: 1 });
         }
 
         const { token, tokenHash } = createSecretToken();

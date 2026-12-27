@@ -1,71 +1,40 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-  Logger,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { OnlinePayment, StripeAccount } from '@prisma/client';
 import type Stripe from 'stripe';
-import { errorMessage } from '../common/error.util';
 import { TenantWork } from '../common/tenant/tenant-work';
 import { PrismaService } from '../prisma.service';
 import { StripeAccountService } from '../stripe/stripe-account.service';
+import { StripeEventJournal } from '../stripe/stripe-event-journal.service';
 import { StripeClient } from '../stripe/stripe-client.service';
 import { DisputesService } from './disputes.service';
 import { OnlineRefundsService } from './online-refunds.service';
 import { PaymentSyncService } from './payment-sync.service';
 import { idOf } from './stripe-types';
 
-/**
- * Handles what Stripe tells about the accounts of the companies. Each event is
- * done once. When it fails, Stripe is told, and sends it again for three days.
- */
+/** Handles what Stripe tells about the accounts of the companies. */
 @Injectable()
 export class StripeEventsService {
-  private readonly logger = new Logger(StripeEventsService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly stripe: StripeClient,
     private readonly tenantWork: TenantWork,
+    private readonly journal: StripeEventJournal,
   ) {}
 
-  async receive(event: Stripe.Event): Promise<void> {
-    const { account: stripeAccountId = null, id, type } = event;
-    const known = await this.prisma.stripeEvent.upsert({
-      where: { id },
-      create: { id, stripeAccountId, type },
-      update: { attempts: { increment: 1 } },
-    });
+  receive(event: Stripe.Event): Promise<void> {
+    return this.journal.once(event, async () => {
+      const account = event.account
+        ? await this.prisma.stripeAccount.findUnique({
+            where: { stripeAccountId: event.account },
+          })
+        : null;
 
-    if (known.processedAt) {
-      return;
-    }
-
-    const account = stripeAccountId
-      ? await this.prisma.stripeAccount.findUnique({
-          where: { stripeAccountId },
-        })
-      : null;
-
-    // The accounts of another environment that shares the key, or test events
-    // sent to a live endpoint.
-    if (account && event.livemode === account.isLive) {
-      try {
+      // The accounts of another environment that shares the key, or test events
+      // sent to a live endpoint.
+      if (account && event.livemode === account.isLive) {
         await this.handle(event, account);
-      } catch (error: unknown) {
-        // Nest would otherwise answer with the status and the text of Stripe.
-        this.logger.error(
-          `event ${type} failed id=${id}: ${errorMessage(error)}`,
-        );
-        throw new InternalServerErrorException('This event is not done');
       }
-    }
-
-    await this.prisma.stripeEvent.update({
-      where: { id },
-      data: { processedAt: new Date() },
     });
-    this.logger.log(`event ${type} done id=${id}`);
   }
 
   private async handle(

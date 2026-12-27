@@ -9,6 +9,7 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AllowedWhenReadOnly } from '../auth/access.decorators';
 import { Role } from '../auth/role.enum';
 import { Roles } from '../auth/roles.decorator';
 import { InvoiceLinksService } from '../invoices/invoice-links.service';
@@ -44,12 +45,14 @@ export class OnlinePaymentsController {
 
   @Roles(Role.ADMIN)
   @HttpCode(200)
+  @AllowedWhenReadOnly()
   @Post('payment-account/refresh')
   refreshAccount(): Promise<StripeAccountResponseDto> {
     return this.account.refresh();
   }
 
   @Roles(Role.ADMIN)
+  @AllowedWhenReadOnly()
   @Delete('payment-account')
   disconnect(): Promise<StripeAccountResponseDto> {
     return this.account.disconnect();
@@ -70,6 +73,7 @@ export class OnlinePaymentsController {
   }
 
   @Roles(Role.ADMIN)
+  @AllowedWhenReadOnly()
   @Post('invoices/:id/online-refunds')
   refund(
     @Param('id', ParseIntPipe) id: number,
@@ -85,6 +89,7 @@ export class OnlinePaymentsController {
 
   @Roles(Role.ADMIN)
   @HttpCode(204)
+  @AllowedWhenReadOnly()
   @Delete('customers/:id/auto-pay')
   async stopAutoPay(@Param('id', ParseIntPipe) id: number): Promise<void> {
     await this.payments.findAutoPay(id);

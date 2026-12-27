@@ -9,6 +9,7 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AllowedWhenReadOnly } from '../auth/access.decorators';
 import { Role } from '../auth/role.enum';
 import { Roles } from '../auth/roles.decorator';
 import { CreateInvitationDto } from './dto/create-invitation.dto';
@@ -44,6 +45,7 @@ export class InvitationsController {
   }
 
   @HttpCode(204)
+  @AllowedWhenReadOnly()
   @Delete(':id')
   revoke(@Param('id', ParseIntPipe) id: number): Promise<void> {
     return this.invitationsService.revoke(id);

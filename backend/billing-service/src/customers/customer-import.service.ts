@@ -9,6 +9,7 @@ import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
 import { assertVatTreatment } from './customers.service';
+import { assertWithinLimits } from '../workspace-plan/workspace-limits';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 
 const MAX_LINES = 5000;
@@ -74,6 +75,7 @@ export class CustomerImportService {
       const data = customers
         .filter(({ email }) => !emails.has(toKey(email)))
         .map((customer) => ({ ...customer, tenantId }));
+      await assertWithinLimits(tx, tenantId, { customers: data.length });
 
       if (isDryRun || data.length === 0) {
         return data.length;

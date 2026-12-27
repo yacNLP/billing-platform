@@ -531,6 +531,9 @@ model Tenant {
   invoiceLinks    InvoiceLink[]
   onlinePayments  OnlinePayment[]
   disputes        PaymentDispute[]
+  plan            WorkspacePlan?
+  supportGrants   SupportGrant[]
+  platformActions PlatformAction[]
 }
 
 /// The MRR on a day, by currency: it cannot be computed afterwards.
@@ -615,6 +618,11 @@ model User {
   locale          String    @default("fr") @db.VarChar(2)
   // Null until the user opens the link sent to the address.
   emailVerifiedAt DateTime?
+  // The one who pays for the workspace, closes it and names the next owner. One
+  // for a workspace, which the database guarantees.
+  isOwner         Boolean   @default(false)
+  // Works for RevenueOps: opens the internal administration. Never set by the API.
+  isStaff         Boolean   @default(false)
 
   tenantId  Int
   tenant    Tenant   @relation(fields: [tenantId], references: [id])
@@ -629,6 +637,8 @@ model User {
   invitationsSent     Invitation[]
   emailsRequested     EmailMessage[]
   jobRuns             JobRun[]
+  supportGrants       SupportGrant[]
+  platformActions     PlatformAction[]
 
   createdAt DateTime @default(now())
 }
@@ -688,6 +698,10 @@ model UserSession {
   createdAt DateTime  @default(now())
   expiresAt DateTime
   revokedAt DateTime?
+
+  // Staff only: the workspace that this session reads for now.
+  supportGrantId Int?
+  supportGrant   SupportGrant? @relation(fields: [supportGrantId], references: [id], onDelete: SetNull)
 
   @@index([userId])
 }
@@ -991,4 +1005,106 @@ model StripeEvent {
   createdAt       DateTime  @default(now())
 
   @@index([createdAt])
+}
+
+// What follows is how RevenueOps sells itself. It never mixes with the plans,
+// subscriptions and invoices above, which belong to the companies.
+
+enum WorkspacePlanStatus {
+  // Free and without an end: a company that tests RevenueOps.
+  PILOT
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  ENDED
+}
+
+// What RevenueOps sells.
+model Offer {
+  id            Int     @id @default(autoincrement())
+  code          String  @unique @db.VarChar(40)
+  name          String  @db.VarChar(100)
+  description   String  @default("") @db.VarChar(500)
+  descriptionEn String  @default("") @db.VarChar(500)
+
+  // Without VAT, for one interval. Null: on request. Read from Stripe when the
+  // offer has a price there.
+  amount        Int?
+  currency      String          @default("EUR") @db.VarChar(3)
+  interval      BillingInterval @default(MONTH)
+  stripePriceId String?         @unique
+
+  trialDays    Int     @default(14)
+  // Null: no limit.
+  maxCustomers Int?
+  maxMembers   Int?
+
+  // On the page of the prices. A hidden offer goes on for those who have it.
+  isPublic  Boolean  @default(false)
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  plans WorkspacePlan[]
+}
+
+// What a company has. Without a row, it is a pilot.
+model WorkspacePlan {
+  id       Int                 @id @default(autoincrement())
+  tenantId Int                 @unique
+  tenant   Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  offerId  Int?
+  offer    Offer?              @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  status   WorkspacePlanStatus @default(PILOT)
+
+  trialEndsAt   DateTime?
+  trialNoticeAt DateTime?
+  pastDueSince  DateTime?
+  endedAt       DateTime?
+
+  // Of the subscription at Stripe, on the account of RevenueOps.
+  stripeCustomerId     String?   @unique
+  stripeSubscriptionId String?   @unique
+  checkoutSessionId    String?
+  currentPeriodEnd     DateTime?
+  // The customer canceled: it stops then.
+  endsAt               DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([offerId])
+}
+
+// A company lets the staff read its workspace, for a limited time.
+model SupportGrant {
+  id              Int       @id @default(autoincrement())
+  tenantId        Int
+  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  grantedByUserId Int?
+  grantedBy       User?     @relation(fields: [grantedByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime  @default(now())
+  expiresAt       DateTime
+  revokedAt       DateTime?
+
+  sessions UserSession[]
+
+  @@index([tenantId, expiresAt])
+}
+
+// What the staff did, and why. Never changed.
+model PlatformAction {
+  id          Int      @id @default(autoincrement())
+  staffUserId Int?
+  staffUser   User?    @relation(fields: [staffUserId], references: [id], onDelete: SetNull)
+  tenantId    Int?
+  tenant      Tenant?  @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  action      String   @db.VarChar(60)
+  reason      String?  @db.VarChar(500)
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([tenantId])
 }

@@ -11,8 +11,12 @@ import { getStripeConfig, StripeConfig } from '../config/env';
 const TIMEOUT_MS = 15_000;
 
 /**
- * The connection to Stripe. The calls are made on the account of a company, so
- * that the money is hers: RevenueOps never holds it.
+ * The connection to Stripe. Two uses that never mix:
+ *
+ * - the calls with `stripeAccount` are made on the account of a company, which
+ *   gets the money of its customers
+ * - those of the workspace plans are made on the account of RevenueOps, which
+ *   sells itself to the companies
  */
 @Injectable()
 export class StripeClient {
@@ -36,13 +40,30 @@ export class StripeClient {
     return this.stripe;
   }
 
-  /** Throws when the event was not signed by Stripe. */
-  readEvent(payload: Buffer, signature: string): Stripe.Event {
-    return this.api.webhooks.constructEvent(
-      payload,
-      signature,
-      this.config!.webhookSecret,
-    );
+  /** True when RevenueOps can sell itself with Stripe Billing. */
+  get canSellPlans(): boolean {
+    return Boolean(this.config?.platformWebhookSecret);
+  }
+
+  /**
+   * Throws when the event was not signed by Stripe. The events of the accounts
+   * of the companies, and those of RevenueOps, have two different secrets.
+   */
+  readEvent(
+    payload: Buffer,
+    signature: string,
+    from: 'companies' | 'platform' = 'companies',
+  ): Stripe.Event {
+    const secret =
+      from === 'companies'
+        ? this.config?.webhookSecret
+        : this.config?.platformWebhookSecret;
+
+    if (!secret) {
+      throw new NotFoundException('Online payments are not available');
+    }
+
+    return this.api.webhooks.constructEvent(payload, signature, secret);
   }
 
   /** For a request that a person waits for: they get a clear answer. */

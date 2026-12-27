@@ -8,6 +8,7 @@ const THROTTLES = {
   LINK: { limit: 20, ttlSeconds: 300 },
   // The public page of an invoice, which waits for the payment to arrive.
   INVOICE_PAGE: { limit: 60, ttlSeconds: 60 },
+  OFFERS: { limit: 60, ttlSeconds: 60 },
   // All the requests of a signed in user.
   USER: { limit: 600, ttlSeconds: 60 },
 } as const;

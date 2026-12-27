@@ -12,7 +12,14 @@ import Stripe from 'stripe';
 
 type Item = Record<string, any> & { id: string };
 type Kind =
-  'account' | 'customer' | 'dispute' | 'payment_intent' | 'refund' | 'session';
+  | 'account'
+  | 'customer'
+  | 'dispute'
+  | 'payment_intent'
+  | 'price'
+  | 'refund'
+  | 'session'
+  | 'subscription';
 export type PayMethod = 'card' | 'sepa_debit' | 'wallet';
 type Call = {
   method: string;
@@ -29,6 +36,8 @@ type Call = {
  */
 export class StripeSimulator {
   readonly webhookSecret = 'whsec_simulator';
+  /** Of the account of RevenueOps, which sells itself. */
+  readonly platformWebhookSecret = 'whsec_platform_simulator';
   readonly calls: Call[] = [];
   /** Events in the order of Stripe. The test chooses when they are delivered. */
   readonly events: Record<string, any>[] = [];
@@ -96,6 +105,10 @@ export class StripeSimulator {
       throw new Error(`This session is ${session.status}`);
     }
 
+    if (session.mode === 'subscription') {
+      return this.subscribe(session);
+    }
+
     const intent = this.intentOf(session);
     this.setMethod(intent, method);
     session.status = 'complete';
@@ -111,6 +124,40 @@ export class StripeSimulator {
     }
 
     return intent;
+  }
+
+  /** What RevenueOps sells, prepared in its Stripe dashboard. */
+  addPrice(
+    unit_amount: number,
+    { id = newId('price'), interval = 'month', ...other }: Partial<Item> = {},
+  ): Item {
+    return this.add('price', undefined, {
+      id,
+      object: 'price',
+      active: true,
+      currency: 'eur',
+      unit_amount,
+      recurring: { interval, interval_count: 1, usage_type: 'licensed' },
+      ...other,
+    });
+  }
+
+  subscriptionsOf(customer: string): Item[] {
+    return this.itemsOf('subscription').filter(
+      (item) => item.customer === customer,
+    );
+  }
+
+  /** What happens to a subscription, in the portal or with time. */
+  async updateSubscription(id: string, change: object): Promise<void> {
+    const subscription = this.get(id);
+    Object.assign(subscription, change);
+    await this.emit(
+      subscription.status === 'canceled'
+        ? 'customer.subscription.deleted'
+        : 'customer.subscription.updated',
+      id,
+    );
   }
 
   /** A card is refused on the page: the customer can try another one. */
@@ -203,10 +250,12 @@ export class StripeSimulator {
 
   async emit(type: string, itemId: string): Promise<Record<string, any>> {
     const item = this.get(itemId);
+    const isAccount = this.items.get(itemId)!.kind === 'account';
     const event = {
       id: newId('evt'),
       object: 'event',
-      account: this.ownerOf(itemId) ?? itemId,
+      // Without an account, it is about RevenueOps itself.
+      account: isAccount ? itemId : this.ownerOf(itemId),
       created: now(),
       livemode: false,
       type,
@@ -216,8 +265,9 @@ export class StripeSimulator {
     this.events.push(event);
 
     if (this.webhookUrl) {
-      const { body, signature } = this.sign(event);
-      await fetch(this.webhookUrl, {
+      const { body, signature } = this.signFor(event);
+      const path = event.account ? 'webhook' : 'platform-webhook';
+      await fetch(this.webhookUrl.replace(/webhook$/, path), {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -228,6 +278,14 @@ export class StripeSimulator {
     }
 
     return event;
+  }
+
+  /** With the secret of the endpoint that Stripe would choose. */
+  signFor(event: { account?: string }) {
+    return this.sign(
+      event,
+      event.account ? this.webhookSecret : this.platformWebhookSecret,
+    );
   }
 
   sign(
@@ -351,6 +409,7 @@ export class StripeSimulator {
         return this.add('session', account, {
           id: sessionId,
           object: 'checkout.session',
+          mode: body.mode,
           client_reference_id: body.client_reference_id,
           customer: body.customer,
           status: 'open',
@@ -372,6 +431,20 @@ export class StripeSimulator {
         session.status = 'expired';
         return session;
       }
+      case 'GET prices/:id':
+        return this.find(id, undefined);
+      case 'GET subscriptions':
+        return list(this.subscriptionsOf(body.customer).reverse());
+      case 'DELETE subscriptions/:id': {
+        const subscription = this.find(id, account);
+        subscription.status = 'canceled';
+        return subscription;
+      }
+      case 'POST billing_portal/:id':
+        return {
+          object: 'billing_portal.session',
+          url: `${this.url}/page/portal/${body.customer}?return=${encodeURIComponent(body.return_url)}`,
+        };
       case 'POST payment_intents':
         return this.charge(account, body);
       case 'GET payment_intents':
@@ -447,6 +520,40 @@ export class StripeSimulator {
 
     void this.succeed(intent.id);
     return intent;
+  }
+
+  private async subscribe(session: Item): Promise<Item> {
+    const [{ price }] = Object.values<any>(session.request.line_items);
+    const { metadata, trial_end } = session.request.subscription_data;
+    const subscription = this.add('subscription', undefined, {
+      id: newId('sub'),
+      object: 'subscription',
+      created: now(),
+      customer: session.customer,
+      status: trial_end ? 'trialing' : 'active',
+      trial_end: trial_end ? Number(trial_end) : null,
+      cancel_at: null,
+      cancel_at_period_end: false,
+      metadata,
+      items: list([
+        {
+          id: newId('si'),
+          current_period_end: Number(trial_end ?? now() + 30 * 86_400),
+          price: this.find(price, undefined),
+        },
+      ]),
+    });
+    session.status = 'complete';
+    session.subscription = subscription.id;
+    await this.emit('customer.subscription.created', subscription.id);
+    await this.emit('checkout.session.completed', session.id);
+    return subscription;
+  }
+
+  private itemsOf(kind: Kind): Item[] {
+    return [...this.items.values()]
+      .filter((each) => each.kind === kind)
+      .map(({ item }) => item);
   }
 
   private createRefund(
@@ -565,6 +672,20 @@ export class StripeSimulator {
     if (page === 'onboarding' && action) {
       await this.activateAccount(id);
       target = url.searchParams.get('return') ?? '/';
+    } else if (page === 'portal' && action) {
+      const [subscription] = this.subscriptionsOf(id).reverse();
+      const end = subscription?.items.data[0].current_period_end;
+      const changes: Record<string, object> = {
+        stop: { cancel_at_period_end: true, cancel_at: end },
+        fail: { status: 'past_due' },
+        end: { status: 'canceled' },
+      };
+
+      if (changes[action]) {
+        await this.updateSubscription(subscription.id, changes[action]);
+      }
+
+      target = url.searchParams.get('return') ?? '/';
     } else if (page === 'checkout' && action === 'cancel') {
       target = this.get(id).cancel_url;
     } else if (page === 'checkout' && action === 'refuse') {
@@ -582,12 +703,19 @@ export class StripeSimulator {
     const actions: [string, string][] =
       page === 'onboarding'
         ? [['complete', 'Complete the account']]
-        : [
-            ['card', 'Pay by card'],
-            ['sepa_debit', 'Pay by SEPA debit'],
-            ['refuse', 'Pay with a refused card'],
-            ['cancel', 'Go back'],
-          ];
+        : page === 'portal'
+          ? [
+              ['stop', 'Cancel at the end of the period'],
+              ['fail', 'Fail the next payment'],
+              ['end', 'End now'],
+              ['back', 'Go back'],
+            ]
+          : [
+              ['card', 'Pay by card'],
+              ['sepa_debit', 'Pay by SEPA debit'],
+              ['refuse', 'Pay with a refused card'],
+              ['cancel', 'Go back'],
+            ];
     const returnUrl = url.searchParams.get('return');
     const suffix = returnUrl ? `&return=${encodeURIComponent(returnUrl)}` : '';
     response

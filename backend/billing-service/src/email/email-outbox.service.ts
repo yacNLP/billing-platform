@@ -14,6 +14,7 @@ export type EmailKind =
   | 'email_verification'
   | 'invitation'
   | 'security_notice'
+  | 'trial_ending'
   | 'invoice'
   | 'invoice_reminder'
   | 'payment_failure'

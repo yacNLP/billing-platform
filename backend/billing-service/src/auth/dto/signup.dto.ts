@@ -1,4 +1,11 @@
-import { IsEmail, IsIn, IsOptional, IsString, Length } from 'class-validator';
+import {
+  IsEmail,
+  IsIn,
+  IsOptional,
+  IsString,
+  Length,
+  MaxLength,
+} from 'class-validator';
 import { IsCurrency } from '../../common/validation/is-currency.decorator';
 import { IsNewPassword } from '../../common/validation/is-password.decorator';
 import { NormalizeEmail, Trim } from '../../common/validation/transforms';
@@ -32,6 +39,12 @@ export class SignupDto {
   @IsOptional()
   @IsCurrency()
   defaultCurrency?: string;
+
+  /** The offer to try, by its code. An unknown one is replaced by the first. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  offer?: string;
 
   @IsOptional()
   @IsIn(LOCALES)

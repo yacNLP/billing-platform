@@ -1,5 +1,6 @@
 import { Controller, Get, Header, Query, StreamableFile } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { HiddenFromSupport } from '../auth/access.decorators';
 import { Role } from '../auth/role.enum';
 import { Roles } from '../auth/roles.decorator';
 import { CsvExportsService } from './csv-exports.service';
@@ -13,6 +14,7 @@ import { WorkspaceArchiveService } from './workspace-archive.service';
 @ApiTags('exports')
 @ApiBearerAuth()
 @Roles(Role.ADMIN)
+@HiddenFromSupport()
 @Controller('exports')
 export class DataExportController {
   constructor(

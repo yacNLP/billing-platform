@@ -24,6 +24,10 @@ import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { CustomersQueryDto } from './dto/customers-query.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Roles } from 'src/auth/roles.decorator';
+import {
+  AllowedWhenReadOnly,
+  HiddenFromSupport,
+} from '../auth/access.decorators';
 import { Role } from 'src/auth/role.enum';
 
 @ApiTags('customers')
@@ -84,6 +88,7 @@ export class CustomersController {
     return this.customersService.update(id, body);
   }
   @Roles(Role.ADMIN)
+  @HiddenFromSupport()
   @Get(':id/personal-data')
   exportPersonalData(@Param('id', ParseIntPipe) id: number) {
     return this.customerPrivacy.export(id);
@@ -91,6 +96,7 @@ export class CustomersController {
 
   @Roles(Role.ADMIN)
   @HttpCode(200)
+  @AllowedWhenReadOnly()
   @Post(':id/anonymize')
   anonymize(
     @Param('id', ParseIntPipe) id: number,

@@ -12,6 +12,7 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
+import { assertWithinLimits } from '../workspace-plan/workspace-limits';
 import { LoadSampleDataResponse } from './dto/load-sample-data-response.type';
 
 const DEMO_COUNTS: LoadSampleDataResponse = {
@@ -37,6 +38,9 @@ export class DemoService {
     return this.prisma.$transaction(async (tx) => {
       await lockTenant(tx, tenantId);
       await this.ensureWorkspaceIsEmpty(tx, tenantId);
+      await assertWithinLimits(tx, tenantId, {
+        customers: DEMO_COUNTS.customers,
+      });
       await this.createSampleData(tx, tenantId);
       await this.auditLogs.recordIn(tx, [
         {

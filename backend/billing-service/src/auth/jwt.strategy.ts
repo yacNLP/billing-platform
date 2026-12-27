@@ -28,6 +28,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       tenantId: parsed.data.tenantId,
       role: parsed.data.role === 'ADMIN' ? Role.ADMIN : Role.USER,
       tokenVersion: parsed.data.tokenVersion,
+      // The TenantGuard reads these in the database.
+      isOwner: false,
+      isStaff: false,
+      supportGrantId: null,
+      isWorkspaceReadOnly: false,
     };
   }
 }

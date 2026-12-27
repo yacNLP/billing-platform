@@ -29,6 +29,9 @@ import { JwtAuthGuard } from './auth/jwt.guard';
 import { UserThrottlerGuard } from './auth/user-throttler.guard';
 import { TenantGuard } from './common/tenant/tenant.guard';
 import { RolesGuard } from './auth/roles.guard';
+import { AccessGuard } from './auth/access.guard';
+import { PlatformModule } from './platform/platform.module';
+import { WorkspacePlanModule } from './workspace-plan/workspace-plan.module';
 
 @Module({
   imports: [
@@ -52,6 +55,8 @@ import { RolesGuard } from './auth/roles.guard';
     AccountModule,
     DataExportModule,
     WorkspaceModule,
+    WorkspacePlanModule,
+    PlatformModule,
     DemoModule,
   ],
   controllers: [AppController],
@@ -75,6 +80,10 @@ import { RolesGuard } from './auth/roles.guard';
     {
       provide: APP_GUARD,
       useClass: RolesGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: AccessGuard,
     },
   ],
 })

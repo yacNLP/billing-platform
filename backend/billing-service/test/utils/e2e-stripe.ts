@@ -20,6 +20,7 @@ export class StripeTestApp {
     const stripe = await new StripeSimulator().start();
     process.env.STRIPE_SECRET_KEY = 'sk_test_simulator';
     process.env.STRIPE_WEBHOOK_SECRET = stripe.webhookSecret;
+    process.env.STRIPE_PLATFORM_WEBHOOK_SECRET = stripe.platformWebhookSecret;
     process.env.STRIPE_API_URL = stripe.url;
     const { app, server } = await createE2eApp();
 
@@ -31,6 +32,7 @@ export class StripeTestApp {
     await this.stripe.stop();
     delete process.env.STRIPE_SECRET_KEY;
     delete process.env.STRIPE_WEBHOOK_SECRET;
+    delete process.env.STRIPE_PLATFORM_WEBHOOK_SECRET;
     delete process.env.STRIPE_API_URL;
   }
 
@@ -56,10 +58,23 @@ export class StripeTestApp {
       .send(body);
   }
 
+  /** To the endpoint of the account of RevenueOps. */
+  deliverPlatform(event: object, secret = this.stripe.platformWebhookSecret) {
+    const { body, signature } = this.stripe.sign(event, secret);
+
+    return request(this.server)
+      .post('/stripe/platform-webhook')
+      .set('content-type', 'application/json')
+      .set('stripe-signature', signature)
+      .send(body);
+  }
+
   /** Delivers what the simulator has to say, in its order. */
   async deliverAll(): Promise<void> {
     for (const event of this.stripe.events.splice(0)) {
-      await this.deliver(event).expect(200);
+      await (
+        event.account ? this.deliver(event) : this.deliverPlatform(event)
+      ).expect(200);
     }
   }
 

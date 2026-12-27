@@ -78,6 +78,8 @@ export function getBillingJobsCron(): string | null {
 export type StripeConfig = {
   secretKey: string;
   webhookSecret: string;
+  /** Of the events about the sale of RevenueOps itself. Without it, no sale. */
+  platformWebhookSecret?: string;
   isLive: boolean;
   /** Another server than Stripe, for the tests only. */
   apiUrl?: URL;
@@ -113,6 +115,8 @@ export function getStripeConfig(): StripeConfig | null {
   return {
     secretKey,
     webhookSecret: requireEnv('STRIPE_WEBHOOK_SECRET'),
+    platformWebhookSecret:
+      process.env.STRIPE_PLATFORM_WEBHOOK_SECRET?.trim() || undefined,
     isLive: mode === 'live',
     apiUrl: apiUrl ? new URL(apiUrl) : undefined,
   };

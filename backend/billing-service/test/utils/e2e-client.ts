@@ -29,6 +29,11 @@ export class E2EClient {
     this.accessToken = res.body.accessToken;
   }
 
+  /** Goes on with a token that the API has just given. */
+  useToken(accessToken: string): void {
+    this.accessToken = accessToken;
+  }
+
   // attach authorization header if logged in
   private withAuth(req: request.Test): request.Test {
     if (this.accessToken) {
