@@ -128,3 +128,19 @@ function buyerOf(customer: Customer): Party {
     vatNumber: customer.vatNumber,
   };
 }
+
+/** The company as it would be on an invoice issued now. */
+export async function getSellerContext(
+  client: Prisma.TransactionClient,
+  tenantId: number,
+): Promise<Pick<DocumentSnapshot, 'seller' | 'vatRegime'>> {
+  const { settings, name } = await client.tenant.findUniqueOrThrow({
+    where: { id: tenantId },
+    select: { name: true, settings: true },
+  });
+
+  return {
+    seller: sellerOf(settings, name),
+    vatRegime: settings?.vatRegime ?? null,
+  };
+}

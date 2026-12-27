@@ -19,6 +19,10 @@ export type PrintedDocument = {
   number: string;
   issuedAt: Date;
   currency: string;
+  /** Of the invoice, also for what credits it. */
+  periodStart: Date;
+  /** The last day billed, not the first one of the next period. */
+  periodLastDay: Date;
   snapshot: DocumentSnapshot;
   lines: DocumentLine[];
   totals: InvoiceTotals;
@@ -26,9 +30,6 @@ export type PrintedDocument = {
   | {
       kind: 'invoice';
       dueAt: Date;
-      periodStart: Date;
-      /** The last day billed, not the first one of the next period. */
-      periodLastDay: Date;
     }
   | {
       kind: 'creditNote';
@@ -49,7 +50,7 @@ const WIDTH = RIGHT - MARGIN;
 const BOTTOM = 770;
 const COLORS = { text: '#0f172a', muted: '#475569', rule: '#cbd5e1' };
 
-const LABELS = {
+export const LABELS = {
   fr: {
     invoice: 'Facture',
     creditNote: 'Avoir',
@@ -91,6 +92,12 @@ const LABELS = {
     onDebits: 'Option pour le paiement de la taxe d’après les débits.',
     latePayment:
       'Pas d’escompte pour paiement anticipé. En cas de retard, des pénalités sont dues au taux de la Banque centrale européenne majoré de 10 points, ainsi qu’une indemnité forfaitaire de 40 € pour frais de recouvrement.',
+    // The same, as the separate mentions of an electronic invoice.
+    noDiscount: 'Pas d’escompte pour paiement anticipé.',
+    latePenalties:
+      'En cas de retard, des pénalités sont dues au taux de la Banque centrale européenne majoré de 10 points.',
+    recoveryCharge:
+      'En cas de retard, une indemnité forfaitaire de 40 € est due pour frais de recouvrement.',
   },
   en: {
     invoice: 'Invoice',
@@ -133,6 +140,10 @@ const LABELS = {
     onDebits: 'VAT payable on issue of the invoice.',
     latePayment:
       'No discount for early payment. Late payments bear interest at the rate of the European Central Bank plus 10 points, and a fixed recovery charge of €40.',
+    noDiscount: 'No discount for early payment.',
+    latePenalties:
+      'Late payments bear interest at the rate of the European Central Bank plus 10 points.',
+    recoveryCharge: 'Late payments bear a fixed recovery charge of €40.',
   },
 } satisfies Record<Locale, unknown>;
 
