@@ -548,6 +548,28 @@ model Refund {
   @@index([paymentId])
 }
 
+/// The logo of a company. Its picture never changes: an issued document keeps the
+/// id of the one of its day, in its snapshot.
+model DocumentLogo {
+  id          Int      @id @default(autoincrement())
+
+  tenantId    Int
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  contentType String   @db.VarChar(20)
+  content     Bytes
+  width       Int
+  height      Int
+  sha256      String   @db.VarChar(64)
+
+  createdAt   DateTime @default(now())
+
+  settings    TenantSettings[]
+
+  @@unique([tenantId, sha256])
+  @@unique([id, tenantId])
+}
+
 /// The PDF of an invoice or of a credit note, served unchanged once generated.
 model StoredDocument {
   id           Int         @id @default(autoincrement())
@@ -635,6 +657,7 @@ model Tenant {
   creditNoteLines CreditNoteLine[]
   refunds         Refund[]
   documents       StoredDocument[]
+  documentLogos DocumentLogo[]
   jobRuns         JobRun[]
   stripeAccount   StripeAccount?
   stripeCustomers StripeCustomer[]
@@ -715,6 +738,12 @@ model TenantSettings {
   // Days of delay after which the action center asks to decide on a suspension.
   suspensionDecisionDays Int @default(15)
   invoiceFooter   String?  @db.Text
+  // How the documents look, on top of the texts above. See DocumentLogo.
+  logoId          Int?
+  logo            DocumentLogo? @relation(fields: [logoId, tenantId], references: [id, tenantId], onDelete: NoAction)
+  accentColor     String?  @db.VarChar(7)
+  paymentTermsText String? @db.Text
+  documentNote    String?  @db.Text
   // Where the customers send their transfers.
   iban            String?  @db.VarChar(34)
   bic             String?  @db.VarChar(11)

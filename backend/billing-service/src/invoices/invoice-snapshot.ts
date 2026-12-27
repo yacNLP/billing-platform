@@ -10,6 +10,10 @@ import {
   DEFAULT_VAT_RATE,
   PLACEHOLDER_BILLING_EMAIL,
 } from '../tenant-settings/default-settings';
+import {
+  type DocumentLook,
+  documentLookOf,
+} from '../tenant-settings/document-look';
 import { toCountryCode } from '../common/validation/legal-identity.decorator';
 import { Locale, toLocale } from '../email/email-template';
 import { TaxContext } from './invoice-tax';
@@ -50,6 +54,8 @@ export type DocumentSnapshot = {
   footer: string | null;
   /** Absent from the documents older than the bank details. */
   bankAccount?: BankAccount | null;
+  /** Absent from the documents older than the logo and the colors. */
+  look?: DocumentLook;
 };
 
 export type DocumentContext = { snapshot: DocumentSnapshot; tax: TaxContext };
@@ -68,22 +74,33 @@ export async function getDocumentContext(
   ];
 
   return {
-    snapshot: {
-      locale: toLocale(customer.locale),
-      seller: sellerOf(settings, tenant.name),
-      buyer: buyerOf(customer),
-      vatRegime: settings?.vatRegime ?? null,
-      vatTreatment: customer.vatTreatment,
-      isVatOnDebits: settings?.isVatOnDebits ?? false,
-      operationCategory:
-        settings?.operationCategory ?? OperationCategory.SERVICES,
-      latePaymentTerms: settings?.latePaymentTerms || null,
-      footer: settings?.invoiceFooter || null,
-      bankAccount: settings?.iban
-        ? { iban: settings.iban, bic: settings.bic }
-        : null,
-    },
+    snapshot: snapshotOf(settings, tenant.name, customer),
     tax: taxContextOf(settings, customer),
+  };
+}
+
+type Buyer = Omit<Party, 'phone'> & Pick<Customer, 'locale' | 'vatTreatment'>;
+
+export function snapshotOf(
+  settings: TenantSettings | null,
+  tenantName: string,
+  customer: Buyer,
+): DocumentSnapshot {
+  return {
+    locale: toLocale(customer.locale),
+    seller: sellerOf(settings, tenantName),
+    buyer: buyerOf(customer),
+    vatRegime: settings?.vatRegime ?? null,
+    vatTreatment: customer.vatTreatment,
+    isVatOnDebits: settings?.isVatOnDebits ?? false,
+    operationCategory:
+      settings?.operationCategory ?? OperationCategory.SERVICES,
+    latePaymentTerms: settings?.latePaymentTerms || null,
+    footer: settings?.invoiceFooter || null,
+    bankAccount: settings?.iban
+      ? { iban: settings.iban, bic: settings.bic }
+      : null,
+    look: documentLookOf(settings),
   };
 }
 
@@ -125,7 +142,7 @@ export function sellerOf(
   };
 }
 
-export function buyerOf(customer: Customer): Party {
+export function buyerOf(customer: Omit<Party, 'phone'>): Party {
   return {
     name: customer.name,
     email: customer.email,

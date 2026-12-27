@@ -1,4 +1,5 @@
 import { Invoice, InvoiceStatus, Prisma } from '@prisma/client';
+import { lockTenant } from '../common/tenant/lock-tenant';
 import { getDocumentContext } from './invoice-snapshot';
 import { assertComplete } from './invoice-requirements';
 import { totalsOf, vatRateOf } from './invoice-tax';
@@ -38,6 +39,8 @@ export async function issueInvoice(
   tx: Prisma.TransactionClient,
   { lines: inputs, ...data }: InvoiceInput,
 ): Promise<Invoice> {
+  // The settings that it reads stay those of the company until it is issued.
+  await lockTenant(tx, data.tenantId);
   const { snapshot, tax } = await getDocumentContext(
     tx,
     data.tenantId,

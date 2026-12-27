@@ -23,6 +23,18 @@ The IBAN and the BIC of the settings are printed on each new invoice with its nu
 
 A company that has not chosen its VAT regime can still issue invoices. The forms that issue one warn that it will have neither SIREN nor VAT.
 
+## Look Of The Documents
+
+In the settings, "Look of the invoices": a logo, a color for the titles, the payment conditions and additional mentions. The footer, the bank details and the late payment terms stay with the other settings.
+
+- **Nothing issued changes.** The invoice freezes the color, the texts and the id of its logo. The picture of a logo is never modified, by a trigger of PostgreSQL, and is kept as long as an invoice or a credit note names it. A credit note looks like the invoice that it corrects. Documents issued before this feature keep their previous look.
+- **The logo is a file, never an address.** Only a PNG or a JPEG, up to 512 KB and between 16 and 2000 pixels a side, recognized by its content. It is written again with its picture only, without comments, GPS position nor data hidden after it. SVG is refused: it can hold a script. The old `logoUrl` of the settings is ignored.
+- **The color must be readable on white paper**: a contrast of 4.5 at least, like the WCAG for a text.
+- **The texts add to the legal mentions, and replace none.** When the company writes its own late payment terms and they do not mention the 40 EUR, the fixed recovery charge is printed after them. The additional mentions and the payment conditions are in the electronic invoice too.
+- **The preview** is a PDF of example with the current settings, marked as provisional on each page. It takes no number and is not stored.
+
+What a company writes there is under its responsibility. An accountant should confirm that its own late payment terms still say the rate of the penalties and the discount for early payment.
+
 ## Computing
 
 - Amounts are integers, in the smallest unit of the currency. Rates are in basis points: 2000 is 20%.
