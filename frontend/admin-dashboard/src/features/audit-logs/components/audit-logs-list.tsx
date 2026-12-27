@@ -25,6 +25,7 @@ const auditLogEntityTypes = [
   ["admin_job", "Admin job"],
   ["tenant_settings", "Tenant settings"],
   ["team_member", "Team member"],
+  ["invitation", "Invitation"],
   ["demo", "Demo"],
   ["auth", "Auth"],
 ] as const;

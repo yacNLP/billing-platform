@@ -1,0 +1,152 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+
+import { AdminDrawer } from "@/components/admin/admin-drawer";
+import { PageHeader } from "@/components/admin/page-header";
+import { StatePanel } from "@/components/admin/state-panel";
+import { useToast } from "@/components/admin/toast-provider";
+import { useGetAccountQuery } from "@/features/account/account-api";
+import {
+  EmailForm,
+  PasswordForm,
+  ProfileForm,
+} from "@/features/account/components/account-forms";
+import { SessionsList } from "@/features/account/components/sessions-list";
+
+const FORMS = {
+  profile: { title: "Edit profile", Form: ProfileForm },
+  email: { title: "Change email", Form: EmailForm },
+  password: { title: "Change password", Form: PasswordForm },
+};
+
+export function AccountPanel() {
+  const { data: account, isError } = useGetAccountQuery();
+  const [openForm, setOpenForm] = useState<keyof typeof FORMS | null>(null);
+  const { showToast } = useToast();
+
+  if (!account) {
+    return (
+      <StatePanel
+        eyebrow="Workspace"
+        message={isError ? "Unable to load your account." : "Loading..."}
+        title="My account"
+      />
+    );
+  }
+
+  const form = openForm ? FORMS[openForm] : null;
+
+  return (
+    <section className="space-y-6">
+      <PageHeader
+        description="Your profile, how you sign in, and where you are signed in."
+        eyebrow={account.workspace.name}
+        title="My account"
+      />
+
+      <AccountSection title="Profile">
+        <dl className="divide-y divide-[var(--color-border)]">
+          <AccountRow
+            action="Edit"
+            label="Name"
+            onAction={() => setOpenForm("profile")}
+            value={account.name ?? "Not set"}
+          />
+          <AccountRow
+            label="Language of the emails you receive"
+            value={account.locale === "fr" ? "Français" : "English"}
+          />
+          <AccountRow
+            label="Role"
+            value={account.role === "ADMIN" ? "Administrator" : "Read-only"}
+          />
+        </dl>
+      </AccountSection>
+
+      <AccountSection title="Sign in">
+        <dl className="divide-y divide-[var(--color-border)]">
+          <AccountRow
+            // The new address could not be verified.
+            action={account.areEmailsEnabled ? "Change email" : undefined}
+            label="Email"
+            onAction={() => setOpenForm("email")}
+            value={account.email}
+          />
+          <AccountRow
+            action="Change password"
+            label="Password"
+            onAction={() => setOpenForm("password")}
+            value="••••••••"
+          />
+        </dl>
+      </AccountSection>
+
+      <AccountSection title="Sessions">
+        <SessionsList />
+      </AccountSection>
+
+      <AdminDrawer
+        isOpen={form !== null}
+        onClose={() => setOpenForm(null)}
+        title={form?.title ?? ""}
+      >
+        {form ? (
+          <form.Form
+            account={account}
+            onSaved={(message) => {
+              setOpenForm(null);
+              showToast(message);
+            }}
+          />
+        ) : null}
+      </AdminDrawer>
+    </section>
+  );
+}
+
+function AccountSection({
+  children,
+  title,
+}: {
+  children: ReactNode;
+  title: string;
+}) {
+  return (
+    <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)]">
+      <h3 className="mb-4 text-xl font-semibold tracking-tight text-slate-950">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+type AccountRowProps = {
+  action?: string;
+  label: string;
+  onAction?: () => void;
+  value: string;
+};
+
+function AccountRow({ action, label, onAction, value }: AccountRowProps) {
+  return (
+    <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <dt className="text-sm text-slate-600">{label}</dt>
+        <dd className="break-words text-sm font-semibold text-slate-950">
+          {value}
+        </dd>
+      </div>
+      {action ? (
+        <button
+          className="w-fit shrink-0 rounded-xl border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+          onClick={onAction}
+          type="button"
+        >
+          {action}
+        </button>
+      ) : null}
+    </div>
+  );
+}

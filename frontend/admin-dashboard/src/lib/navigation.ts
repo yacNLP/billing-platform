@@ -31,6 +31,8 @@ export const adminNavigation: AdminNavigationItem[] = [
     roles: ["ADMIN"],
   },
   { id: "settings", label: "Settings", path: "/settings" },
+  // Opened from the top bar.
+  { id: "account", label: "My account", path: "/account" },
 ];
 
 export function isNavigationItemActive(

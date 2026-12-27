@@ -2,6 +2,23 @@ import type { CustomerSummary } from "@/features/customers/types";
 import type { Subscription } from "@/features/subscriptions/types";
 import type { OneOrTwo } from "@/lib/query-params";
 
+export type InvoiceEmail = {
+  id: number;
+  recipient: string;
+  status: "PENDING" | "SENT" | "SKIPPED" | "FAILED";
+  attempts: number;
+  lastError: string | null;
+  createdAt: string;
+  sentAt: string | null;
+};
+
+export type SendInvoiceEmailResult = {
+  sent: boolean;
+  status: InvoiceEmail["status"];
+  provider: "noop" | "file" | "resend";
+  recipient: string;
+};
+
 export type InvoiceStatus = "ISSUED" | "PAID" | "VOID" | "OVERDUE";
 
 export type InvoicesQueryParams = {

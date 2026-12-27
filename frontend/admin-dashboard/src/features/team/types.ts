@@ -2,14 +2,26 @@ import type { AuthRole } from "@/features/auth/types";
 
 export type TeamMember = {
   id: number;
+  name: string | null;
   email: string;
   role: AuthRole;
   createdAt: string;
 };
 
-export type CreateTeamMemberRequest = {
+export type Invitation = {
+  id: number;
   email: string;
-  password: string;
+  role: AuthRole;
+  sentAt: string;
+  expiresAt: string;
+  isExpired: boolean;
+};
+
+/** The link is set only when the server sends no email. */
+export type SentInvitation = Invitation & { link: string | null };
+
+export type CreateInvitationRequest = {
+  email: string;
   role: AuthRole;
 };
 

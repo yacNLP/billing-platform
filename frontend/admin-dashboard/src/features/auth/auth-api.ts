@@ -1,6 +1,8 @@
 import { baseApi } from "@/store/api/base-api";
 import type {
+  AcceptInvitationRequest,
   ForgotPasswordRequest,
+  InvitationPreview,
   LoginRequest,
   LoginResponse,
   OkResponse,
@@ -38,12 +40,43 @@ export const authApi = baseApi.injectEndpoints({
         body,
       }),
     }),
+    logout: build.mutation<void, void>({
+      query: () => ({
+        url: "/auth/logout",
+        method: "POST",
+      }),
+    }),
+    verifyEmail: build.mutation<OkResponse, { token: string }>({
+      query: (body) => ({
+        url: "/auth/verify-email",
+        method: "POST",
+        body,
+      }),
+    }),
+    getInvitation: build.query<InvitationPreview, string>({
+      query: (token) => ({
+        url: "/auth/invitations/preview",
+        method: "POST",
+        body: { token },
+      }),
+    }),
+    acceptInvitation: build.mutation<LoginResponse, AcceptInvitationRequest>({
+      query: (body) => ({
+        url: "/auth/invitations/accept",
+        method: "POST",
+        body,
+      }),
+    }),
   }),
 });
 
 export const {
+  useAcceptInvitationMutation,
   useForgotPasswordMutation,
+  useGetInvitationQuery,
   useLoginMutation,
+  useLogoutMutation,
   useResetPasswordMutation,
   useSignupMutation,
+  useVerifyEmailMutation,
 } = authApi;

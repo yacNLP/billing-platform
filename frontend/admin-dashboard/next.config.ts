@@ -1,6 +1,14 @@
 import type { NextConfig } from "next";
 
+// Serves the API on the address of the dashboard, as /api. Browsers refuse the
+// session cookie of an API that is on another site.
+const apiProxyUrl = process.env.API_PROXY_URL?.replace(/\/+$/, "");
+
 const nextConfig: NextConfig = {
+  rewrites: async () =>
+    apiProxyUrl
+      ? [{ source: "/api/:path*", destination: `${apiProxyUrl}/:path*` }]
+      : [],
   poweredByHeader: false,
   headers: async () => [
     {

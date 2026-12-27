@@ -13,7 +13,6 @@ export type AuthSession = {
   userId: number;
   tenantId: number;
   role: AuthRole;
-  expiresAt: number;
 };
 
 export type LoginRequest = {
@@ -43,7 +42,20 @@ export type SignupRequest = {
   companyName: string;
   defaultCurrency?: string;
   email: string;
+  name: string;
   password: string;
+};
+
+export type InvitationPreview = {
+  companyName: string;
+  email: string;
+  role: AuthRole;
+};
+
+export type AcceptInvitationRequest = {
+  name: string;
+  password: string;
+  token: string;
 };
 
 export type AuthStatus = "loading" | "authenticated" | "anonymous";

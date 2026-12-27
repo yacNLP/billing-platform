@@ -28,6 +28,7 @@ export function SignupForm() {
   const [signup, { isLoading }] = useSignupMutation();
 
   const [companyName, setCompanyName] = useState("");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [billingEmail, setBillingEmail] = useState("");
@@ -48,6 +49,7 @@ export function SignupForm() {
     try {
       const response = await signup({
         companyName: companyName.trim(),
+        name: name.trim(),
         email: email.trim().toLowerCase(),
         password,
         ...(billingEmail.trim()
@@ -96,6 +98,19 @@ export function SignupForm() {
             required
             type="text"
             value={companyName}
+          />
+        </label>
+
+        <label className="block space-y-2">
+          <span className="text-sm font-medium text-slate-700">Your name</span>
+          <input
+            autoComplete="name"
+            className="w-full rounded-2xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
+            maxLength={100}
+            onChange={(event) => setName(event.target.value)}
+            required
+            type="text"
+            value={name}
           />
         </label>
 

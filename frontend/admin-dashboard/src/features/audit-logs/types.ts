@@ -26,10 +26,17 @@ export type AuditLogAction =
   | "payment.created"
   | "admin_job.run"
   | "tenant_settings.updated"
+  | "team.invitation_sent"
+  | "team.invitation_accepted"
+  | "team.invitation_revoked"
   | "team.member_created"
   | "team.member_role_updated"
   | "team.member_deleted"
   | "demo.sample_data_loaded"
+  | "auth.email_verified"
+  | "auth.email_changed"
+  | "auth.password_changed"
+  | "auth.sessions_revoked"
   | "auth.password_reset_requested"
   | "auth.password_reset_completed";
 

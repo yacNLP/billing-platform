@@ -111,7 +111,7 @@ function TeamMemberRow({ currentUserId, member }: TeamMemberRowProps) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
             <h3 className="truncate text-base font-semibold text-slate-950">
-              {member.email}
+              {member.name ?? member.email}
             </h3>
             <span
               className={[
@@ -123,7 +123,7 @@ function TeamMemberRow({ currentUserId, member }: TeamMemberRowProps) {
             </span>
           </div>
           <p className="mt-1 text-sm text-slate-500">
-            Added {formatDate(member.createdAt)}
+            {member.name ? `${member.email} · ` : ""}Added {formatDate(member.createdAt)}
           </p>
         </div>
 

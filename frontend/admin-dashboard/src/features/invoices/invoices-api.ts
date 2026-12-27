@@ -2,15 +2,17 @@ import { baseApi, BILLING_TAGS } from "@/store/api/base-api";
 
 import type {
   Invoice,
+  InvoiceEmail,
   InvoiceRegularization,
   InvoicesListResponse,
   InvoicesQueryParams,
   RegularizationResolution,
+  SendInvoiceEmailResult,
 } from "@/features/invoices/types";
 
 export const invoicesApi = baseApi
   .enhanceEndpoints({
-    addTagTypes: ["Analytics", "Invoices"],
+    addTagTypes: ["Analytics", "InvoiceEmails", "Invoices"],
   })
   .injectEndpoints({
     endpoints: (build) => ({
@@ -88,13 +90,27 @@ export const invoicesApi = baseApi
         }),
         invalidatesTags: BILLING_TAGS,
       }),
-      sendInvoiceEmail: build.mutation<
-        { sent: boolean; provider: "noop" | "resend"; recipient: string },
-        number
-      >({
+      sendInvoiceEmail: build.mutation<SendInvoiceEmailResult, number>({
         query: (id) => ({
           url: `/invoices/${id}/send-email`,
           method: "POST",
+        }),
+        invalidatesTags: ["InvoiceEmails"],
+      }),
+      getInvoiceEmails: build.query<InvoiceEmail[], number>({
+        query: (id) => ({
+          url: `/invoices/${id}/emails`,
+        }),
+        providesTags: ["InvoiceEmails"],
+      }),
+      /** A URL of the file in this browser. The caller revokes it. */
+      downloadInvoicePdf: build.mutation<string, number>({
+        query: (id) => ({
+          url: `/invoices/${id}/pdf`,
+          responseHandler: async (response) =>
+            response.ok
+              ? URL.createObjectURL(await response.blob())
+              : response.json(),
         }),
       }),
     }),
@@ -102,7 +118,9 @@ export const invoicesApi = baseApi
 
 export const {
   useCreateInvoiceMutation,
+  useDownloadInvoicePdfMutation,
   useGetInvoiceByIdQuery,
+  useGetInvoiceEmailsQuery,
   useGetInvoiceRegularizationsQuery,
   useGetInvoicesQuery,
   useMarkInvoiceOverdueMutation,

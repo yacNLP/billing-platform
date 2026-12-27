@@ -4,13 +4,12 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 
 import { useToast } from "@/components/admin/toast-provider";
-import {
-  selectAuthSession,
-  selectCanMutateBilling,
-} from "@/features/auth/selectors";
+import { selectCanMutateBilling } from "@/features/auth/selectors";
+import { InvoiceEmails } from "@/features/invoices/components/invoice-emails";
 import { InvoiceRegularizationPanel } from "@/features/invoices/components/invoice-regularization-panel";
 import type { InvoiceStatus } from "@/features/invoices/types";
 import {
+  useDownloadInvoicePdfMutation,
   useGetInvoiceByIdQuery,
   useMarkInvoiceOverdueMutation,
   useMarkInvoicePaidMutation,
@@ -19,7 +18,6 @@ import {
 } from "@/features/invoices/invoices-api";
 import { getRemainingAmount } from "@/features/invoices/remaining-amount";
 import { useGetPaymentsQuery } from "@/features/payments/payments-api";
-import { env } from "@/lib/env";
 import { useAppSelector } from "@/store/hooks";
 import type { PaymentStatus } from "@/features/payments/types";
 import { formatSubscriptionPricing } from "@/features/subscriptions/pricing";
@@ -56,25 +54,11 @@ function formatProviderLabel(provider: string | null): string {
   return provider.charAt(0).toUpperCase() + provider.slice(1);
 }
 
-function buildInvoicePdfUrl(invoiceId: number): string {
-  return `${env.apiBaseUrl.replace(/\/$/, "")}/invoices/${invoiceId}/pdf`;
-}
-
-function getFilenameFromContentDisposition(
-  contentDisposition: string | null,
-  fallbackFilename: string,
-): string {
-  const match = contentDisposition?.match(/filename="?([^";]+)"?/i);
-
-  return match?.[1] ?? fallbackFilename;
-}
-
 type InvoiceDetailsProps = {
   id: number;
 };
 
 export function InvoiceDetails({ id }: InvoiceDetailsProps) {
-  const session = useAppSelector(selectAuthSession);
   const canMutateBilling = useAppSelector(selectCanMutateBilling);
   const { showToast } = useToast();
   const { data, error, isLoading } = useGetInvoiceByIdQuery(id);
@@ -94,72 +78,59 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
     "paid" | "void" | "overdue" | null
   >(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [markInvoicePaid, { isLoading: isMarkingPaid }] =
     useMarkInvoicePaidMutation();
   const [markInvoiceVoid, { isLoading: isVoiding }] =
     useMarkInvoiceVoidMutation();
   const [markInvoiceOverdue, { isLoading: isMarkingOverdue }] =
     useMarkInvoiceOverdueMutation();
+  const [downloadInvoicePdf, { isLoading: isDownloadingPdf }] =
+    useDownloadInvoicePdfMutation();
   const [sendInvoiceEmail, { isLoading: isSendingEmail }] =
     useSendInvoiceEmailMutation();
 
   const isSubmittingAction = isMarkingPaid || isVoiding || isMarkingOverdue;
 
   async function handleDownloadPdf() {
-    const accessToken = session?.accessToken;
-
-    if (!accessToken) {
-      showToast("Unable to download invoice PDF.", "error");
-      return;
-    }
-
-    setIsDownloadingPdf(true);
-
     try {
-      const response = await fetch(buildInvoicePdfUrl(id), {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error("Unable to download invoice PDF.");
-      }
-
-      const blob = await response.blob();
-      const objectUrl = URL.createObjectURL(blob);
+      const url = await downloadInvoicePdf(id).unwrap();
       const link = document.createElement("a");
-      link.href = objectUrl;
-      link.download = getFilenameFromContentDisposition(
-        response.headers.get("content-disposition"),
-        `${data?.invoiceNumber ?? `invoice-${id}`}.pdf`,
-      );
+      link.href = url;
+      link.download = `${data?.invoiceNumber ?? `invoice-${id}`}.pdf`;
       document.body.appendChild(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(objectUrl);
+      URL.revokeObjectURL(url);
     } catch {
       showToast("Unable to download invoice PDF.", "error");
-    } finally {
-      setIsDownloadingPdf(false);
     }
   }
 
   async function handleSendInvoiceEmail() {
     try {
-      const result = await sendInvoiceEmail(id).unwrap();
-      if (result.provider === "noop") {
+      const { provider, recipient, status } =
+        await sendInvoiceEmail(id).unwrap();
+
+      if (provider === "noop") {
         showToast(
           "Email delivery is disabled on this server. Nothing was sent.",
           "error",
         );
-        return;
+      } else if (status === "SENT") {
+        showToast(`Invoice email sent to ${recipient}.`);
+      } else if (status === "PENDING") {
+        showToast(
+          `The email to ${recipient} could not be sent yet. It will be sent again automatically.`,
+          "error",
+        );
+      } else {
+        showToast(`The email to ${recipient} was refused.`, "error");
       }
-
-      showToast(`Invoice email sent to ${result.recipient}.`);
-    } catch {
-      showToast("Unable to send invoice email.", "error");
+    } catch (error) {
+      showToast(
+        getErrorMessage(error, "Unable to send invoice email."),
+        "error",
+      );
     }
   }
 
@@ -407,6 +378,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                   </button>
                 ) : null}
               </div>
+              {canMutateBilling ? <InvoiceEmails invoiceId={id} /> : null}
             </section>
 
             {canMutateBilling ? (

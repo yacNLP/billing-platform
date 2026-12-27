@@ -1,15 +1,21 @@
 import {
   createApi,
   fetchBaseQuery,
+  type BaseQueryApi,
   type BaseQueryFn,
   type FetchArgs,
   type FetchBaseQueryError,
 } from "@reduxjs/toolkit/query/react";
 
-import { forgetAccessToken } from "@/features/auth/auth-storage";
-import { clearSession } from "@/features/auth/auth-slice";
+import {
+  clearSession,
+  finishAuthBootstrap,
+  setSession,
+} from "@/features/auth/auth-slice";
+import { buildSessionFromToken } from "@/features/auth/session";
+import type { AuthSession, LoginResponse } from "@/features/auth/types";
 import { env } from "@/lib/env";
-import type { RootState } from "@/store";
+import type { AppDispatch, RootState } from "@/store";
 
 /**
  * Everything that a billing operation can change. A payment, for example, also
@@ -24,46 +30,107 @@ export const BILLING_TAGS = [
   "Subscriptions",
 ] as const;
 
-function getAccessToken(state: RootState): string | null {
-  // Not read from the storage, where another tab may have put the token of
-  // another workspace.
-  return state.auth.session?.accessToken ?? null;
-}
-
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: env.apiBaseUrl,
+  // The session cookie, which only the API can read.
+  credentials: "include",
   prepareHeaders: (headers, { getState }) => {
-    const accessToken = getAccessToken(getState() as RootState);
+    const session = getSession(getState);
 
-    if (accessToken) {
-      headers.set("authorization", `Bearer ${accessToken}`);
+    if (session) {
+      headers.set("authorization", `Bearer ${session.accessToken}`);
     }
 
     return headers;
   },
 });
 
-/** Ends the session when the API rejects its token (expired or revoked). */
+function getSession(getState: () => unknown): AuthSession | null {
+  return (getState() as RootState).auth.session;
+}
+
+type Refresh = { session: AuthSession | null; isRefused: boolean };
+
+/** Shared by the requests that are refused at the same time. */
+let pendingRefresh: Promise<Refresh> | null = null;
+
+function refreshSession(api: BaseQueryApi): Promise<Refresh> {
+  pendingRefresh ??= (async () => {
+    try {
+      const { data, error } = await rawBaseQuery(
+        { url: "/auth/refresh", method: "POST" },
+        api,
+        {},
+      );
+
+      return {
+        session: data
+          ? buildSessionFromToken((data as LoginResponse).accessToken)
+          : null,
+        isRefused: error?.status === 401,
+      };
+    } finally {
+      pendingRefresh = null;
+    }
+  })();
+
+  return pendingRefresh;
+}
+
+/**
+ * The access token is short-lived: when the API refuses it, gets another one
+ * from the session cookie and sends the request again. The refused request did
+ * nothing.
+ */
 const baseQueryWithSession: BaseQueryFn<
   string | FetchArgs,
   unknown,
   FetchBaseQueryError
 > = async (args, api, extraOptions) => {
-  const accessToken = getAccessToken(api.getState() as RootState);
+  const session = getSession(api.getState);
   const result = await rawBaseQuery(args, api, extraOptions);
 
-  // A late answer to a previous session must not end the current one.
-  const isCurrentSession =
-    accessToken !== null &&
-    accessToken === getAccessToken(api.getState() as RootState);
-
-  if (result.error?.status === 401 && isCurrentSession) {
-    forgetAccessToken(accessToken);
-    api.dispatch(clearSession());
-    api.dispatch(baseApi.util.resetApiState());
+  if (result.error?.status !== 401 || !session) {
+    return result;
   }
 
-  return result;
+  const isSameUser = (other: AuthSession | null) =>
+    other?.userId === session.userId && other.tenantId === session.tenantId;
+  const end = () => {
+    // A late answer to a previous session must not end the current one.
+    if (isSameUser(getSession(api.getState))) {
+      api.dispatch(clearSession());
+      api.dispatch(baseApi.util.resetApiState());
+    }
+
+    return result;
+  };
+  const current = getSession(api.getState);
+
+  if (!isSameUser(current)) {
+    return result;
+  }
+
+  if (current?.accessToken === session.accessToken) {
+    const refresh = await refreshSession(api);
+
+    // Another tab may have signed in as somebody else: this tab must not go on
+    // in another workspace.
+    if (refresh.isRefused || (refresh.session && !isSameUser(refresh.session))) {
+      return end();
+    }
+
+    // The API is unreachable: the session may still be good.
+    if (!refresh.session || !isSameUser(getSession(api.getState))) {
+      return result;
+    }
+
+    api.dispatch(setSession(refresh.session));
+  }
+
+  const retried = await rawBaseQuery(args, api, extraOptions);
+
+  return retried.error?.status === 401 ? end() : retried;
 };
 
 export const baseApi = createApi({
@@ -72,3 +139,24 @@ export const baseApi = createApi({
   endpoints: () => ({}),
   tagTypes: BILLING_TAGS,
 });
+
+/** Signs in again after a reload, when the browser still has the cookie. */
+export function restoreSession() {
+  return async (dispatch: AppDispatch, getState: () => RootState) => {
+    const { session } = await refreshSession({
+      dispatch,
+      getState,
+      signal: new AbortController().signal,
+      abort: () => undefined,
+      extra: undefined,
+      endpoint: "restoreSession",
+      type: "mutation",
+    });
+
+    if (session && getState().auth.status === "loading") {
+      dispatch(setSession(session));
+    }
+
+    dispatch(finishAuthBootstrap());
+  };
+}

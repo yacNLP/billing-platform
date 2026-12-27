@@ -1,14 +1,16 @@
 import { baseApi } from "@/store/api/base-api";
 
 import type {
-  CreateTeamMemberRequest,
+  CreateInvitationRequest,
+  Invitation,
+  SentInvitation,
   TeamMember,
   UpdateTeamMemberRoleRequest,
 } from "@/features/team/types";
 
 export const teamApi = baseApi
   .enhanceEndpoints({
-    addTagTypes: ["TeamMembers"],
+    addTagTypes: ["Invitations", "TeamMembers"],
   })
   .injectEndpoints({
     endpoints: (build) => ({
@@ -18,13 +20,31 @@ export const teamApi = baseApi
         }),
         providesTags: [{ type: "TeamMembers", id: "LIST" }],
       }),
-      createTeamMember: build.mutation<TeamMember, CreateTeamMemberRequest>({
+      getInvitations: build.query<Invitation[], void>({
+        query: () => "/team/invitations",
+        providesTags: ["Invitations"],
+      }),
+      createInvitation: build.mutation<SentInvitation, CreateInvitationRequest>({
         query: (body) => ({
-          url: "/team/members",
+          url: "/team/invitations",
           method: "POST",
           body,
         }),
-        invalidatesTags: [{ type: "TeamMembers", id: "LIST" }],
+        invalidatesTags: ["Invitations"],
+      }),
+      resendInvitation: build.mutation<SentInvitation, number>({
+        query: (id) => ({
+          url: `/team/invitations/${id}/resend`,
+          method: "POST",
+        }),
+        invalidatesTags: ["Invitations"],
+      }),
+      revokeInvitation: build.mutation<void, number>({
+        query: (id) => ({
+          url: `/team/invitations/${id}`,
+          method: "DELETE",
+        }),
+        invalidatesTags: ["Invitations"],
       }),
       updateTeamMemberRole: build.mutation<
         TeamMember,
@@ -54,8 +74,11 @@ export const teamApi = baseApi
   });
 
 export const {
-  useCreateTeamMemberMutation,
+  useCreateInvitationMutation,
   useDeleteTeamMemberMutation,
+  useGetInvitationsQuery,
   useGetTeamMembersQuery,
+  useResendInvitationMutation,
+  useRevokeInvitationMutation,
   useUpdateTeamMemberRoleMutation,
 } = teamApi;

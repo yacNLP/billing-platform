@@ -10,7 +10,7 @@ The project is built as a modular monolith: one backend application with clear d
 
 Implemented modules:
 
-- Authentication with JWT and ADMIN / USER roles
+- Revocable sessions, email verification, invitations, and ADMIN / USER roles
 - Tenant-based data isolation
 - Customers
 - Products

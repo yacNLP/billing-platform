@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { useGetAccountQuery } from "@/features/account/account-api";
 import { LogoutButton } from "@/features/auth/components/logout-button";
 import { getNavigationItemByPath } from "@/lib/navigation";
 import { selectAuthSession } from "@/features/auth/selectors";
@@ -12,6 +14,7 @@ export function Topbar() {
   const currentItem = getNavigationItemByPath(pathname);
   const sectionTitle = currentItem?.label ?? "Admin";
   const session = useAppSelector(selectAuthSession);
+  const { data: account } = useGetAccountQuery();
 
   return (
     <header className="rounded-[2rem] border border-[var(--color-border)] bg-white/95 px-5 py-4 shadow-[0_18px_50px_rgba(15,23,42,0.06)] backdrop-blur">
@@ -28,14 +31,18 @@ export function Topbar() {
 
         <div className="flex flex-wrap items-center gap-3">
           {session ? (
-            <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2">
-              <p className="text-xs font-medium uppercase tracking-[0.18em] text-[var(--color-text-subtle)]">
-                {session.role}
+            <Link
+              aria-label="My account"
+              className="max-w-72 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 transition hover:border-slate-300"
+              href="/account"
+            >
+              <p className="truncate text-xs font-medium text-[var(--color-text-subtle)]">
+                {account?.workspace.name ?? "Workspace"} · {session.role}
               </p>
-              <p className="text-sm font-semibold text-slate-950">
-                Tenant #{session.tenantId}
+              <p className="truncate text-sm font-semibold text-slate-950">
+                {account?.name ?? account?.email ?? "My account"}
               </p>
-            </div>
+            </Link>
           ) : null}
           <LogoutButton />
         </div>

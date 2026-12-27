@@ -22,7 +22,8 @@ The dashboard currently contains:
 - **Action Center** — overdue invoices, failed payments, and the subscriptions and invoices that need a decision
 - **Admin Jobs** — billing jobs triggered by an admin
 - **Team**, **Audit Logs**, **Settings** — workspace administration
-- **Auth** — login, JWT storage, protected private routes
+- **My account** — profile, password, email, open sessions
+- **Auth** — sign in, email verification, invitations, protected private routes
 
 The dashboard focuses on the core billing administration workflows needed to demonstrate a realistic SaaS backoffice: lifecycle management, operational actions, and billing analytics.
 
@@ -86,7 +87,7 @@ email: admin@acme.com
 password: password123
 ```
 
-The login endpoint returns a JWT. The frontend stores it and sends it on API calls with:
+The login endpoint returns a short-lived JWT, kept in memory, and an `HttpOnly` session cookie that renews it. The JWT is sent on API calls with:
 
 ```text
 Authorization: Bearer <token>
@@ -108,10 +109,11 @@ Build Command: npm run build
 Output Directory: leave empty
 ```
 
-Required production variable:
+Required production variables. The dashboard serves the API under `/api`, because browsers refuse the session cookie of another site:
 
 ```env
-NEXT_PUBLIC_API_BASE_URL=https://<backend-domain>
+API_PROXY_URL=https://<backend-domain>
+NEXT_PUBLIC_API_BASE_URL=/api
 ```
 
 After the frontend URL is known, update the backend `CORS_ORIGIN` with the exact Vercel URL:
@@ -347,7 +349,7 @@ Useful checks:
 curl http://localhost:3000/healthz
 ```
 
-When the API answers `401`, the session ends and the UI returns to the sign in page.
+When the API answers `401`, the dashboard renews its token once. If that is refused, the session ends and the UI returns to the sign in page.
 
 If the frontend expects new fields but the backend returns an old response shape, the backend is probably running from an old build. This can happen when starting from `dist`.
 
@@ -381,7 +383,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The tests expect the backend to be running on `http://localhost:3000` (`E2E_API_URL`) with development seed data available. They use the seeded users to sign in, and create their own workspace for everything else.
+The tests expect the backend to be running on `http://localhost:3000` (`E2E_API_URL`) with development seed data available. The API must run with `EMAIL_MODE=file`, so that the tests can open the links of the emails. They use the seeded users to sign in, and create their own workspace for everything else.
 
 CI runs them in the `browser` job against a new database, the built API, and the built dashboard.
 

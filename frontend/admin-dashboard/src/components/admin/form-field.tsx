@@ -1,0 +1,65 @@
+import { useId, type InputHTMLAttributes, type ReactNode } from "react";
+
+type FormFieldProps = Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  "className" | "id" | "onChange" | "value"
+> & {
+  hint?: ReactNode;
+  label: string;
+  onChange: (value: string) => void;
+  value: string;
+};
+
+export function FormField({ hint, label, onChange, ...input }: FormFieldProps) {
+  const id = useId();
+
+  return (
+    <div className="space-y-2">
+      <label className="text-sm font-medium text-slate-700" htmlFor={id}>
+        {label}
+      </label>
+      <input
+        {...input}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
+        id={id}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {hint ? (
+        <p className="text-xs leading-5 text-slate-600" id={`${id}-hint`}>
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Announced by screen readers as soon as it appears. */
+export function FormError({ message }: { message: string | null }) {
+  return message ? (
+    <p
+      className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      role="alert"
+    >
+      {message}
+    </p>
+  ) : null;
+}
+
+export function SubmitButton({
+  children,
+  isLoading,
+}: {
+  children: string;
+  isLoading: boolean;
+}) {
+  return (
+    <button
+      className="rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+      disabled={isLoading}
+      type="submit"
+    >
+      {isLoading ? "Saving..." : children}
+    </button>
+  );
+}
