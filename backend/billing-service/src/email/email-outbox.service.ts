@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { EmailStatus, Prisma } from '@prisma/client';
+import { EmailMessage, EmailStatus, Prisma } from '@prisma/client';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { errorMessage } from '../common/error.util';
@@ -21,13 +21,18 @@ export type EmailKind =
   | 'portal_access'
   | 'job_failure';
 
-export type OutgoingEmail = {
-  tenantId: number;
-  kind: EmailKind;
-  recipient: string;
+export type EmailText = {
   subject: string;
   text: string;
   html: string;
+  /** What it says is due: it is written again when this changes. */
+  statedAmount?: number;
+};
+
+export type OutgoingEmail = EmailText & {
+  tenantId: number;
+  kind: EmailKind;
+  recipient: string;
   replyTo?: string;
   attachments?: EmailAttachment[];
   invoiceId?: number;
@@ -39,14 +44,34 @@ export type OutgoingEmail = {
   expiresAt?: Date;
 };
 
-type StoredContent = {
-  text: string;
-  html: string;
+type StoredContent = Omit<EmailText, 'subject'> & {
   replyTo?: string;
+  /** How many times it was written again. */
+  revision?: number;
   /** In base64. */
   attachments: { filename: string; contentType: string; content: string }[];
 };
 
+export type WaitingEmail = Pick<
+  EmailMessage,
+  | 'tenantId'
+  | 'invoiceId'
+  | 'reminderDay'
+  | 'requestedByUserId'
+  | 'createdAt'
+  | 'kind'
+> & { statedAmount?: number };
+/** Why it must not be sent any more, or what it has to say instead. */
+export type EmailVerdict =
+  { outdated: string } | { rewritten: EmailText } | Record<string, never>;
+type EmailCheck = (email: WaitingEmail) => Promise<EmailVerdict>;
+
+/** About the account of a person, who can belong to other companies. */
+const ACCOUNT_KINDS: string[] = [
+  'password_reset',
+  'email_verification',
+  'security_notice',
+] satisfies EmailKind[];
 const MINUTE_MS = 60_000;
 /** Minutes before each new attempt. The email is given up after the last one. */
 const RETRY_DELAYS = [1, 5, 30, 120, 720];
@@ -56,24 +81,39 @@ const BATCH_SIZE = 20;
 
 /**
  * Emails are written in the transaction of what they announce, then sent. An
- * email is therefore never lost, nor sent for a change that was canceled.
+ * email is therefore never lost, nor sent for a change that was canceled. What
+ * it says is checked again before each attempt, which can come hours later.
  */
 @Injectable()
 export class EmailOutboxService {
   private readonly logger = new Logger(EmailOutboxService.name);
+  private readonly checks = new Map<string, EmailCheck>();
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly emailService: EmailService,
   ) {}
 
+  /** For the emails whose subject can change while they wait. */
+  checkBeforeSending(kinds: EmailKind[], check: EmailCheck): void {
+    kinds.forEach((kind) => this.checks.set(kind, check));
+  }
+
   async queue(
     tx: Prisma.TransactionClient,
-    { text, html, replyTo, attachments = [], ...email }: OutgoingEmail,
+    {
+      text,
+      html,
+      statedAmount,
+      replyTo,
+      attachments = [],
+      ...email
+    }: OutgoingEmail,
   ): Promise<number> {
     const content: StoredContent = {
       text,
       html,
+      ...(statedAmount === undefined ? {} : { statedAmount }),
       ...(replyTo ? { replyTo } : {}),
       attachments: attachments.map((attachment) => ({
         ...attachment,
@@ -150,20 +190,30 @@ export class EmailOutboxService {
 
     const message = await this.prisma.emailMessage.findUniqueOrThrow({
       where: { id },
-      include: { invoice: { select: { invoiceNumber: true } } },
+      include: {
+        invoice: { select: { invoiceNumber: true } },
+        tenant: { select: { closedAt: true } },
+      },
     });
 
     if (message.expiresAt && message.expiresAt <= now) {
       return this.giveUp(id, 'Not sent in time');
     }
 
-    const { text, html, replyTo, attachments } =
-      message.content as StoredContent;
-
     try {
+      const verdict = await this.check(message);
+
+      if ('outdated' in verdict) {
+        return await this.drop(id, verdict.outdated);
+      }
+
+      const { subject, text, html, replyTo, attachments, revision } =
+        'rewritten' in verdict
+          ? await this.rewrite(message, verdict.rewritten)
+          : { ...(message.content as StoredContent), subject: message.subject };
       const { messageId, provider } = await this.emailService.sendEmail({
         to: message.recipient,
-        subject: message.subject,
+        subject,
         text,
         html,
         replyTo,
@@ -172,10 +222,14 @@ export class EmailOutboxService {
           content: Buffer.from(attachment.content, 'base64'),
         })),
         // The provider ignores a second request with the same key, when its
-        // first answer was lost.
-        idempotencyKey: `email-${message.createdAt.getTime()}-${id}`,
+        // first answer was lost. It refuses the same key with another content.
+        idempotencyKey: [
+          `email-${message.createdAt.getTime()}-${id}`,
+          ...(revision ? [revision] : []),
+        ].join('-'),
       });
 
+      // Not awaited here: a failure of the database is not one of the provider.
       return this.finish(
         message,
         provider === 'noop' ? EmailStatus.SKIPPED : EmailStatus.SENT,
@@ -207,6 +261,40 @@ export class EmailOutboxService {
 
       return EmailStatus.PENDING;
     }
+  }
+
+  private async check(
+    message: EmailMessage & { tenant: { closedAt: Date | null } },
+  ): Promise<EmailVerdict> {
+    if (message.tenant.closedAt && !ACCOUNT_KINDS.includes(message.kind)) {
+      return { outdated: 'This company is closed' };
+    }
+
+    const { statedAmount } = message.content as StoredContent;
+
+    return (
+      (await this.checks.get(message.kind)?.({ ...message, statedAmount })) ??
+      {}
+    );
+  }
+
+  /** Kept, so that the next attempts say the same with the same key. */
+  private async rewrite(
+    message: EmailMessage,
+    { subject, ...text }: EmailText,
+  ): Promise<StoredContent & { subject: string }> {
+    const previous = message.content as StoredContent;
+    const content = {
+      ...previous,
+      ...text,
+      revision: (previous.revision ?? 0) + 1,
+    };
+    await this.prisma.emailMessage.update({
+      where: { id: message.id },
+      data: { subject, content },
+    });
+
+    return { ...content, subject };
   }
 
   private async finish(
@@ -255,6 +343,21 @@ export class EmailOutboxService {
     });
 
     return status;
+  }
+
+  /** Not a failure: the email stays in the history, with the reason. */
+  private async drop(id: number, reason: string): Promise<EmailStatus> {
+    this.logger.log(`email id=${id} not sent: ${reason}`);
+    await this.prisma.emailMessage.update({
+      where: { id },
+      data: {
+        status: EmailStatus.SKIPPED,
+        lastError: reason,
+        content: Prisma.DbNull,
+      },
+    });
+
+    return EmailStatus.SKIPPED;
   }
 
   private async giveUp(id: number, reason: string): Promise<EmailStatus> {

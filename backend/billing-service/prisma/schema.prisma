@@ -935,7 +935,7 @@ model Invitation {
 enum EmailStatus {
   PENDING
   SENT
-  // Not sent: EMAIL_MODE is noop.
+  // Not sent: EMAIL_MODE is noop, or it was outdated and lastError says why.
   SKIPPED
   FAILED
 }

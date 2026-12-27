@@ -234,6 +234,7 @@ export class WorkspaceArchiveService {
             recipient: true,
             subject: true,
             status: true,
+            lastError: true,
             invoiceId: true,
             createdAt: true,
             sentAt: true,

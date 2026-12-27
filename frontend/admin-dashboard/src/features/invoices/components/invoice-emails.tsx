@@ -12,6 +12,20 @@ const STATUS_LABELS: Record<InvoiceEmail["status"], MessageKey> = {
   FAILED: "Failed",
 };
 
+/** Why an email that waited is not sent any more. */
+const OUTDATED_LABELS: Record<string, MessageKey> = {
+  "This invoice was canceled": "This invoice was canceled",
+  "Nothing remains to pay on this invoice":
+    "Nothing remains to pay on this invoice",
+  "This invoice waits for a decision": "This invoice waits for a decision",
+  "A payment of this invoice is in progress":
+    "A payment of this invoice is in progress",
+  "The reminders were turned off": "The reminders were turned off",
+  "The sending of the new invoices was turned off":
+    "The sending of the new invoices was turned off",
+  "This company is closed": "This company is closed",
+};
+
 const PENDING_REFRESH_MS = 30_000;
 
 export function InvoiceEmails({ invoiceId }: { invoiceId: number }) {
@@ -37,7 +51,10 @@ export function InvoiceEmails({ invoiceId }: { invoiceId: number }) {
             <p className={status === "FAILED" ? "text-red-700" : undefined}>
               {kind === "invoice_reminder" ? `${t("Reminder")} · ` : null}
               {kind === "payment_failure" ? `${t("Failed payment")} · ` : null}
-              {t(STATUS_LABELS[status])} · {formatDateTime(createdAt)}
+              {status === "SKIPPED" && lastError
+                ? `${t("Email not sent")} · ${t(OUTDATED_LABELS[lastError] ?? "No longer needed")}`
+                : t(STATUS_LABELS[status])}{" "}
+              · {formatDateTime(createdAt)}
             </p>
             {status === "FAILED" && lastError ? (
               <p className="break-words text-red-700">{lastError}</p>

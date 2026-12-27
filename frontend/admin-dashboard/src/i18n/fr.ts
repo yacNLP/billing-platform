@@ -30,6 +30,8 @@ export const fr = {
     "Un mot de passe suffira de nouveau pour ouvrir cette entreprise.",
   "A payment is late. The service is maintained and billing continues.":
     "Un paiement est en retard. Le service est maintenu et la facturation continue.",
+  "A payment of this invoice is in progress":
+    "Un paiement de cette facture est en cours",
   "a price above zero": "un prix supérieur à zéro",
   "A question? Write to": "Une question\u00a0? Écrivez à",
   "A reminder says what remains to pay, with the invoice attached. Each one is sent once.":
@@ -606,6 +608,7 @@ export const fr = {
     "L'envoi d'e-mails est désactivé sur ce serveur. Rien n'a été envoyé.",
   "Email each new invoice to its customer, once. It does nothing unless the settings turn it on.":
     "Envoie chaque nouvelle facture à son client, une seule fois. Ne fait rien tant que les paramètres ne l'activent pas.",
+  "Email not sent": "E-mail non envoyé",
   "Email of the customer": "E-mail du client",
   "Email sent to {address}.": "E-mail envoyé à {address}.",
   "Email the new invoices to the customers":
@@ -1055,6 +1058,7 @@ export const fr = {
   "No invoices on this page.": "Aucune facture sur cette page.",
   "No later period is billed until a resumption is confirmed.":
     "Aucune période suivante n'est facturée tant qu'une reprise n'est pas confirmée.",
+  "No longer needed": "N’est plus utile",
   "No metadata": "Aucune information",
   "No offer": "Aucune offre",
   "No offer yet.": "Aucune offre pour l'instant.",
@@ -1125,6 +1129,8 @@ export const fr = {
   "Nothing is sent nor followed any more, and the secret is forgotten. What was sent stays with its history.":
     "Plus rien n’est envoyé ni suivi, et le secret est oublié. Ce qui a été envoyé reste, avec son historique.",
   "Nothing left to pay": "Plus rien à payer",
+  "Nothing remains to pay on this invoice":
+    "Il ne reste rien à payer sur cette facture",
   "Nothing remains to pay on this invoice.":
     "Il ne reste rien à payer sur cette facture.",
   "Nothing that you saved is lost. Try again, or open another page.":
@@ -1854,10 +1860,13 @@ export const fr = {
     "Les prix de vos offres deviennent hors taxes\u00a0: dès la prochaine facture, la TVA s'y ajoute.",
   "The quantity must be a whole number, 1 or more.":
     "La quantité doit être un nombre entier, au moins 1.",
+  "The reminders were turned off": "Les relances ont été désactivées",
   "The RevenueOps support cannot see your data. When you need help, let it read this workspace for a time: it changes nothing, exports nothing, and each visit is in your audit logs.":
     "Le support de RevenueOps ne voit pas vos données. Quand vous avez besoin d'aide, laissez-le lire cet espace pour une durée limitée\u00a0: il ne modifie rien, n'exporte rien, et chaque visite figure dans votre journal.",
   "The schedule is off on this server: run the two sending jobs in Admin Jobs.":
     "La planification est désactivée sur ce serveur\u00a0: lancez les deux envois dans «\u00a0Traitements\u00a0».",
+  "The sending of the new invoices was turned off":
+    "L’envoi des nouvelles factures a été désactivé",
   "The service is suspended: no new period is billed.":
     "Le service est suspendu\u00a0: aucune nouvelle période n'est facturée.",
   "the SIREN of the customer": "le SIREN du client",
@@ -1920,6 +1929,7 @@ export const fr = {
   "This company does not exist.": "Cette entreprise n'existe pas.",
   "This company is added to your account, {email}. You then go from one to the other without signing in again.":
     "Cette entreprise s'ajoute à votre compte, {email}. Vous passerez de l'une à l'autre sans vous reconnecter.",
+  "This company is closed": "Cette entreprise est fermée",
   "This creates a credit note for the whole invoice. It cannot be undone.":
     "Un avoir est créé pour toute la facture. Cette action est irréversible.",
   "This credit note was not accepted: ask your accountant.":
@@ -1937,6 +1947,8 @@ export const fr = {
     "Cette facture couvre une période qui commence pendant la suspension de l'abonnement n°\u00a0{subscriptionId}.",
   "This invoice does not exist.": "Cette facture n’existe pas.",
   "This invoice is paid. Thank you.": "Cette facture est payée. Merci.",
+  "This invoice waits for a decision": "Cette facture attend une décision",
+  "This invoice was canceled": "Cette facture a été annulée",
   "This invoice was not accepted. Credit it in full (the credit note stays in your company), then issue a new one.":
     "Cette facture n’a pas été acceptée. Créez un avoir total (il reste interne à votre entreprise), puis émettez une nouvelle facture.",
   "This link does not work": "Ce lien ne fonctionne pas",

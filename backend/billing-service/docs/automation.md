@@ -51,3 +51,12 @@ Both are off by default, and only an admin with a verified address turns them on
 - **Reminders** (`reminderDays`): days after the due date, or before it when negative, six at most, from -30 to 180. A reminder states what remains to pay. A reminder of an invoice is sent once, which the database guarantees. When several days have passed, only the last one is sent. The days that had passed before the reminders were chosen are skipped
 
 No reminder for a paid, void or fully credited invoice, for a customer whose `areRemindersEnabled` is `false`, nor for an invoice whose period waits for a regularization. A company sends at most 500 invoice emails in 24 hours; the rest leaves the next day.
+
+An email can wait for hours when the provider does not answer. The invoice is therefore read again just before each attempt:
+
+- a reminder, or the notice of a failed payment, is not sent any more once the invoice is paid, credited or void, while a payment is on its way, or while its period waits for a decision
+- nor is a reminder once the company or the customer turned the reminders off, or a new invoice once the automatic sending is off or the invoice void
+- a closed company only writes to its members about their account
+- when what remains to pay changed, the message is written again with the right amount
+
+An email dropped this way stays in the history of the invoice, `SKIPPED`, with the reason in `lastError`. A payment recorded in the instant when the provider receives the email is not seen.
