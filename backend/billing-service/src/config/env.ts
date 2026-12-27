@@ -11,6 +11,7 @@ export function validateRuntimeEnv(): void {
   getBillingJobsCron();
   getTrustedProxyHops();
   getStripeConfig();
+  getEInvoicingConfig();
 
   if (process.env.NODE_ENV !== 'production') {
     return;
@@ -119,6 +120,53 @@ export function getStripeConfig(): StripeConfig | null {
       process.env.STRIPE_PLATFORM_WEBHOOK_SECRET?.trim() || undefined,
     isLive: mode === 'live',
     apiUrl: apiUrl ? new URL(apiUrl) : undefined,
+  };
+}
+
+export type EInvoicingConfig = {
+  /** Shown to the companies. */
+  platformName: string;
+  /** Of the "Flow Service" of the standard AFNOR XP Z12-013. */
+  apiUrl: string;
+  tokenUrl: string;
+  /** Encrypts the credentials of the companies. */
+  secretKey: Buffer;
+  /** False with the test environment of the platform. */
+  isLive: boolean;
+};
+
+/** Null when no approved platform is connected. */
+export function getEInvoicingConfig(): EInvoicingConfig | null {
+  const apiUrl = process.env.EINVOICING_API_URL?.trim();
+
+  if (!apiUrl) {
+    return null;
+  }
+
+  const tokenUrl = requireEnv('EINVOICING_TOKEN_URL');
+  const secretKey = Buffer.from(requireEnv('EINVOICING_SECRET_KEY'), 'base64');
+
+  if (secretKey.length !== 32) {
+    throw new Error('EINVOICING_SECRET_KEY must be 32 bytes in base64.');
+  }
+
+  for (const url of [apiUrl, tokenUrl]) {
+    const { protocol } = new URL(url);
+
+    if (
+      protocol !== 'https:' &&
+      (protocol !== 'http:' || process.env.NODE_ENV === 'production')
+    ) {
+      throw new Error('The addresses of EINVOICING must use https.');
+    }
+  }
+
+  return {
+    platformName: requireEnv('EINVOICING_PLATFORM_NAME'),
+    apiUrl: apiUrl.replace(/\/+$/, ''),
+    tokenUrl,
+    secretKey,
+    isLive: isTrue(process.env.EINVOICING_LIVE_MODE_ENABLED),
   };
 }
 

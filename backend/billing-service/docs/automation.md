@@ -13,6 +13,7 @@ They run in this order, one at a time for a company:
 | `expire-ended-subscriptions` | ends the subscriptions set not to renew |
 | `renew-due-subscriptions` | opens and bills the next period |
 | `send-invoices` | emails the new invoices, if the company chose it |
+| `exchange-e-invoices` | reads the statuses at the approved platform, then sends it the new documents and payments. Does nothing until the company is connected. See [e-invoicing.md](e-invoicing.md) |
 | `send-reminders` | emails the reminders that the company chose |
 | `record-mrr` | keeps the MRR of the day |
 

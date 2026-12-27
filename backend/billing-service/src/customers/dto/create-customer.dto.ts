@@ -11,6 +11,7 @@ import {
 } from 'class-validator';
 import {
   IsCountryCode,
+  IsElectronicAddress,
   IsSiren,
   IsVatNumber,
 } from '../../common/validation/legal-identity.decorator';
@@ -56,6 +57,11 @@ export class CreateCustomerDto {
   @NotNull()
   @IsEnum(VatTreatment)
   vatTreatment?: VatTreatment;
+
+  /** Where the platforms deliver its electronic invoices. Its SIREN by default. */
+  @IsOptional()
+  @IsElectronicAddress()
+  electronicAddress?: string | null;
 
   /** Of the documents and emails that the customer receives. */
   @NotNull()

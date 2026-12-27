@@ -301,6 +301,7 @@ POST /admin/jobs/renew-due-subscriptions
 GET  /admin/jobs/generate-due-invoices/preview
 POST /admin/jobs/generate-due-invoices
 POST /admin/jobs/send-invoices
+POST /admin/jobs/exchange-e-invoices
 POST /admin/jobs/send-reminders
 GET  /admin/jobs/runs
 GET  /admin/jobs/runs/:id
@@ -381,7 +382,7 @@ The backend does not currently implement:
 - webhooks
 - email reminders (dunning)
 - coupons or discounts
-- electronic invoicing (Factur-X, approved platforms)
+- electronic invoicing with a real approved platform (only simulated so far, see `docs/e-invoicing.md`)
 - automatic refunds: a refund is recorded, the money is given back outside
 - accounting export
 - advanced revenue forecasting

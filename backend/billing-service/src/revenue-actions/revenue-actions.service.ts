@@ -14,6 +14,7 @@ import { getSuspensionDecisionDays } from '../tenant-settings/suspension-decisio
 import { SubscriptionBillingService } from '../subscriptions/subscription-billing.service';
 import { RevenueActionResponseDto } from './dto/revenue-action-response.dto';
 import { RevenueActionsQueryDto } from './dto/revenue-actions-query.dto';
+import { EInvoiceActionsService } from './e-invoice-actions.service';
 import { RevenueActionSeverity } from './revenue-action-severity.enum';
 import { RevenueActionType } from './revenue-action-type.enum';
 
@@ -35,6 +36,7 @@ export class RevenueActionsService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContext,
     private readonly subscriptionBilling: SubscriptionBillingService,
+    private readonly eInvoiceActions: EInvoiceActionsService,
   ) {}
 
   async findAll(
@@ -66,6 +68,11 @@ export class RevenueActionsService {
         types: [RevenueActionType.PAYMENT_DISPUTE],
         severity: RevenueActionSeverity.HIGH,
         build: () => this.buildDisputeActions(tenantId),
+      },
+      {
+        types: [RevenueActionType.E_INVOICE],
+        severity: RevenueActionSeverity.HIGH,
+        build: () => this.eInvoiceActions.findAll(),
       },
       {
         types: [RevenueActionType.INVOICE_REGULARIZATION],

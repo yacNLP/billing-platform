@@ -60,7 +60,7 @@ Positive, it is due. Negative, it is to give back: the action center shows it un
 
 ## Ready For Electronic Invoicing
 
-The data asked by the reform is stored in fields, not only printed: SIREN of the customer, category of the operation, VAT on debits, address, rate of each line. **RevenueOps does not issue electronic invoices**: a PDF is not one. The format (UBL, CII or Factur-X) and an approved platform remain to do.
+The data asked by the reform is stored in fields, not only printed: SIREN of the customer, category of the operation, VAT on debits, address, rate of each line. A PDF is not an electronic invoice: the file that the reform asks for, and its exchange with an approved platform, are in [e-invoicing.md](e-invoicing.md).
 
 ## To Validate Before Real Use
 

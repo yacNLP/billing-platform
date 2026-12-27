@@ -67,6 +67,8 @@ model Customer {
   // ISO 3166-1 alpha-2.
   country      String? @db.VarChar(2)
   vatTreatment VatTreatment @default(DOMESTIC)
+  // Where the platforms deliver its invoices, when it is not its SIREN.
+  electronicAddress String? @db.VarChar(125)
   // False for a customer who must not get automatic reminders.
   areRemindersEnabled Boolean @default(true)
   // Language of the documents: "fr" or "en".
@@ -244,6 +246,7 @@ model Invoice {
   emails         EmailMessage[]
   link           InvoiceLink?
   onlinePayments OnlinePayment[]
+  eInvoice       EInvoice?
 
   @@unique([tenantId, invoiceNumber])
   // And a partial unique index on (tenantId, subscriptionId, periodStart,
@@ -382,6 +385,7 @@ model CreditNote {
 
   lines            CreditNoteLine[]
   document         StoredDocument?
+  eInvoice         EInvoice?
 
   @@unique([tenantId, creditNoteNumber])
   @@index([invoiceId])
@@ -534,6 +538,10 @@ model Tenant {
   plan            WorkspacePlan?
   supportGrants   SupportGrant[]
   platformActions PlatformAction[]
+  eInvoicingAccount EInvoicingAccount?
+  eInvoices         EInvoice[]
+  eInvoiceFlows     EInvoiceFlow[]
+  eInvoiceEvents    EInvoiceEvent[]
 }
 
 /// The MRR on a day, by currency: it cannot be computed afterwards.
@@ -1107,4 +1115,128 @@ model PlatformAction {
 
   @@index([createdAt])
   @@index([tenantId])
+}
+
+/// The account of a company at the approved platform, which carries its
+/// electronic invoices.
+model EInvoicingAccount {
+  id                Int       @id @default(autoincrement())
+
+  tenantId          Int       @unique
+  tenant            Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  clientId          String    @db.VarChar(200)
+  // Encrypted, see secret-box.ts.
+  clientSecret      String    @db.Text
+  // Which company, when the credentials open several ones.
+  organizationId    String?   @db.VarChar(100)
+  // Of the company, when it is not its SIREN.
+  electronicAddress String?   @db.VarChar(125)
+  // False: an admin sends each document.
+  isAutomatic       Boolean   @default(false)
+  // The older documents are never sent alone.
+  sendsFrom         DateTime  @default(now())
+  // The last change read at the platform.
+  syncedUntil       DateTime  @default(now())
+  lastSyncAt        DateTime?
+
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+/// The electronic life of an invoice or of a credit note.
+model EInvoice {
+  id           Int         @id @default(autoincrement())
+
+  tenantId     Int
+  tenant       Tenant      @relation(fields: [tenantId], references: [id])
+
+  invoiceId    Int?        @unique
+  invoice      Invoice?    @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  creditNoteId Int?        @unique
+  creditNote   CreditNote? @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
+
+  // The latest status of the French reform: 200 deposited, 210 refused...
+  statusCode   Int?
+  statusAt     DateTime?
+
+  createdAt    DateTime    @default(now())
+
+  flows        EInvoiceFlow[]
+  events       EInvoiceEvent[]
+
+  @@index([tenantId, statusCode])
+}
+
+enum EInvoiceFlowKind {
+  // The invoice or the credit note itself.
+  DOCUMENT
+  // Money received or given back, on which the VAT is due.
+  PAYMENT
+}
+
+enum EInvoiceFlowStatus {
+  QUEUED
+  // The platform has it, and did not check it yet.
+  SENT
+  ACCEPTED
+  FAILED
+}
+
+/// A file given to the platform, kept as it was sent.
+model EInvoiceFlow {
+  id         Int                @id @default(autoincrement())
+
+  tenantId   Int
+  tenant     Tenant             @relation(fields: [tenantId], references: [id])
+
+  eInvoiceId Int
+  eInvoice   EInvoice           @relation(fields: [eInvoiceId], references: [id], onDelete: Cascade)
+
+  kind       EInvoiceFlowKind
+  status     EInvoiceFlowStatus @default(QUEUED)
+  // What it tells, such as "payment:12", so that it is told once.
+  sourceKey  String             @db.VarChar(60)
+  content    Bytes
+  sha256     String             @db.VarChar(64)
+
+  // Ours, to find the file at the platform when its answer was lost.
+  trackingId String             @unique @default(uuid()) @db.Uuid
+  // Of the platform.
+  flowId     String?            @db.VarChar(64)
+
+  attempts   Int                @default(0)
+  runAfter   DateTime           @default(now())
+  error      String?            @db.Text
+  sentAt     DateTime?
+
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  @@unique([eInvoiceId, sourceKey])
+  @@index([tenantId, status])
+}
+
+/// A status that the platform reported. Only added, never changed.
+model EInvoiceEvent {
+  id         Int      @id @default(autoincrement())
+
+  tenantId   Int
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+
+  eInvoiceId Int
+  eInvoice   EInvoice @relation(fields: [eInvoiceId], references: [id], onDelete: Cascade)
+
+  // The flow of the platform that said it.
+  externalId String   @db.VarChar(64)
+  code       Int
+  // [{ code, text, action }]
+  reasons    Json
+  occurredAt DateTime
+
+  createdAt  DateTime @default(now())
+
+  @@unique([tenantId, externalId])
+  @@index([eInvoiceId, occurredAt])
 }

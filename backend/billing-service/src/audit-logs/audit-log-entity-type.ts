@@ -7,6 +7,7 @@ export const AuditLogEntityType = {
   Payment: 'payment',
   CreditNote: 'credit_note',
   Refund: 'refund',
+  EInvoicing: 'e_invoicing',
   AdminJob: 'admin_job',
   TenantSettings: 'tenant_settings',
   Workspace: 'workspace',

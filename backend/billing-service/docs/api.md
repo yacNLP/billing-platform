@@ -291,6 +291,7 @@ POST /admin/jobs/expire-ended-subscriptions
 GET  /admin/jobs/renew-due-subscriptions/preview
 POST /admin/jobs/renew-due-subscriptions
 POST /admin/jobs/send-invoices
+POST /admin/jobs/exchange-e-invoices
 POST /admin/jobs/send-reminders
 GET  /admin/jobs/runs?job=&status=&page=&pageSize=
 GET  /admin/jobs/runs/:id
@@ -407,6 +408,20 @@ See `docs/online-payments.md`. The changes are for admins.
 | `GET /customers/:id/auto-pay`, `DELETE /customers/:id/auto-pay` | automatic payments of a customer |
 | `POST /public/invoice`, `/pdf`, `/checkout`, `/stop-auto-pay` | for the holder of the link, with its `token` in the body |
 | `POST /stripe/webhook` | events signed by Stripe |
+
+## Electronic Invoicing
+
+See `docs/e-invoicing.md`. The changes are for admins, and stay possible when the plan of the company has ended.
+
+| Route | What it does |
+|---|---|
+| `GET /e-invoicing` | platform, account of the company without its secret, what is missing |
+| `PUT /e-invoicing/account`, `DELETE /e-invoicing/account` | saves the credentials once the platform accepted them, forgets them |
+| `POST /e-invoicing/sync` | runs the exchange now |
+| `GET /e-invoicing/invoices/:id`, `.../credit-notes/:id` | what is missing, sending, statuses, payments told |
+| `GET /e-invoicing/invoices/:id/xml`, `.../credit-notes/:id/xml` | the file, as it was sent or as it would be |
+| `POST /e-invoicing/invoices/:id/send`, `.../credit-notes/:id/send` | sends the document, once |
+| `POST /e-invoicing/invoices/:id/payments/retry` | sends again the payments that the platform refused |
 
 ## Selling RevenueOps
 

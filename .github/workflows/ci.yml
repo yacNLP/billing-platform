@@ -164,6 +164,7 @@ jobs:
         run: |
           npm run build
           nohup npm run stripe:simulator > "$RUNNER_TEMP/stripe.log" 2>&1 &
+          nohup npm run e-invoicing:simulator > "$RUNNER_TEMP/e-invoicing.log" 2>&1 &
           nohup node dist/src/main.js > "$RUNNER_TEMP/api.log" 2>&1 &
           curl --fail --silent --retry 30 --retry-delay 1 --retry-connrefused \
             http://localhost:3000/readyz
@@ -179,6 +180,11 @@ jobs:
           STRIPE_SECRET_KEY: sk_test_simulator
           STRIPE_WEBHOOK_SECRET: whsec_simulator
           STRIPE_PLATFORM_WEBHOOK_SECRET: whsec_platform_simulator
+          # An imitation of a platform, see test/utils/e-invoicing-simulator.ts
+          EINVOICING_PLATFORM_NAME: Simulator
+          EINVOICING_API_URL: http://127.0.0.1:12113/flow
+          EINVOICING_TOKEN_URL: http://127.0.0.1:12113/token
+          EINVOICING_SECRET_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
         working-directory: backend/billing-service
 
       - name: Install dashboard dependencies

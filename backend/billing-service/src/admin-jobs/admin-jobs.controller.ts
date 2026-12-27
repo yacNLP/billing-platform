@@ -74,6 +74,11 @@ export class AdminJobsController {
     return this.jobRuns.run('send-invoices');
   }
 
+  @Post('exchange-e-invoices')
+  exchangeEInvoices() {
+    return this.jobRuns.run('exchange-e-invoices');
+  }
+
   @Post('send-reminders')
   sendReminders() {
     return this.jobRuns.run('send-reminders');

@@ -231,6 +231,7 @@ Rules:
 - `CreditNote`, with its own lines and its own numbers (`CN-<tenant>-000001`): corrects an invoice, in full or in part
 - `Refund`: money given back outside RevenueOps, for what was paid in excess
 - `StoredDocument`: the PDF of an invoice or a credit note, made once, with its SHA-256
+- `EInvoice`: the electronic life of an invoice or a credit note, with its latest status. `EInvoiceFlow` is each file given to the platform, kept as it was sent; `EInvoiceEvent` each status received, only added; `EInvoicingAccount` the credentials of the company, encrypted
 
 See [invoicing.md](invoicing.md).
 

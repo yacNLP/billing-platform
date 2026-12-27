@@ -24,6 +24,7 @@ const COLUMNS: Record<Field, string[]> = {
   email: ['email', 'mail', 'courriel', 'adresseemail', 'emailaddress'],
   siren: ['siren'],
   vatNumber: ['vatnumber', 'vat', 'tva', 'ntva', 'numerotva', 'numerodetva'],
+  electronicAddress: ['electronicaddress', 'adresseelectronique'],
   addressLine1: ['address', 'adresse', 'addressline1', 'adresse1', 'rue'],
   addressLine2: ['addressline2', 'adresse2', 'complement', 'complementadresse'],
   postalCode: ['postalcode', 'codepostal', 'cp', 'zip', 'zipcode'],

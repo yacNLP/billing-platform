@@ -182,6 +182,9 @@ describe('Route permissions e2e', () => {
     const subscription = await owner.subscribe(planId);
     const [invoice] = await owner.invoices(subscription.id);
     const payment = await owner.pay(invoice).expect(201);
+    const creditNote = await owner.admin
+      .post(`/invoices/${invoice.id}/credit-notes`, { reason: 'Reason' })
+      .expect(201);
     const member = await owner.addMember('USER');
     const invitation = await owner.admin
       .post('/team/invitations', {
@@ -200,6 +203,8 @@ describe('Route permissions e2e', () => {
       '/plans': planId,
       '/subscriptions': subscription.id,
       '/invoices': invoice.id,
+      '/e-invoicing/invoices': invoice.id,
+      '/e-invoicing/credit-notes': idOf(creditNote.body),
       '/payments': idOf(payment.body),
       '/team/members': member.id,
       '/team/invitations': idOf(invitation.body),

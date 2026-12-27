@@ -73,6 +73,8 @@ STRIPE_PLATFORM_WEBHOOK_SECRET=<signing-secret-of-the-account-endpoint>
 STRIPE_LIVE_MODE_ENABLED=false
 ```
 
+For the electronic invoices, see [e-invoicing.md](e-invoicing.md): `EINVOICING_API_URL`, `EINVOICING_TOKEN_URL`, `EINVOICING_PLATFORM_NAME`, `EINVOICING_SECRET_KEY` and `EINVOICING_LIVE_MODE_ENABLED`. Keep a copy of the secret key out of the server: without it, every company has to give its credentials again.
+
 Production startup fails if:
 
 - `DATABASE_URL` is missing
@@ -83,6 +85,7 @@ Production startup fails if:
 - `EMAIL_MODE=resend` and `RESEND_API_KEY` or `EMAIL_FROM` is missing
 - `STRIPE_SECRET_KEY` is set without `STRIPE_WEBHOOK_SECRET`, or is a live key without `STRIPE_LIVE_MODE_ENABLED=true`
 - `STRIPE_API_URL` is set: it is for the tests
+- `EINVOICING_API_URL` is set without the three others, with a key that is not 32 bytes, or without https
 
 ## Sessions And Cookies
 

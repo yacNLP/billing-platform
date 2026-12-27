@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AnalyticsModule } from '../analytics/analytics.module';
 import { TenantModule } from '../common/tenant/tenant.module';
+import { EInvoicingModule } from '../e-invoicing/e-invoicing.module';
 import { EmailModule } from '../email/email.module';
 import { InvoicesModule } from '../invoices/invoices.module';
 import { OnlinePaymentsModule } from '../online-payments/online-payments.module';
@@ -17,6 +18,7 @@ import { JobRunsService } from './job-runs.service';
   imports: [
     TenantModule,
     AnalyticsModule,
+    EInvoicingModule,
     EmailModule,
     InvoicesModule,
     OnlinePaymentsModule,

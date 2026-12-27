@@ -3,6 +3,7 @@ import { MrrSnapshotsService } from '../analytics/mrr-snapshots.service';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { EInvoiceExchangeService } from '../e-invoicing/e-invoice-exchange.service';
 import { AutomaticEmailsService } from '../invoices/automatic-emails.service';
 import { InvoicesService } from '../invoices/invoices.service';
 import { AutomaticCollectionService } from '../online-payments/automatic-collection.service';
@@ -20,6 +21,7 @@ export class BillingJobsService {
     private readonly subscriptionBilling: SubscriptionBillingService,
     private readonly automaticEmails: AutomaticEmailsService,
     private readonly automaticCollection: AutomaticCollectionService,
+    private readonly eInvoiceExchange: EInvoiceExchangeService,
     private readonly mrrSnapshots: MrrSnapshotsService,
     private readonly auditLogs: AuditLogsService,
   ) {}
@@ -71,6 +73,8 @@ export class BillingJobsService {
         return this.subscriptionBilling.runGenerateDueInvoicesJob();
       case 'send-invoices':
         return this.automaticEmails.sendNewInvoices();
+      case 'exchange-e-invoices':
+        return this.eInvoiceExchange.run();
       case 'send-reminders':
         return this.automaticEmails.sendReminders();
       case 'record-mrr':

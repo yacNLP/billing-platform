@@ -22,7 +22,8 @@ const CONTENT = 'workspace';
 
 /**
  * Everything that a company has in RevenueOps, to leave with it: the tables in
- * JSON, the main ones in CSV too, and the PDF of its invoices and credit notes.
+ * JSON, the main ones in CSV too, the PDF of its invoices and credit notes, and
+ * the electronic versions that it sent.
  * Without passwords, tokens, nor the content of the emails.
  */
 @Injectable()
@@ -95,6 +96,36 @@ export class WorkspaceArchiveService {
       );
     }
 
+    const sentFiles = await this.prisma.eInvoiceFlow.findMany({
+      where: { tenantId, kind: 'DOCUMENT', sentAt: { not: null } },
+      orderBy: { id: 'asc' },
+      select: {
+        id: true,
+        eInvoice: {
+          select: {
+            invoice: { select: { invoiceNumber: true } },
+            creditNote: { select: { creditNoteNumber: true } },
+          },
+        },
+      },
+    });
+
+    for (const { id, eInvoice } of sentFiles) {
+      const number =
+        eInvoice.invoice?.invoiceNumber ??
+        eInvoice.creditNote?.creditNoteNumber ??
+        '';
+      add(`electronic-invoices/${toFileName(number)}-${id}.xml`, () =>
+        once(async () => {
+          const { content } = await this.prisma.eInvoiceFlow.findUniqueOrThrow({
+            where: { id },
+            select: { content: true },
+          });
+          return Buffer.from(content);
+        }),
+      );
+    }
+
     zip.end();
     const day = new Date().toISOString().slice(0, 10);
 
@@ -161,6 +192,16 @@ export class WorkspaceArchiveService {
       disputes: read((args) => prisma.paymentDispute.findMany(args)),
       'automatic-payments': read((args) =>
         prisma.stripeCustomer.findMany(args),
+      ),
+      'electronic-invoices': read((args) =>
+        prisma.eInvoice.findMany({
+          ...args,
+          include: {
+            events: true,
+            // Their files are in the archive, next to it.
+            flows: { omit: { content: true } },
+          },
+        }),
       ),
       'mrr-history': read((args) => prisma.mrrSnapshot.findMany(args)),
       emails: read((args) =>

@@ -16,6 +16,9 @@ import { StripeTestApp } from '../utils/e2e-stripe';
 import { waitFor } from '../utils/e2e-wait';
 
 /** Against the simulator, which is not Stripe. */
+// The schedule runs the jobs of every company of the test database.
+jest.setTimeout(30_000);
+
 describe('Workspace plans e2e', () => {
   let test: StripeTestApp;
   let staff: E2EClient;
@@ -161,9 +164,11 @@ describe('Workspace plans e2e', () => {
         'mark-overdue-invoices',
         'update-past-due-subscriptions',
         'expire-ended-subscriptions',
+        // The law goes on asking for the electronic invoices.
+        'exchange-e-invoices',
         'record-mrr',
       ]);
-      expect(await jobsOf(active)).toHaveLength(9);
+      expect(await jobsOf(active)).toHaveLength(10);
     });
 
     it('warns the owner once, three days before', async () => {

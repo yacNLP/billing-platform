@@ -46,6 +46,22 @@ export function IsCountryCode() {
   );
 }
 
+/** An address in the directory of the platforms: a SIREN, maybe with a suffix. */
+export function IsElectronicAddress() {
+  return applyDecorators(
+    Transform(({ value }: { value: unknown }) =>
+      typeof value === 'string' ? value.trim() || null : value,
+    ),
+    isValid(
+      'isElectronicAddress',
+      (value) =>
+        /^\d{9}[A-Za-z0-9\-_.]{0,116}$/.test(value) &&
+        isSiren(value.slice(0, 9)),
+      '$property must start with a SIREN of 9 digits',
+    ),
+  );
+}
+
 export function isSiren(value: string): boolean {
   if (!/^\d{9}$/.test(value)) {
     return false;

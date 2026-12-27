@@ -114,6 +114,7 @@ export class CustomerPrivacyService {
           email: `${ERASED}-${id}@example.invalid`,
           siren: null,
           vatNumber: null,
+          electronicAddress: null,
           addressLine1: null,
           addressLine2: null,
           postalCode: null,

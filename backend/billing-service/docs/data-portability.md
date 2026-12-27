@@ -20,7 +20,7 @@ Everything here is for the admins of a company, except the export of one's own a
 | `GET /exports/customers` | the customers, in CSV |
 | `GET /exports/invoices` | the invoices, in CSV, with the filters of the list and `from` / `to` (day of issue) |
 | `GET /exports/payments` | the payments, in CSV, with the filters of the list and `from` / `to` (day of payment) |
-| `GET /exports/workspace` | a ZIP of all the data: tables in JSON, the three CSV files, and the PDF of each invoice and credit note. 10 a day at most |
+| `GET /exports/workspace` | a ZIP of all the data: tables in JSON, the three CSV files, the PDF of each invoice and credit note, and the electronic files that were sent. 10 a day at most |
 
 The CSV files follow the language of the user: in French, a semicolon and a decimal comma, which Excel expects. A text that starts like a formula is neutralized. The files are read from the database while they are downloaded, so their size is not limited by the memory. Each export is in the audit log.
 

@@ -21,6 +21,7 @@ import { OnboardingModule } from './onboarding/onboarding.module';
 import { AccountModule } from './account/account.module';
 import { TeamModule } from './team/team.module';
 import { DataExportModule } from './data-export/data-export.module';
+import { EInvoicingModule } from './e-invoicing/e-invoicing.module';
 import { WorkspaceModule } from './workspace/workspace.module';
 import { DemoModule } from './demo/demo.module';
 
@@ -54,6 +55,7 @@ import { WorkspacePlanModule } from './workspace-plan/workspace-plan.module';
     TeamModule,
     AccountModule,
     DataExportModule,
+    EInvoicingModule,
     WorkspaceModule,
     WorkspacePlanModule,
     PlatformModule,

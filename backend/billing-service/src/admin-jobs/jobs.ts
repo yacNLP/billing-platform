@@ -4,7 +4,7 @@
  * date. The current periods are billed before a subscription ends or moves to
  * the next one, and ended subscriptions expire before the renewals. A late
  * payment does not stop billing: only a suspension confirmed by an admin does.
- * The emails and the figures of the day come once everything is billed.
+ * The documents and the figures of the day come once everything is billed.
  */
 export const BILLING_JOBS = [
   'collect-payments',
@@ -14,11 +14,15 @@ export const BILLING_JOBS = [
   'expire-ended-subscriptions',
   'renew-due-subscriptions',
   'send-invoices',
+  'exchange-e-invoices',
   'send-reminders',
   'record-mrr',
 ] as const;
 
-/** Those that stop once the plan of the company at RevenueOps has ended. */
+/**
+ * Those that stop once the plan of the company at RevenueOps has ended. The
+ * electronic invoices go on: the law asks for them.
+ */
 export const JOBS_OF_A_PLAN = [
   'generate-due-invoices',
   'renew-due-subscriptions',

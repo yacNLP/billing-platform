@@ -34,6 +34,7 @@ Business domains:
 - revenue action center
 - analytics
 - online payments on the Stripe account of the company
+- electronic invoices in the format of the French reform, and their exchange with a platform that has the standard API (simulated only)
 - offers, trials and limits of RevenueOps, internal administration and support visits
 
 Frontend integration:
