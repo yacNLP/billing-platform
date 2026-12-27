@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
 import { selectCanMutateBilling } from "@/features/auth/selectors";
@@ -10,6 +11,7 @@ import { PlansList } from "@/features/plans/components/plans-list";
 import { useAppSelector } from "@/store/hooks";
 
 export default function PlansPage() {
+  const { t } = useI18n();
   const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
   const canMutateBilling = useAppSelector(selectCanMutateBilling);
   const { showToast } = useToast();
@@ -24,7 +26,7 @@ export default function PlansPage() {
               onClick={() => setIsCreateDrawerOpen(true)}
               type="button"
             >
-              Create plan
+              {t("Create plan")}
             </button>
           ) : undefined
         }
@@ -32,16 +34,18 @@ export default function PlansPage() {
 
       {canMutateBilling ? (
         <AdminDrawer
-          description="Add a billing plan and attach it to an active product."
+          description={t(
+            "Add a billing plan and attach it to an active product.",
+          )}
           isOpen={isCreateDrawerOpen}
           onClose={() => setIsCreateDrawerOpen(false)}
-          title="Create plan"
+          title={t("Create plan")}
         >
           <CreatePlanForm
             isEmbedded
             onCreated={() => {
               setIsCreateDrawerOpen(false);
-              showToast("Plan created.");
+              showToast(t("Plan created."));
             }}
           />
         </AdminDrawer>

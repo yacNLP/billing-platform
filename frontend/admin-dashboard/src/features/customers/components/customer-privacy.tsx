@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import {
   FormError,
@@ -16,6 +17,7 @@ import { useExport } from "@/features/data-export/use-export";
 
 /** To answer a customer about their personal data. */
 export function CustomerPrivacy({ customer }: { customer: Customer }) {
+  const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const { showToast } = useToast();
   const { isLoading, save } = useExport();
@@ -23,10 +25,12 @@ export function CustomerPrivacy({ customer }: { customer: Customer }) {
   return (
     <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
       <h3 className="text-xl font-semibold tracking-tight text-slate-950">
-        Personal data
+        {t("Personal data")}
       </h3>
       <p className="mt-2 text-sm leading-6 text-slate-600">
-        To answer a customer who asks for their data, or for their erasure.
+        {t(
+          "To answer a customer who asks for their data, or for their erasure.",
+        )}
       </p>
       <div className="mt-5 flex flex-wrap gap-3">
         <button
@@ -40,7 +44,7 @@ export function CustomerPrivacy({ customer }: { customer: Customer }) {
           }
           type="button"
         >
-          {isLoading ? "Exporting..." : "Download their data"}
+          {isLoading ? t("Exporting...") : t("Download their data")}
         </button>
         {customer.anonymizedAt ? null : (
           <button
@@ -48,16 +52,18 @@ export function CustomerPrivacy({ customer }: { customer: Customer }) {
             onClick={() => setIsOpen(true)}
             type="button"
           >
-            Anonymize
+            {t("Anonymize")}
           </button>
         )}
       </div>
 
       <AdminDrawer
-        description="Their name, email, address and identifiers are erased for good. The invoices already issued keep them, since a company has to store its invoices unchanged."
+        description={t(
+          "Their name, email, address and identifiers are erased for good. The invoices already issued keep them, since a company has to store its invoices unchanged.",
+        )}
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
-        title="Anonymize this customer"
+        title={t("Anonymize this customer")}
       >
         <AnonymizeForm
           customer={customer}
@@ -78,25 +84,30 @@ function AnonymizeForm({
   customer: Customer;
   onSaved: (message: string) => void;
 }) {
+  const { t } = useI18n();
   const [email, setEmail] = useState("");
   const [anonymize, { isLoading }] = useAnonymizeCustomerMutation();
   const { errorMessage, handleSubmit } = useFormSubmit(async () => {
     await anonymize({ id: customer.id, email: email.trim() }).unwrap();
-    return "Customer anonymized.";
+    return t("Customer anonymized.");
   }, onSaved);
 
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
       <FormField
         autoComplete="off"
-        hint={`This cannot be undone. Type ${customer.email} to confirm.`}
-        label="Email of the customer"
+        hint={t("This cannot be undone. Type {email} to confirm.", {
+          email: customer.email,
+        })}
+        label={t("Email of the customer")}
         onChange={setEmail}
         required
         value={email}
       />
       <FormError message={errorMessage} />
-      <SubmitButton isLoading={isLoading}>Anonymize for good</SubmitButton>
+      <SubmitButton isLoading={isLoading}>
+        {t("Anonymize for good")}
+      </SubmitButton>
     </form>
   );
 }

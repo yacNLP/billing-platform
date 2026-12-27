@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import {
   FormError,
   FormField,
@@ -18,8 +19,7 @@ import type {
   CreditNoteRequest,
   InvoiceDetails,
 } from "@/features/invoices/types";
-import { getErrorMessage } from "@/lib/api-error";
-import { formatMoney, toMinorUnits } from "@/lib/money";
+import { toMinorUnits } from "@/lib/money";
 
 type CreditNoteFormProps = {
   invoice: InvoiceDetails;
@@ -27,6 +27,7 @@ type CreditNoteFormProps = {
 };
 
 export function CreditNoteForm({ invoice, onSaved }: CreditNoteFormProps) {
+  const { formatMoney, getErrorMessage, t } = useI18n();
   const { currency, id, lines } = invoice;
   const [scope, setScope] = useState<"full" | "partial">("full");
   const [amounts, setAmounts] = useState<Record<number, string>>({});
@@ -43,7 +44,7 @@ export function CreditNoteForm({ invoice, onSaved }: CreditNoteFormProps) {
       : [
           {
             id: 0,
-            label: "Amount",
+            label: t("Amount"),
             left: invoice.amountDue - invoice.amountCredited,
           },
         ];
@@ -68,7 +69,7 @@ export function CreditNoteForm({ invoice, onSaved }: CreditNoteFormProps) {
   );
   const { errorMessage, handleSubmit } = useFormSubmit(async () => {
     if (!request || !preview) {
-      throw new Error("Enter the amounts to credit first.");
+      throw new Error(t("Enter the amounts to credit first."));
     }
 
     const { creditNoteNumber } = await createCreditNote({
@@ -76,7 +77,7 @@ export function CreditNoteForm({ invoice, onSaved }: CreditNoteFormProps) {
       body: { ...request, reason, remainingAfter: preview.remainingAfter },
     }).unwrap();
 
-    return `Credit note ${creditNoteNumber} created.`;
+    return t("Credit note {creditNoteNumber} created.", { creditNoteNumber });
   }, onSaved);
 
   function toRequest(): CreditNoteRequest | null {
@@ -101,15 +102,16 @@ export function CreditNoteForm({ invoice, onSaved }: CreditNoteFormProps) {
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
       <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
-        A credit note cannot be changed or deleted. To correct an invoice,
-        credit it in full, then create the right one for the same period.
+        {t(
+          "A credit note cannot be changed or deleted. To correct an invoice, credit it in full, then create the right one for the same period.",
+        )}
       </p>
       <SelectField
-        label="What to credit"
+        label={t("What to credit")}
         onChange={setScope}
         options={[
-          { label: "All that is left of the invoice", value: "full" },
-          { label: "A part of it", value: "partial" },
+          { label: t("All that is left of the invoice"), value: "full" },
+          { label: t("A part of it"), value: "partial" },
         ]}
         value={scope}
       />
@@ -118,7 +120,11 @@ export function CreditNoteForm({ invoice, onSaved }: CreditNoteFormProps) {
             .filter(({ left }) => left > 0)
             .map((line) => (
               <FormField
-                hint={`${formatMoney(line.left, currency)} left${invoice.amountTax === null ? "" : ", excluding VAT"}`}
+                hint={t("{left} left{suffix}", {
+                  left: formatMoney(line.left, currency),
+                  suffix:
+                    invoice.amountTax === null ? "" : t(", excluding VAT"),
+                })}
                 inputMode="decimal"
                 key={line.id}
                 label={line.label}
@@ -131,11 +137,15 @@ export function CreditNoteForm({ invoice, onSaved }: CreditNoteFormProps) {
             ))
         : null}
       {isInvalid ? (
-        <FormError message="Each amount must be valid, and at most what is left of its line." />
+        <FormError
+          message={t(
+            "Each amount must be valid, and at most what is left of its line.",
+          )}
+        />
       ) : null}
       <FormField
-        hint="Printed on the credit note."
-        label="Reason"
+        hint={t("Printed on the credit note.")}
+        label={t("Reason")}
         maxLength={500}
         onChange={setReason}
         required
@@ -148,23 +158,23 @@ export function CreditNoteForm({ invoice, onSaved }: CreditNoteFormProps) {
         >
           {preview.amountTax !== null ? (
             <Total
-              label="VAT credited"
+              label={t("VAT credited")}
               value={formatMoney(preview.amountTax, currency)}
             />
           ) : null}
           <Total
             isStrong
-            label="Total credited"
+            label={t("Total credited")}
             value={formatMoney(preview.amount, currency)}
           />
           {preview.remainingAfter < 0 ? (
             <Total
-              label="Then to give back to the customer"
+              label={t("Then to give back to the customer")}
               value={formatMoney(-preview.remainingAfter, currency)}
             />
           ) : (
             <Total
-              label="Then still due"
+              label={t("Then still due")}
               value={formatMoney(preview.remainingAfter, currency)}
             />
           )}
@@ -174,11 +184,13 @@ export function CreditNoteForm({ invoice, onSaved }: CreditNoteFormProps) {
         message={
           errorMessage ??
           (previewError
-            ? getErrorMessage(previewError, "Unable to compute the credit.")
+            ? getErrorMessage(previewError, t("Unable to compute the credit."))
             : null)
         }
       />
-      <SubmitButton isLoading={isLoading}>Create credit note</SubmitButton>
+      <SubmitButton isLoading={isLoading}>
+        {t("Create credit note")}
+      </SubmitButton>
     </form>
   );
 }

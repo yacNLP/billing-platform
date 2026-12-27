@@ -4,12 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
+import type { MessageKey } from "@/i18n/create-i18n";
+import { useI18n } from "@/i18n/i18n";
 import { selectAuthSession } from "@/features/auth/selectors";
 import { useAppSelector } from "@/store/hooks";
 
 import { getNavigationForRole, isNavigationItemActive } from "@/lib/navigation";
 
-const navigationGroups = [
+const navigationGroups: { label: MessageKey; itemIds: string[] }[] = [
   {
     label: "Overview",
     itemIds: ["dashboard"],
@@ -48,6 +50,7 @@ const navigationIconMap: Record<string, string> = {
 };
 
 export function Sidebar() {
+  const { t } = useI18n();
   const pathname = usePathname();
   const session = useAppSelector(selectAuthSession);
   const navigationItems = getNavigationForRole(session?.role);
@@ -58,15 +61,15 @@ export function Sidebar() {
     <aside className="w-full rounded-[2rem] border border-slate-800/80 bg-[var(--color-sidebar)] p-3 shadow-[0_24px_80px_rgba(15,23,42,0.18)] lg:p-5 lg:sticky lg:top-6 lg:w-72 lg:self-start">
       <div className="flex items-center justify-between gap-3 rounded-[1.5rem] border border-white/10 bg-white/[0.04] p-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--color-accent)] text-sm font-semibold tracking-tight text-white shadow-[0_12px_30px_rgba(79,70,229,0.32)]">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-accent)] text-sm font-semibold tracking-tight text-white shadow-[0_12px_30px_rgba(79,70,229,0.32)]">
             RO
           </div>
           <div>
             <p className="text-sm font-semibold tracking-tight text-white">
-              RevenueOps
+              {t("RevenueOps")}
             </p>
             <p className="text-xs font-medium uppercase tracking-[0.18em] text-slate-400">
-              Admin console
+              {t("Admin console")}
             </p>
           </div>
         </div>
@@ -77,12 +80,12 @@ export function Sidebar() {
           onClick={() => setIsOpen((current) => !current)}
           type="button"
         >
-          {isOpen ? "Close menu" : "Menu"}
+          {isOpen ? t("Close menu") : t("Menu")}
         </button>
       </div>
 
       <nav
-        aria-label="Admin navigation"
+        aria-label={t("Admin navigation")}
         className={`mt-5 space-y-5 lg:block ${isOpen ? "block" : "hidden"}`}
         id="admin-navigation"
       >
@@ -94,7 +97,7 @@ export function Sidebar() {
           return (
             <div key={group.label}>
               <p className="px-2 text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
-                {group.label}
+                {t(group.label)}
               </p>
               <ul className="mt-2 space-y-1">
                 {items.map((item) => {
@@ -123,7 +126,7 @@ export function Sidebar() {
                         >
                           {navigationIconMap[item.id]}
                         </span>
-                        <span>{item.label}</span>
+                        <span>{t(item.label)}</span>
                       </Link>
                     </li>
                   );

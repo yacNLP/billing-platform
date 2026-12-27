@@ -299,6 +299,27 @@ As a rule:
 
 This is one of the easiest places to create subtle UI bugs, so keep it explicit.
 
+## Languages
+
+The dashboard is in French by default, and in English for the accounts that choose it. The public pages have a button to switch, kept in the `locale` cookie, which the server reads to render the page in the right language. Once signed in, the language of the account wins.
+
+Components are written in English and ask for their translation:
+
+```tsx
+const { formatDate, formatMoney, t } = useI18n();
+
+t("Next renewal on {date}.", { date: formatDate(date) });
+t("{count} customer|{count} customers", { count });
+```
+
+The English text is the key, and `src/i18n/fr.ts` holds the French. A text without its translation does not compile. The API answers in English: `src/i18n/api-messages.ts` translates its messages, and `tests/e2e/i18n.spec.ts` fails when the API can answer a message without a translation. A message that is not known is shown in English, never hidden.
+
+## Accessibility And Small Screens
+
+- Forms open in `AdminDrawer`, which keeps the keyboard focus inside and gives it back when it closes.
+- `tests/e2e/mobile.spec.ts` checks that no page is wider than a phone.
+- Text on a light background uses `text-slate-600` or darker, which is readable enough for WCAG AA.
+
 ## Readable Labels
 
 The dashboard tries not to show raw IDs when a human-readable label is available.
@@ -322,11 +343,13 @@ update-past-due-subscriptions
 expire-ended-subscriptions
 renew-due-subscriptions
 generate-due-invoices
+send-invoices
+send-reminders
 ```
 
 The renewal job starts with a dry run, which an admin confirms. The backend can also run these jobs on a schedule. See the backend README.
 
-After a job runs, the frontend displays the returned summary:
+The API puts the job in a queue and answers a run, which the page follows until it ends. The journal keeps the last runs, with their errors. The summary of a run is:
 
 ```ts
 {
@@ -383,7 +406,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The tests expect the backend to be running on `http://localhost:3000` (`E2E_API_URL`) with development seed data available. The API must run with `EMAIL_MODE=file`, so that the tests can open the links of the emails. They use the seeded users to sign in, and create their own workspace for everything else.
+The tests expect the backend to be running on `http://localhost:3000` (`E2E_API_URL`) with development seed data available. The API must run with `EMAIL_MODE=file`, so that the tests can open the links of the emails. They use the seeded users to sign in, and create their own workspace for everything else. They run in English, with the cookie of `tests/e2e/english.json`; `i18n.spec.ts` covers French.
 
 CI runs them in the `browser` job against a new database, the built API, and the built dashboard.
 

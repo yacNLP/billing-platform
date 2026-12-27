@@ -3,20 +3,17 @@
 import type { FormEvent } from "react";
 import { useState } from "react";
 
+import { resolutionLabels } from "@/features/invoices/regularization-labels";
+import { useI18n } from "@/i18n/i18n";
 import { useToast } from "@/components/admin/toast-provider";
 import {
   useGetInvoiceRegularizationsQuery,
   useResolveInvoiceRegularizationMutation,
 } from "@/features/invoices/invoices-api";
-import type { Invoice, RegularizationResolution } from "@/features/invoices/types";
-import { getErrorMessage } from "@/lib/api-error";
-import { formatDateTime } from "@/lib/formatters";
-
-const resolutionLabels: Record<RegularizationResolution, string> = {
-  KEPT_DUE: "Keep it: the period stays due in full",
-  VOIDED: "Void it: nothing is due for this period",
-  HANDLED_EXTERNALLY: "Refunded or credited outside RevenueOps",
-};
+import type {
+  Invoice,
+  RegularizationResolution,
+} from "@/features/invoices/types";
 
 type InvoiceRegularizationPanelProps = {
   canMutateBilling: boolean;
@@ -28,6 +25,7 @@ export function InvoiceRegularizationPanel({
   canMutateBilling,
   invoice,
 }: InvoiceRegularizationPanelProps) {
+  const { formatDateTime, getErrorMessage, t } = useI18n();
   const { showToast } = useToast();
   const { data } = useGetInvoiceRegularizationsQuery(invoice.id);
   const [resolve, { isLoading }] = useResolveInvoiceRegularizationMutation();
@@ -58,30 +56,36 @@ export function InvoiceRegularizationPanel({
         resolution: formData.get("resolution") as RegularizationResolution,
         note: String(formData.get("note")).trim(),
       }).unwrap();
-      showToast("Decision recorded.");
+      showToast(t("Decision recorded."));
     } catch (error) {
-      setErrorMessage(getErrorMessage(error, "Unable to record the decision."));
+      setErrorMessage(
+        getErrorMessage(error, t("Unable to record the decision.")),
+      );
     }
   }
 
   return (
     <section className="rounded-[1.5rem] border border-violet-200 bg-violet-50 p-4 sm:p-6">
       <h3 className="text-xl font-semibold tracking-tight text-violet-950">
-        Regularization
+        {t("Regularization")}
       </h3>
       <p className="mt-2 text-sm leading-6 text-violet-900">
-        This invoice covers a period that starts while the service of
-        subscription #{invoice.subscriptionId} was suspended.
+        {t(
+          "This invoice covers a period that starts while the service of subscription #{subscriptionId} was suspended.",
+          { subscriptionId: invoice.subscriptionId },
+        )}
       </p>
 
       <ul className="mt-4 space-y-2 text-sm text-violet-950">
         {data.map((item) => (
           <li key={item.id}>
             <p className="font-semibold">
-              Suspended {formatDateTime(item.suspension.suspendedAt)} ·{" "}
+              {t("Suspended {suspendedAt} ·", {
+                suspendedAt: formatDateTime(item.suspension.suspendedAt),
+              })}{" "}
               {item.resolution
-                ? resolutionLabels[item.resolution]
-                : "Waiting for a decision"}
+                ? t(resolutionLabels[item.resolution])
+                : t("Waiting for a decision")}
             </p>
             {item.note ? <p>{item.note}</p> : null}
           </li>
@@ -91,7 +95,7 @@ export function InvoiceRegularizationPanel({
       {isPending && canMutateBilling ? (
         <form className="mt-4 space-y-3" onSubmit={handleSubmit}>
           <fieldset className="space-y-2 text-sm text-violet-950">
-            <legend className="font-medium">Decision</legend>
+            <legend className="font-medium">{t("Decision")}</legend>
             {resolutions.map((resolution) => (
               <label className="flex items-center gap-3" key={resolution}>
                 <input
@@ -101,12 +105,12 @@ export function InvoiceRegularizationPanel({
                   type="radio"
                   value={resolution}
                 />
-                {resolutionLabels[resolution]}
+                {t(resolutionLabels[resolution])}
               </label>
             ))}
           </fieldset>
           <label className="block space-y-1.5 text-sm font-medium text-violet-950">
-            <span>Reason, kept in the history</span>
+            <span>{t("Reason, kept in the history")}</span>
             <textarea
               className="w-full rounded-xl border border-violet-200 bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-violet-400"
               disabled={isLoading}
@@ -126,7 +130,7 @@ export function InvoiceRegularizationPanel({
             disabled={isLoading}
             type="submit"
           >
-            {isLoading ? "Saving..." : "Record decision"}
+            {isLoading ? t("Saving...") : t("Record decision")}
           </button>
         </form>
       ) : null}

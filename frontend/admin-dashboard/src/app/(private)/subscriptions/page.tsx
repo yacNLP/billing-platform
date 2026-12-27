@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
 import { selectCanMutateBilling } from "@/features/auth/selectors";
@@ -10,6 +11,7 @@ import { SubscriptionsList } from "@/features/subscriptions/components/subscript
 import { useAppSelector } from "@/store/hooks";
 
 export default function SubscriptionsPage() {
+  const { t } = useI18n();
   const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
   const canMutateBilling = useAppSelector(selectCanMutateBilling);
   const { showToast } = useToast();
@@ -24,7 +26,7 @@ export default function SubscriptionsPage() {
               onClick={() => setIsCreateDrawerOpen(true)}
               type="button"
             >
-              Create subscription
+              {t("Create subscription")}
             </button>
           ) : undefined
         }
@@ -32,16 +34,18 @@ export default function SubscriptionsPage() {
 
       {canMutateBilling ? (
         <AdminDrawer
-          description="Choose the customer, product, and plan before confirming the subscription."
+          description={t(
+            "Choose the customer, product, and plan before confirming the subscription.",
+          )}
           isOpen={isCreateDrawerOpen}
           onClose={() => setIsCreateDrawerOpen(false)}
-          title="Create subscription"
+          title={t("Create subscription")}
         >
           <CreateSubscriptionForm
             isEmbedded
             onCreated={() => {
               setIsCreateDrawerOpen(false);
-              showToast("Subscription created.");
+              showToast(t("Subscription created."));
             }}
           />
         </AdminDrawer>

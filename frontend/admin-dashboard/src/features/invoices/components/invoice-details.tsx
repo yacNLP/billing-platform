@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
 import { selectCanMutateBilling } from "@/features/auth/selectors";
@@ -24,19 +25,14 @@ import {
   useMarkInvoiceVoidMutation,
   useSendInvoiceEmailMutation,
 } from "@/features/invoices/invoices-api";
-import { getBalance, getRemainingAmount } from "@/features/invoices/remaining-amount";
+import {
+  getBalance,
+  getRemainingAmount,
+} from "@/features/invoices/remaining-amount";
 import { usePdfDownload } from "@/features/invoices/use-pdf-download";
 import { CreatePaymentForm } from "@/features/payments/components/create-payment-form";
 import { useAppSelector } from "@/store/hooks";
 import { formatSubscriptionPricing } from "@/features/subscriptions/pricing";
-import { getErrorMessage } from "@/lib/api-error";
-import { formatMoney } from "@/lib/money";
-
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-});
 
 const statusClassNameMap: Record<InvoiceStatus, string> = {
   ISSUED:
@@ -52,6 +48,8 @@ type InvoiceDetailsProps = {
 };
 
 export function InvoiceDetails({ id }: InvoiceDetailsProps) {
+  const i18n = useI18n();
+  const { formatDate, formatMoney, getErrorMessage, t } = i18n;
   const canMutateBilling = useAppSelector(selectCanMutateBilling);
   const { showToast } = useToast();
   const { data, error, isLoading } = useGetInvoiceByIdQuery(id);
@@ -84,22 +82,28 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
 
       if (provider === "noop") {
         showToast(
-          "Email delivery is disabled on this server. Nothing was sent.",
+          t("Email delivery is disabled on this server. Nothing was sent."),
           "error",
         );
       } else if (status === "SENT") {
-        showToast(`Invoice email sent to ${recipient}.`);
+        showToast(t("Invoice email sent to {recipient}.", { recipient }));
       } else if (status === "PENDING") {
         showToast(
-          `The email to ${recipient} could not be sent yet. It will be sent again automatically.`,
+          t(
+            "The email to {recipient} could not be sent yet. It will be sent again automatically.",
+            { recipient },
+          ),
           "error",
         );
       } else {
-        showToast(`The email to ${recipient} was refused.`, "error");
+        showToast(
+          t("The email to {recipient} was refused.", { recipient }),
+          "error",
+        );
       }
     } catch (error) {
       showToast(
-        getErrorMessage(error, "Unable to send invoice email."),
+        getErrorMessage(error, t("Unable to send invoice email.")),
         "error",
       );
     }
@@ -121,39 +125,53 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
     try {
       if (actionMode === "paid") {
         await markInvoicePaid(id).unwrap();
-        showToast("Invoice marked as paid.");
+        showToast(t("Invoice marked as paid."));
       } else if (actionMode === "void") {
         await markInvoiceVoid(id).unwrap();
-        showToast("Invoice voided, with a credit note.");
+        showToast(t("Invoice voided, with a credit note."));
       } else {
         await markInvoiceOverdue(id).unwrap();
-        showToast("Invoice marked as overdue.");
+        showToast(t("Invoice marked as overdue."));
       }
 
       setActionMode(null);
     } catch (error) {
       setErrorMessage(
-        getErrorMessage(error, "Unable to update invoice status."),
+        getErrorMessage(error, t("Unable to update invoice status.")),
       );
     }
   }
 
   if (isLoading) {
-    return <StatePanel title="Invoice details" message="Loading invoice..." />;
+    return (
+      <StatePanel
+        title={t("Invoice details")}
+        message={t("Loading invoice...")}
+      />
+    );
   }
 
   if (error) {
     return (
-      <StatePanel title="Invoice details" message="Unable to load invoice." />
+      <StatePanel
+        title={t("Invoice details")}
+        message={t("Unable to load invoice.")}
+      />
     );
   }
 
   if (!data) {
-    return <StatePanel title="Invoice details" message="Invoice not found." />;
+    return (
+      <StatePanel
+        title={t("Invoice details")}
+        message={t("Invoice not found.")}
+      />
+    );
   }
 
   const balance = getBalance(data);
-  const isCreditable = data.status !== "VOID" && data.amountCredited < data.amountDue;
+  const isCreditable =
+    data.status !== "VOID" && data.amountCredited < data.amountDue;
   const canMarkPaid = data.status === "ISSUED" || data.status === "OVERDUE";
   const canVoid = data.status === "ISSUED";
   const canMarkOverdue = data.status === "ISSUED";
@@ -161,29 +179,33 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
     canMarkPaid || canVoid || canMarkOverdue || isCreditable || balance < 0;
   const { customer, subscription } = data;
   const customerLabel = `${customer.name} · ${customer.email}`;
-  const subscriptionLabel = `Subscription #${subscription.id} · ${subscription.plan.name} · ${formatSubscriptionPricing(subscription)}`;
+  const subscriptionLabel = t("Subscription #{id} · {name} · {subscription}", {
+    id: subscription.id,
+    name: subscription.plan.name,
+    subscription: formatSubscriptionPricing(subscription, i18n),
+  });
   const remainingAmount = getRemainingAmount(data);
   const amountDueLabel = formatMoney(data.amountDue, data.currency);
   const amountPaidLabel = formatMoney(data.amountPaid, data.currency);
   const remainingAmountLabel = formatMoney(remainingAmount, data.currency);
-  const periodStartLabel = dateFormatter.format(new Date(data.periodStart));
-  const periodEndLabel = dateFormatter.format(new Date(data.periodEnd));
+  const periodStartLabel = formatDate(data.periodStart);
+  const periodEndLabel = formatDate(data.periodEnd);
   const billingPeriodLabel = `${periodStartLabel} → ${periodEndLabel}`;
-  const dueDateLabel = dateFormatter.format(new Date(data.dueAt));
+  const dueDateLabel = formatDate(data.dueAt);
 
   return (
     <main className="pb-8 pt-2">
       <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <div className="space-y-3">
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
-            Invoices
+            {t("Invoices")}
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
               {data.invoiceNumber}
             </h2>
             <span className={statusClassNameMap[data.status]}>
-              {data.status}
+              {t(data.status)}
             </span>
           </div>
           <p className="text-base leading-7 text-slate-600">
@@ -191,45 +213,51 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
           </p>
         </div>
 
-        <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.75fr)]">
+        <div className="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.75fr)]">
           <div className="space-y-6">
             <DetailSection
-              description="Customer, subscription, and invoice identity."
-              title="Invoice overview"
+              description={t("Customer, subscription, and invoice identity.")}
+              title={t("Invoice overview")}
             >
-              <DetailItem label="Invoice number" value={data.invoiceNumber} />
-              <DetailItem label="Customer" value={customerLabel} />
-              <DetailItem label="Subscription" value={subscriptionLabel} />
-              <DetailItem label="Billing period" value={billingPeriodLabel} />
               <DetailItem
-                label="Issued"
-                value={dateFormatter.format(new Date(data.issuedAt))}
+                label={t("Invoice number")}
+                value={data.invoiceNumber}
+              />
+              <DetailItem label={t("Customer")} value={customerLabel} />
+              <DetailItem label={t("Subscription")} value={subscriptionLabel} />
+              <DetailItem
+                label={t("Billing period")}
+                value={billingPeriodLabel}
+              />
+              <DetailItem
+                label={t("Issued")}
+                value={formatDate(data.issuedAt)}
               />
             </DetailSection>
 
             <DetailSection
-              description="Collection position for this invoice."
-              title="Payment position"
+              description={t("Collection position for this invoice.")}
+              title={t("Payment position")}
             >
-              <DetailItem label="Amount due" value={amountDueLabel} />
+              <DetailItem label={t("Amount due")} value={amountDueLabel} />
               {data.amountCredited > 0 ? (
                 <DetailItem
-                  label="Amount credited"
+                  label={t("Amount credited")}
                   value={formatMoney(data.amountCredited, data.currency)}
                 />
               ) : null}
-              <DetailItem label="Amount paid" value={amountPaidLabel} />
+              <DetailItem label={t("Amount paid")} value={amountPaidLabel} />
               <DetailItem
-                label="Remaining amount"
+                label={t("Remaining amount")}
                 value={remainingAmountLabel}
               />
               {balance < 0 ? (
                 <DetailItem
-                  label="To give back to the customer"
+                  label={t("To give back to the customer")}
                   value={formatMoney(-balance, data.currency)}
                 />
               ) : null}
-              <DetailItem label="Due date" value={dueDateLabel} />
+              <DetailItem label={t("Due date")} value={dueDateLabel} />
             </DetailSection>
 
             <InvoiceLines invoice={data} />
@@ -248,46 +276,46 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
             />
 
             <DetailSection
-              description="Current invoice state and lifecycle timestamps."
-              title="Status & lifecycle"
+              description={t("Current invoice state and lifecycle timestamps.")}
+              title={t("Status & lifecycle")}
             >
               <DetailItem
-                label="Current status"
+                label={t("Current status")}
                 value={
                   <span className={statusClassNameMap[data.status]}>
-                    {data.status}
+                    {t(data.status)}
                   </span>
                 }
               />
               {data.paidAt ? (
                 <DetailItem
-                  label="Paid at"
-                  value={dateFormatter.format(new Date(data.paidAt))}
+                  label={t("Paid at")}
+                  value={formatDate(data.paidAt)}
                 />
               ) : null}
               {data.voidedAt ? (
                 <DetailItem
-                  label="Voided at"
-                  value={dateFormatter.format(new Date(data.voidedAt))}
+                  label={t("Voided at")}
+                  value={formatDate(data.voidedAt)}
                 />
               ) : null}
               <DetailItem
-                label="Created"
-                value={dateFormatter.format(new Date(data.createdAt))}
+                label={t("Created")}
+                value={formatDate(data.createdAt)}
               />
               <DetailItem
-                label="Updated"
-                value={dateFormatter.format(new Date(data.updatedAt))}
+                label={t("Updated")}
+                value={formatDate(data.updatedAt)}
               />
             </DetailSection>
 
             <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
               <div className="space-y-2">
                 <h3 className="text-xl font-semibold tracking-tight text-slate-950">
-                  Invoice document
+                  {t("Invoice document")}
                 </h3>
                 <p className="text-sm leading-6 text-slate-600">
-                  The PDF is kept as it was issued.
+                  {t("The PDF is kept as it was issued.")}
                 </p>
               </div>
 
@@ -295,10 +323,12 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                 <button
                   className="rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm font-medium text-slate-800 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                   disabled={isDownloadingPdf}
-                  onClick={() => download(`/invoices/${id}/pdf`, data.invoiceNumber)}
+                  onClick={() =>
+                    download(`/invoices/${id}/pdf`, data.invoiceNumber)
+                  }
                   type="button"
                 >
-                  {isDownloadingPdf ? "Downloading..." : "Download PDF"}
+                  {isDownloadingPdf ? t("Downloading...") : t("Download PDF")}
                 </button>
                 {canMutateBilling ? (
                   <button
@@ -307,7 +337,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                     onClick={handleSendInvoiceEmail}
                     type="button"
                   >
-                    {isSendingEmail ? "Sending..." : "Send invoice email"}
+                    {isSendingEmail ? t("Sending...") : t("Send invoice email")}
                   </button>
                 ) : null}
               </div>
@@ -318,10 +348,12 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
               <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
                 <div className="space-y-2">
                   <h3 className="text-xl font-semibold tracking-tight text-slate-950">
-                    Invoice operations
+                    {t("Invoice operations")}
                   </h3>
                   <p className="text-sm leading-6 text-slate-600">
-                    An issued invoice never changes: a credit note corrects it.
+                    {t(
+                      "An issued invoice never changes: a credit note corrects it.",
+                    )}
                   </p>
                 </div>
 
@@ -335,10 +367,17 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                   <div className="mt-5">
                     <p className="text-sm leading-6 text-slate-600">
                       {actionMode === "paid"
-                        ? `This records a payment of ${remainingAmountLabel}, received today.`
+                        ? t(
+                            "This records a payment of {remainingAmountLabel}, received today.",
+                            { remainingAmountLabel },
+                          )
                         : actionMode === "void"
-                          ? "This creates a credit note for the whole invoice. It cannot be undone."
-                          : "This will move the invoice to overdue if the backend considers it past due."}
+                          ? t(
+                              "This creates a credit note for the whole invoice. It cannot be undone.",
+                            )
+                          : t(
+                              "This will move the invoice to overdue if the backend considers it past due.",
+                            )}
                     </p>
 
                     <div className="mt-4 flex flex-col gap-3 sm:flex-row">
@@ -348,7 +387,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                         onClick={handleInvoiceAction}
                         type="button"
                       >
-                        {isSubmittingAction ? "Saving..." : "Confirm"}
+                        {isSubmittingAction ? t("Saving...") : t("Confirm")}
                       </button>
 
                       <button
@@ -357,7 +396,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                         onClick={() => setActionMode(null)}
                         type="button"
                       >
-                        Cancel
+                        {t("Cancel")}
                       </button>
                     </div>
                   </div>
@@ -365,17 +404,17 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                   <div className="mt-5 flex flex-col gap-3">
                     {canMarkPaid ? (
                       <OperationButton onClick={() => setOpenForm("payment")}>
-                        Record payment
+                        {t("Record payment")}
                       </OperationButton>
                     ) : null}
                     {balance < 0 ? (
                       <OperationButton onClick={() => setOpenForm("refund")}>
-                        Record refund
+                        {t("Record refund")}
                       </OperationButton>
                     ) : null}
                     {isCreditable ? (
                       <OperationButton onClick={() => setOpenForm("credit")}>
-                        Create credit note
+                        {t("Create credit note")}
                       </OperationButton>
                     ) : null}
                     {canMarkPaid ? (
@@ -385,7 +424,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                         onClick={() => setActionMode("paid")}
                         type="button"
                       >
-                        Mark paid
+                        {t("Mark paid")}
                       </button>
                     ) : null}
 
@@ -396,7 +435,7 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                         onClick={() => setActionMode("void")}
                         type="button"
                       >
-                        Void
+                        {t("Void")}
                       </button>
                     ) : null}
 
@@ -407,14 +446,15 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
                         onClick={() => setActionMode("overdue")}
                         type="button"
                       >
-                        Mark overdue
+                        {t("Mark overdue")}
                       </button>
                     ) : null}
                   </div>
                 ) : (
                   <p className="mt-5 text-sm leading-6 text-slate-600">
-                    No invoice operations are currently available for this
-                    status.
+                    {t(
+                      "No invoice operations are currently available for this status.",
+                    )}
                   </p>
                 )}
               </section>
@@ -428,16 +468,16 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
         onClose={() => setOpenForm(null)}
         title={
           openForm === "payment"
-            ? "Record payment"
+            ? t("Record payment")
             : openForm === "refund"
-              ? "Record refund"
-              : "Create credit note"
+              ? t("Record refund")
+              : t("Create credit note")
         }
       >
         {openForm === "payment" ? (
           <CreatePaymentForm
             initialInvoice={data}
-            onCreated={() => handleSaved("Payment recorded.")}
+            onCreated={() => handleSaved(t("Payment recorded."))}
           />
         ) : openForm === "refund" ? (
           <RefundForm invoice={data} onSaved={handleSaved} />
@@ -452,8 +492,8 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
           onClose={() => setCanceledMoney(null)}
           title={
             canceledMoney.type === "payment"
-              ? "Cancel a payment"
-              : "Cancel a refund"
+              ? t("Cancel a payment")
+              : t("Cancel a refund")
           }
         >
           <CancelMoneyForm
@@ -516,8 +556,8 @@ type DetailItemProps = {
 function DetailItem({ label, value }: DetailItemProps) {
   return (
     <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-      <dt className="text-sm font-medium text-slate-500">{label}</dt>
-      <dd className="text-sm font-semibold text-slate-950 sm:text-right">
+      <dt className="text-sm font-medium text-slate-600">{label}</dt>
+      <dd className="break-words text-sm font-semibold text-slate-950 sm:text-right">
         {value}
       </dd>
     </div>
@@ -530,12 +570,13 @@ type StatePanelProps = {
 };
 
 function StatePanel({ title, message }: StatePanelProps) {
+  const { t } = useI18n();
   return (
     <main className="pb-8 pt-2">
       <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <div className="space-y-3">
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
-            Invoices
+            {t("Invoices")}
           </p>
           <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
             {title}

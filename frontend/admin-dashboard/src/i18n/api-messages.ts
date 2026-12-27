@@ -1,0 +1,417 @@
+/**
+ * The French of what the API answers in English. A message that is not here is
+ * shown in English: a test reads the sources of the API to find those.
+ */
+const messages: Record<string, string> = {
+  "A CSV file is required": "Un fichier CSV est nécessaire",
+  "A confirmed period could not be billed":
+    "Une période confirmée n'a pas pu être facturée",
+  "A failed payment cannot exceed what remains due":
+    "Un paiement échoué ne peut pas dépasser le reste à payer",
+  "A later invoice overlaps the cycle that would start at this date. Void it first.":
+    "Une facture plus récente chevauche le cycle qui commencerait à cette date. Annulez-la d'abord.",
+  "A line cannot be credited beyond what is left of it":
+    "Un avoir ne peut pas dépasser ce qu'il reste d'une ligne",
+  "A line does not belong to the invoice":
+    "Une ligne n'appartient pas à la facture",
+  "A line is credited twice": "Une ligne figure deux fois dans l'avoir",
+  "A numeric value is out of range": "Un nombre est trop grand",
+  "A refund cannot exceed what is left of the payment":
+    "Un remboursement ne peut pas dépasser ce qu'il reste du paiement",
+  "A suspended subscription can only be canceled immediately":
+    "Un abonnement suspendu ne peut être résilié qu'immédiatement",
+  "A valid VAT number is needed to bill the VAT, like FR40303265045":
+    "Un numéro de TVA valide, comme FR40303265045, est nécessaire pour facturer la TVA",
+  "A void invoice already exists for exactly this period. Confirm the resumption with another time.":
+    "Une facture annulée existe déjà pour cette même période. Confirmez la reprise à une autre heure.",
+  "An email was just sent. Wait a minute before asking for another one.":
+    "Un e-mail vient de partir. Attendez une minute avant d'en demander un autre.",
+  "An ended subscription cannot be kept":
+    "Un abonnement terminé ne peut pas être conservé",
+  "An ended subscription cannot be renewed. Create a new one.":
+    "Un abonnement terminé ne se renouvelle pas. Créez-en un nouveau.",
+  "An invoice cannot be credited beyond its total":
+    "Les avoirs ne peuvent pas dépasser le total de la facture",
+  "An invoice cannot be dated in the future":
+    "Une facture ne peut pas être datée dans le futur",
+  "An invoice needs at least one line":
+    "Une facture a besoin d'au moins une ligne",
+  "An invoice with a recorded payment cannot be voided":
+    "Une facture qui a un paiement ne peut pas être annulée",
+  "At least one admin is required": "Il faut au moins un administrateur",
+  "Cannot create a payment for a void invoice":
+    "Une facture annulée ne peut pas recevoir de paiement",
+  "Cannot create a payment for an already paid invoice":
+    "Cette facture est déjà payée",
+  "Choose the VAT regime of the company before a rate":
+    "Choisissez le régime de TVA de l'entreprise avant un taux",
+  "Choose the lines to credit instead of an amount":
+    "Choisissez les lignes de l'avoir plutôt qu'un montant",
+  "Code already exists": "Ce code existe déjà",
+  "Customer already has a live subscription to this product":
+    "Le client a déjà un abonnement en cours à ce produit",
+  "Customer already has an active subscription to this product":
+    "Le client a déjà un abonnement actif à ce produit",
+  "Customer cannot be deleted because it has subscriptions or invoices":
+    "Ce client a des abonnements ou des factures : il ne peut pas être supprimé",
+  "Customer has a past due or suspended subscription to this product. Confirm its replacement first.":
+    "Le client a un abonnement impayé ou suspendu à ce produit. Confirmez d'abord son remplacement.",
+  "Email already exists": "Cet e-mail existe déjà",
+  "Email already registered": "Cet e-mail a déjà un compte",
+  "Email given up": "L'envoi de l'e-mail a été abandonné",
+  "End the subscriptions of the customer first":
+    "Mettez d'abord fin aux abonnements du client",
+  "Handle the invoices issued during the suspension before confirming the resumption":
+    "Traitez les factures émises pendant la suspension avant de confirmer la reprise",
+  "Invalid billing period": "Période de facturation invalide",
+  "Invalid credentials": "E-mail ou mot de passe incorrect",
+  "Invalid customerId": "Client invalide",
+  "Invalid customerId or planId": "Client ou offre invalide",
+  "Invalid link": "Lien invalide",
+  "Invalid or expired invitation": "Invitation invalide ou expirée",
+  "Invalid or inactive planId": "Offre invalide ou inactive",
+  "Invalid or inactive productId": "Produit invalide ou inactif",
+  "Invalid paymentId": "Paiement invalide",
+  "Invalid periodStart, periodEnd, dueAt, or issuedAt": "Dates invalides",
+  "Invalid startDate": "Date de début invalide",
+  "Invalid subscriptionId": "Abonnement invalide",
+  "Invoice period overlaps an existing invoice for this subscription":
+    "La période chevauche une facture existante de cet abonnement",
+  "Only a change that already took effect can be confirmed":
+    "Seul un changement qui a déjà eu lieu peut être confirmé",
+  "Only a paid invoice can be refunded or credited outside RevenueOps":
+    "Seule une facture payée peut être remboursée ou créditée hors de RevenueOps",
+  "Only a successful payment that is not canceled yet can be canceled":
+    "Seul un paiement réussi et pas encore annulé peut être annulé",
+  "Only an unpaid invoice can be voided":
+    "Seule une facture impayée peut être annulée",
+  "Only issued invoices can be marked as overdue":
+    "Seule une facture émise peut être marquée en retard",
+  "Only issued invoices can be voided":
+    "Seule une facture émise peut être annulée",
+  "Only issued or overdue invoices can be marked as paid":
+    "Seule une facture émise ou en retard peut être marquée payée",
+  "Only past-due invoices can be marked as overdue":
+    "L'échéance de cette facture n'est pas encore passée",
+  "Payment currency must match invoice currency":
+    "Le paiement doit être dans la devise de la facture",
+  "Plan not found": "Offre introuvable",
+  "Product cannot be deleted because it has associated plans":
+    "Ce produit a des offres : il ne peut pas être supprimé",
+  "Product name already exists": "Un produit porte déjà ce nom",
+  "Product not found": "Produit introuvable",
+  "Resource already exists": "Cet élément existe déjà",
+  "Resource is referenced by other data":
+    "D'autres données utilisent cet élément",
+  "Resource not found": "Élément introuvable",
+  "Sample data can only be loaded into an empty workspace":
+    "Les données d'exemple ne se chargent que dans un espace vide",
+  "Send either lines or amountDue": "Indiquez des lignes ou un montant",
+  "Send lines instead of amountDue, to compute the VAT":
+    "Indiquez des lignes plutôt qu'un montant, pour calculer la TVA",
+  "Settle the invoices of the customer first, and give back what they paid in excess":
+    "Réglez d'abord les factures du client, et rendez ce qu'il a payé en trop",
+  "Subscription was updated by another operation. Reload it and try again.":
+    "L'abonnement vient d'être modifié. Rechargez-le et réessayez.",
+  "The balance of the invoice changed. Reload it and try again.":
+    "Le solde de la facture vient de changer. Rechargez-la et réessayez.",
+  "The consequences changed since the preview. Review them again before confirming.":
+    "Les conséquences ont changé depuis l'aperçu. Vérifiez-les à nouveau avant de confirmer.",
+  "The currency cannot change while the workspace has plans in another one":
+    "La devise ne peut pas changer tant que des offres en utilisent une autre",
+  "The current password is not correct": "Le mot de passe actuel est incorrect",
+  "The email does not match the customer to anonymize":
+    "Cet e-mail n'est pas celui du client à anonymiser",
+  "The file is empty": "Le fichier est vide",
+  "The last period of this subscription is over. Create a new one.":
+    "La dernière période de cet abonnement est terminée. Créez-en un nouveau.",
+  "The name does not match the workspace to close":
+    "Ce nom n'est pas celui de l'espace à fermer",
+  "The resumption cannot be earlier than the suspension":
+    "La reprise ne peut pas précéder la suspension",
+  "The reverse charge needs the VAT number of another EU country":
+    "L'autoliquidation demande le numéro de TVA d'un autre pays de l'UE",
+  "The service was suspended when this period starts, so it cannot be billed":
+    "Le service était suspendu au début de cette période : elle ne peut pas être facturée",
+  "The suspension cannot start before the end of the previous one":
+    "La suspension ne peut pas commencer avant la fin de la précédente",
+  "The suspension cannot start before the subscription":
+    "La suspension ne peut pas commencer avant l'abonnement",
+  "The total of the invoice is too large":
+    "Le total de la facture est trop élevé",
+  "This customer was anonymized": "Ce client a été anonymisé",
+  "This invitation was just sent. Wait a minute before sending it again.":
+    "Cette invitation vient de partir. Attendez une minute avant de la renvoyer.",
+  "This invoice has no lines": "Cette facture n'a pas de lignes",
+  "This invoice has no regularization waiting for a decision":
+    "Cette facture n'a pas de régularisation en attente",
+  "This invoice has no such refund, or it is already canceled":
+    "Ce remboursement n'existe pas, ou est déjà annulé",
+  "This invoice is already credited in full":
+    "Cette facture a déjà un avoir total",
+  "This invoice is void": "Cette facture est annulée",
+  "This is already your email address": "C'est déjà votre adresse e-mail",
+  "This money was already given back: cancel the refund first":
+    "Cet argent a déjà été rendu : annulez d'abord le remboursement",
+  "This person is already invited": "Cette personne est déjà invitée",
+  "This subscription was replaced by a newer one. Cancel it or keep it first.":
+    "Un abonnement plus récent a remplacé celui-ci. Résiliez-le ou conservez-le d'abord.",
+  "This subscription was set not to renew and ended before this date":
+    "Cet abonnement, sans renouvellement, était terminé avant cette date",
+  "This workspace is closed": "Cet espace est fermé",
+  "Too many periods are not billed yet. Run the billing catch-up first.":
+    "Trop de périodes ne sont pas encore facturées. Lancez d'abord le rattrapage.",
+  "Two columns have the same meaning": "Deux colonnes ont le même sens",
+  "Unable to send email": "Impossible d'envoyer l'e-mail",
+  "Verify your email address first": "Vérifiez d'abord votre adresse e-mail",
+  "You cannot delete yourself": "Vous ne pouvez pas vous supprimer",
+  "dueAt must be greater than or equal to issuedAt":
+    "L'échéance ne peut pas précéder l'émission",
+  "periodEnd must be after periodStart":
+    "La fin de la période doit suivre son début",
+  "code must be UPPER_SNAKE_CASE like PRO_MONTHLY":
+    "Le code s'écrit en majuscules, comme PRO_MONTHLY",
+  "ThrottlerException: Too Many Requests":
+    "Trop de tentatives. Réessayez dans une minute.",
+  "Internal server error": "Une erreur est survenue. Réessayez plus tard.",
+  "Forbidden resource": "Vous n'avez pas le droit de faire cela",
+  // The steps of the onboarding.
+  "Complete billing settings": "Compléter les paramètres de facturation",
+  "Create your first customer": "Créer votre premier client",
+  "Create your first product": "Créer votre premier produit",
+  "Create your first plan": "Créer votre première offre",
+  "Create your first subscription": "Créer votre premier abonnement",
+  "Create your first invoice": "Créer votre première facture",
+  // The action center.
+  "Review invoice and collect payment":
+    "Vérifier la facture et obtenir le paiement",
+  "Cancel it, or keep it if it still runs":
+    "Le résilier, ou le conserver s'il est toujours en service",
+  "Suspend the service, then confirm the effective date here":
+    "Suspendre le service, puis confirmer la date ici",
+  "Review subscription billing status": "Vérifier la facturation",
+  "Void it, keep it due, or record its refund":
+    "L'annuler, la conserver, ou indiquer son remboursement",
+  "Resume the service, then confirm the effective date here":
+    "Rétablir le service, puis confirmer la date ici",
+  "Give the money back, then record the refund":
+    "Rendre l'argent, puis enregistrer le remboursement",
+  "Review the renewal preview in Admin Jobs, then confirm the catch-up":
+    "Vérifier la simulation dans « Traitements », puis confirmer le rattrapage",
+  "The job stopped before the end.": "Le traitement s'est arrêté avant la fin.",
+  "Run the job again in Admin Jobs": "Le relancer dans « Traitements »",
+  "Review failed payment and follow up with customer":
+    "Vérifier le paiement et contacter le client",
+};
+
+/** $1 and $2 are the parts that vary. */
+const patterns: [RegExp, string][] = [
+  [
+    /^A file can have (\d+) customers at most$/,
+    "Un fichier contient $1 clients au plus",
+  ],
+  [
+    /^A subscription with status (\w+) cannot be resumed$/,
+    "Cet abonnement ne peut pas reprendre (état : $1)",
+  ],
+  [
+    /^A subscription with status (\w+) cannot be suspended$/,
+    "Cet abonnement ne peut pas être suspendu (état : $1)",
+  ],
+  [
+    /^A workspace can be exported (\d+) times in 24 hours$/,
+    "Un espace s'exporte $1 fois par 24 heures au plus",
+  ],
+  [
+    /^A workspace can have (\d+) pending invitations at most$/,
+    "Un espace a $1 invitations en attente au plus",
+  ],
+  [/^Credit note with id=(\d+) not found$/, "Avoir n° $1 introuvable"],
+  [/^Customer (?:with id )?(\d+) not found$/, "Client n° $1 introuvable"],
+  [/^Invitation with id=(\d+) not found$/, "Invitation n° $1 introuvable"],
+  [/^Invoice with id=(\d+) not found$/, "Facture n° $1 introuvable"],
+  [/^Job run with id=(\d+) not found$/, "Traitement n° $1 introuvable"],
+  [/^Payment with id=(\d+) not found$/, "Paiement n° $1 introuvable"],
+  [/^Plan with id=(\d+) not found$/, "Offre n° $1 introuvable"],
+  [/^Session with id=(\d+) not found$/, "Session n° $1 introuvable"],
+  [/^Subscription with id=(\d+) not found$/, "Abonnement n° $1 introuvable"],
+  [/^Team member with id=(\d+) not found$/, "Membre n° $1 introuvable"],
+  [
+    /^Needed to choose a VAT regime: (.+)$/,
+    "Nécessaire pour choisir un régime de TVA : $1",
+  ],
+  [
+    /^Subscription #(\d+) is to the same product\. Cancel it immediately first\.$/,
+    "L'abonnement n° $1 porte sur le même produit. Résiliez-le d'abord immédiatement.",
+  ],
+  [
+    /^The first line must name the columns, with one called "(.+)"$/,
+    "La première ligne doit nommer les colonnes, dont une appelée « $1 »",
+  ],
+  [
+    /^The free trial of this subscription, until (\d{4}-\d{2}-\d{2}).*, cannot be billed$/,
+    "L'essai gratuit de cet abonnement, jusqu'au $1, ne se facture pas",
+  ],
+  [
+    /^The invoices of this subscription are in (\w+)$/,
+    "Les factures de cet abonnement sont en $1",
+  ],
+  [
+    /^The last invoice is dated (\d{4}-\d{2}-\d{2}).*: the next one cannot be older$/,
+    "La dernière facture date du $1 : la suivante ne peut pas être plus ancienne",
+  ],
+  [
+    /^The plans of this workspace are in (\w+)$/,
+    "Les offres de cet espace sont en $1",
+  ],
+  [
+    /^The quote opened on line (\d+) is never closed$/,
+    "Le guillemet ouvert à la ligne $1 n'est jamais fermé",
+  ],
+  [
+    /^This would leave (.+) due on the invoice instead of 0\. .+$/,
+    "Il resterait $1 à payer sur la facture, au lieu de 0. Vérifiez le montant.",
+  ],
+  // The action center.
+  [/^Overdue invoice (.+)$/, "Facture $1 en retard"],
+  [
+    /^(.+) is overdue and still has an outstanding balance\.$/,
+    "L'échéance de $1 est passée et il reste un montant à payer.",
+  ],
+  [/^Subscription #(\d+) was replaced$/, "L'abonnement n° $1 a été remplacé"],
+  [
+    /^The customer has another subscription\. Subscription #(\d+) is no longer billed until you decide, and its debt stays due\.$/,
+    "Le client a un autre abonnement. L'abonnement n° $1 n'est plus facturé jusqu'à votre décision, et sa dette reste due.",
+  ],
+  [
+    /^Decide on the suspension of subscription #(\d+)$/,
+    "Décider de la suspension de l'abonnement n° $1",
+  ],
+  [
+    /^The oldest unpaid invoice is (\d+) days late\. .+$/,
+    "La plus ancienne facture impayée a $1 jours de retard. Le service est maintenu et facturé jusqu'à ce que vous confirmiez sa suspension.",
+  ],
+  [/^Past due subscription #(\d+)$/, "Abonnement n° $1 impayé"],
+  [
+    /^Subscription #(\d+) is past due and needs billing review\.$/,
+    "L'abonnement n° $1 a des factures en retard.",
+  ],
+  [/^Decide on invoice (.+)$/, "Décider pour la facture $1"],
+  [
+    /^(.+) was issued for a period that starts after the suspension of subscription #(\d+)\.$/,
+    "$1 a été émise pour une période qui commence après la suspension de l'abonnement n° $2.",
+  ],
+  [
+    /^Subscription #(\d+) is ready to resume$/,
+    "L'abonnement n° $1 est prêt à reprendre",
+  ],
+  [
+    /^Subscription #(\d+) is suspended and has no overdue debt left\.$/,
+    "L'abonnement n° $1 est suspendu et n'a plus de retard.",
+  ],
+  [/^Refund due on invoice (.+)$/, "Remboursement à faire sur la facture $1"],
+  [
+    /^The customer paid more than what (.+) asks for\.$/,
+    "Le client a payé plus que le montant de $1.",
+  ],
+  [
+    /^Billing catch-up for subscription #(\d+)$/,
+    "Rattrapage de l'abonnement n° $1",
+  ],
+  [
+    /^Subscription #(\d+) missed several periods, which are not billed automatically\.$/,
+    "L'abonnement n° $1 a manqué plusieurs périodes, qui ne sont pas facturées automatiquement.",
+  ],
+  [
+    /^The scheduled job "(.+)" failed$/,
+    "Le traitement planifié « $1 » a échoué",
+  ],
+  [
+    /^(\d+) items were not processed\. The others were\.$/,
+    "$1 éléments n'ont pas été traités. Les autres l'ont été.",
+  ],
+  [/^Failed payment for (.+)$/, "Paiement échoué pour $1"],
+  [
+    /^(.+) has a failed payment and still has an outstanding balance\.$/,
+    "$1 a un paiement échoué et il reste un montant à payer.",
+  ],
+  // The rules of the fields.
+  [/^(\w+) must be an email$/, "« $1 » doit être une adresse e-mail"],
+  [/^(\w+) should not be empty$/, "« $1 » est obligatoire"],
+  [
+    /^(\w+) must be longer than or equal to (\d+) characters$/,
+    "« $1 » doit avoir $2 caractères au moins",
+  ],
+  [
+    /^(\w+) must be shorter than or equal to (\d+) characters$/,
+    "« $1 » doit avoir $2 caractères au plus",
+  ],
+  [/^(\w+) must be (\d+) bytes at most$/, "« $1 » est trop long"],
+  [/^(\w+) must not be less than (-?\d+)$/, "« $1 » doit être d'au moins $2"],
+  [/^(\w+) must not be greater than (-?\d+)$/, "« $1 » doit être d'au plus $2"],
+  [/^(\w+) must be a URL address$/, "« $1 » doit être une adresse web"],
+  [
+    /^(\w+) cannot be in the future, nor before the year 2000$/,
+    "« $1 » ne peut être ni dans le futur, ni avant l'an 2000",
+  ],
+  [
+    /^(\w+) must be between the years 2000 and 2100$/,
+    "« $1 » doit être entre 2000 et 2100",
+  ],
+  [
+    /^(\w+) must be the ISO code of a currency, like EUR$/,
+    "« $1 » doit être le code d'une devise, comme EUR",
+  ],
+];
+
+/** The names of the fields in the rules above. */
+const fields: Record<string, string> = {
+  amount: "Montant",
+  amountDue: "Montant",
+  billingEmail: "E-mail de facturation",
+  city: "Ville",
+  code: "Code",
+  companyName: "Nom de l'entreprise",
+  country: "Pays",
+  currency: "Devise",
+  defaultCurrency: "Devise par défaut",
+  description: "Description",
+  dueAt: "Échéance",
+  email: "E-mail",
+  issuedAt: "Date d'émission",
+  logoUrl: "Adresse du logo",
+  name: "Nom",
+  newPassword: "Nouveau mot de passe",
+  paidAt: "Date de paiement",
+  password: "Mot de passe",
+  postalCode: "Code postal",
+  quantity: "Quantité",
+  reason: "Motif",
+  siren: "SIREN",
+  trialDays: "Jours d'essai",
+  unitAmount: "Prix unitaire",
+  vatNumber: "N° de TVA",
+};
+
+export function findApiTranslation(message: string): string | undefined {
+  if (Object.hasOwn(messages, message)) {
+    return messages[message];
+  }
+
+  for (const [pattern, translation] of patterns) {
+    const match = pattern.exec(message);
+
+    if (match) {
+      return translation.replace(/\$(\d)/g, (_, index: string) => {
+        const part = match[Number(index)];
+        return Object.hasOwn(fields, part) ? fields[part] : part;
+      });
+    }
+  }
+
+  return undefined;
+}
+
+export function translateApiMessage(message: string): string {
+  return findApiTranslation(message) ?? message;
+}

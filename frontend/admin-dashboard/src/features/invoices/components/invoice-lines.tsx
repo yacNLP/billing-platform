@@ -1,8 +1,11 @@
+"use client";
+
+import { useI18n } from "@/i18n/i18n";
 import type { InvoiceDetails } from "@/features/invoices/types";
-import { formatMoney } from "@/lib/money";
 import { formatVatRate, getTotals } from "@/lib/vat";
 
 export function InvoiceLines({ invoice }: { invoice: InvoiceDetails }) {
+  const { formatMoney, t } = useI18n();
   const { currency, lines } = invoice;
   const hasVat = invoice.amountTax !== null;
   const { groups } = getTotals(lines);
@@ -14,28 +17,28 @@ export function InvoiceLines({ invoice }: { invoice: InvoiceDetails }) {
   return (
     <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
       <h3 className="text-xl font-semibold tracking-tight text-slate-950">
-        Lines
+        {t("Lines")}
       </h3>
       <div className="mt-5 overflow-x-auto rounded-[1.25rem] border border-[var(--color-border)] bg-white">
         <table className="w-full text-left text-sm">
           <thead className="text-xs text-slate-600">
             <tr className="border-b border-[var(--color-border)]">
               <th className="px-4 py-3 font-medium" scope="col">
-                Description
+                {t("Description")}
               </th>
               <th className="px-4 py-3 text-right font-medium" scope="col">
-                Quantity
+                {t("Quantity")}
               </th>
               <th className="px-4 py-3 text-right font-medium" scope="col">
-                Unit price
+                {t("Unit price")}
               </th>
               {hasVat ? (
                 <th className="px-4 py-3 text-right font-medium" scope="col">
-                  VAT
+                  {t("VAT")}
                 </th>
               ) : null}
               <th className="px-4 py-3 text-right font-medium" scope="col">
-                {hasVat ? "Excl. VAT" : "Amount"}
+                {hasVat ? t("Excl. VAT") : t("Amount")}
               </th>
             </tr>
           </thead>
@@ -64,13 +67,13 @@ export function InvoiceLines({ invoice }: { invoice: InvoiceDetails }) {
         {hasVat ? (
           <>
             <Total
-              label="Total excl. VAT"
+              label={t("Total excl. VAT")}
               value={formatMoney(invoice.amountExclTax ?? 0, currency)}
             />
             {groups.map(({ vatRate, tax }) => (
               <Total
                 key={vatRate}
-                label={`VAT ${formatVatRate(vatRate)}`}
+                label={t("VAT {vatRate}", { vatRate: formatVatRate(vatRate) })}
                 value={formatMoney(tax, currency)}
               />
             ))}
@@ -78,7 +81,7 @@ export function InvoiceLines({ invoice }: { invoice: InvoiceDetails }) {
         ) : null}
         <Total
           isStrong
-          label={hasVat ? "Total incl. VAT" : "Total"}
+          label={hasVat ? t("Total incl. VAT") : t("Total")}
           value={formatMoney(invoice.amountDue, currency)}
         />
       </dl>

@@ -2,9 +2,9 @@
 
 import { FormEvent, useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import { useUpdatePlanMutation } from "@/features/plans/plans-api";
 import type { BillingInterval, Plan } from "@/features/plans/types";
-import { getErrorMessage } from "@/lib/api-error";
 import { toAmountInput, toMinorUnits } from "@/lib/money";
 
 const intervalOptions: BillingInterval[] = ["DAY", "WEEK", "MONTH", "YEAR"];
@@ -20,12 +20,15 @@ export function EditPlanForm({
   isEmbedded = false,
   onUpdated,
 }: EditPlanFormProps) {
+  const { getErrorMessage, t } = useI18n();
   const [code, setCode] = useState(plan.code);
   const [name, setName] = useState(plan.name);
   const [description, setDescription] = useState(plan.description || "");
   const [price, setPrice] = useState(toAmountInput(plan.amount, plan.currency));
   const [interval, setInterval] = useState<BillingInterval>(plan.interval);
-  const [intervalCount, setIntervalCount] = useState(String(plan.intervalCount));
+  const [intervalCount, setIntervalCount] = useState(
+    String(plan.intervalCount),
+  );
   const [trialDays, setTrialDays] = useState(String(plan.trialDays));
   const [active, setActive] = useState(plan.active);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -42,17 +45,17 @@ export function EditPlanForm({
     const amountInMinorUnits = toMinorUnits(price, plan.currency);
 
     if (!Number.isInteger(parsedIntervalCount) || parsedIntervalCount < 1) {
-      setErrorMessage("Interval count must be at least 1.");
+      setErrorMessage(t("Interval count must be at least 1."));
       return;
     }
 
     if (!Number.isInteger(parsedTrialDays) || parsedTrialDays < 0) {
-      setErrorMessage("Trial days must be 0 or more.");
+      setErrorMessage(t("Trial days must be 0 or more."));
       return;
     }
 
     if (amountInMinorUnits === null) {
-      setErrorMessage("Please enter a valid price.");
+      setErrorMessage(t("Please enter a valid price."));
       return;
     }
 
@@ -69,10 +72,10 @@ export function EditPlanForm({
         active,
       }).unwrap();
 
-      setSuccessMessage("Plan updated.");
+      setSuccessMessage(t("Plan updated."));
       onUpdated?.();
     } catch (error) {
-      setErrorMessage(getErrorMessage(error, "Unable to update plan."));
+      setErrorMessage(getErrorMessage(error, t("Unable to update plan.")));
     }
   }
 
@@ -81,23 +84,29 @@ export function EditPlanForm({
       <div className="space-y-2">
         {!isEmbedded ? (
           <h3 className="text-2xl font-semibold tracking-tight text-slate-950">
-            Edit plan
+            {t("Edit plan")}
           </h3>
         ) : null}
         <p className="text-sm text-slate-600">
-          Update the current plan pricing, billing interval, and metadata.
+          {t(
+            "Update the current plan pricing, billing interval, and metadata.",
+          )}
         </p>
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
-          Changes apply to the plan catalog. Existing subscriptions keep their
-          original price and billing interval.
+          {t(
+            "Changes apply to the plan catalog. Existing subscriptions keep their original price and billing interval.",
+          )}
         </p>
       </div>
 
       <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700" htmlFor="edit-plan-code">
-              Code
+            <label
+              className="text-sm font-medium text-slate-700"
+              htmlFor="edit-plan-code"
+            >
+              {t("Code")}
             </label>
             <input
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm uppercase text-slate-950 outline-none transition focus:border-slate-400"
@@ -111,8 +120,11 @@ export function EditPlanForm({
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700" htmlFor="edit-plan-name">
-              Name
+            <label
+              className="text-sm font-medium text-slate-700"
+              htmlFor="edit-plan-name"
+            >
+              {t("Name")}
             </label>
             <input
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
@@ -131,7 +143,7 @@ export function EditPlanForm({
             className="text-sm font-medium text-slate-700"
             htmlFor="edit-plan-description"
           >
-            Description
+            {t("Description")}
           </label>
           <textarea
             className="min-h-28 w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
@@ -142,10 +154,13 @@ export function EditPlanForm({
           />
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700" htmlFor="edit-plan-price">
-              Price
+            <label
+              className="text-sm font-medium text-slate-700"
+              htmlFor="edit-plan-price"
+            >
+              {t("Price")}
             </label>
             <input
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
@@ -160,8 +175,11 @@ export function EditPlanForm({
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700" htmlFor="edit-plan-currency">
-              Currency
+            <label
+              className="text-sm font-medium text-slate-700"
+              htmlFor="edit-plan-currency"
+            >
+              {t("Currency")}
             </label>
             <input
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm uppercase text-slate-950 outline-none transition focus:border-slate-400"
@@ -173,19 +191,24 @@ export function EditPlanForm({
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700" htmlFor="edit-plan-interval">
-              Interval
+            <label
+              className="text-sm font-medium text-slate-700"
+              htmlFor="edit-plan-interval"
+            >
+              {t("Interval")}
             </label>
             <select
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
               id="edit-plan-interval"
               name="interval"
-              onChange={(event) => setInterval(event.target.value as BillingInterval)}
+              onChange={(event) =>
+                setInterval(event.target.value as BillingInterval)
+              }
               value={interval}
             >
               {intervalOptions.map((option) => (
                 <option key={option} value={option}>
-                  {option}
+                  {t(option)}
                 </option>
               ))}
             </select>
@@ -196,7 +219,7 @@ export function EditPlanForm({
               className="text-sm font-medium text-slate-700"
               htmlFor="edit-plan-interval-count"
             >
-              Interval count
+              {t("Interval count")}
             </label>
             <input
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
@@ -211,13 +234,13 @@ export function EditPlanForm({
           </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <label
               className="text-sm font-medium text-slate-700"
               htmlFor="edit-plan-trial-days"
             >
-              Trial days
+              {t("Trial days")}
             </label>
             <input
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
@@ -239,7 +262,7 @@ export function EditPlanForm({
             onChange={(event) => setActive(event.target.checked)}
             type="checkbox"
           />
-          Active plan
+          {t("Active plan")}
         </label>
 
         {errorMessage ? (
@@ -259,7 +282,7 @@ export function EditPlanForm({
           disabled={isLoading}
           type="submit"
         >
-          {isLoading ? "Saving..." : "Save changes"}
+          {isLoading ? t("Saving...") : t("Save changes")}
         </button>
       </form>
     </>

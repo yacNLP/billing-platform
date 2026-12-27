@@ -2,16 +2,17 @@
 
 import { useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { useGetJobRunsQuery } from "@/features/admin-jobs/admin-jobs-api";
 import { jobLabels, jobStatusLabels } from "@/features/admin-jobs/labels";
 import type { JobRun } from "@/features/admin-jobs/types";
-import { formatDateTime } from "@/lib/formatters";
 
 const REFRESH_MS = 5000;
 
 /** The journal of the jobs, run by an admin or by the schedule. */
 export function JobRuns() {
+  const { t } = useI18n();
   const [page, setPage] = useState(1);
   const [areFailedOnly, setAreFailedOnly] = useState(false);
   const [isWaiting, setIsWaiting] = useState(false);
@@ -38,7 +39,7 @@ export function JobRuns() {
           className="text-2xl font-semibold tracking-tight text-slate-950"
           id="job-runs-title"
         >
-          Journal
+          {t("Journal")}
         </h2>
         <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
           <input
@@ -49,18 +50,20 @@ export function JobRuns() {
             }}
             type="checkbox"
           />
-          Failures only
+          {t("Failures only")}
         </label>
       </div>
 
       {isError ? (
         <p className="mt-5 text-sm text-red-700" role="alert">
-          Unable to load the journal.
+          {t("Unable to load the journal.")}
         </p>
       ) : !data ? (
-        <p className="mt-5 text-sm text-slate-600">Loading the journal...</p>
+        <p className="mt-5 text-sm text-slate-600">
+          {t("Loading the journal...")}
+        </p>
       ) : data.total === 0 ? (
-        <p className="mt-5 text-sm text-slate-600">No run yet.</p>
+        <p className="mt-5 text-sm text-slate-600">{t("No run yet.")}</p>
       ) : (
         <>
           <ul className="mt-5 divide-y divide-[var(--color-border)] rounded-[1.25rem] border border-[var(--color-border)]">
@@ -88,26 +91,30 @@ const statusClassNames: Record<JobRun["status"], string> = {
 };
 
 function RunItem({ run }: { run: JobRun }) {
+  const { formatDateTime, t, tApi } = useI18n();
   return (
     <li className="flex flex-col gap-2 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <p className="font-semibold text-slate-950">{jobLabels[run.job]}</p>
+        <p className="font-semibold text-slate-950">{t(jobLabels[run.job])}</p>
         <p className="text-slate-600">
           {formatDateTime(run.startedAt ?? run.createdAt)} ·{" "}
-          {run.trigger === "SCHEDULE" ? "Scheduled" : "By an admin"}
+          {run.trigger === "SCHEDULE" ? t("Scheduled") : t("By an admin")}
         </p>
-        {run.error ? <p className="text-red-700">{run.error}</p> : null}
+        {run.error ? <p className="text-red-700">{tApi(run.error)}</p> : null}
       </div>
       <div className="flex flex-wrap items-center gap-3 sm:justify-end">
         {isUnfinished(run) ? null : (
           <p className="text-slate-600">
-            {run.updated} updated · {run.failed} failed
+            {t("{updated} updated · {failed} failed", {
+              updated: run.updated,
+              failed: run.failed,
+            })}
           </p>
         )}
         <span
           className={`rounded-full border px-3 py-1 text-xs font-semibold ${statusClassNames[run.status]}`}
         >
-          {jobStatusLabels[run.status]}
+          {t(jobStatusLabels[run.status])}
         </span>
       </div>
     </li>

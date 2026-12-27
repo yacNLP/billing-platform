@@ -2,6 +2,8 @@
 
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
+
 type AdminDrawerProps = {
   children: ReactNode;
   description?: string;
@@ -21,6 +23,8 @@ function OpenDrawer({
   title,
   onClose,
 }: Omit<AdminDrawerProps, "isOpen">) {
+  const { t } = useI18n();
+  const panelRef = useRef<HTMLElement>(null);
   const hasInput = useRef(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const requestClose = useCallback(() => {
@@ -32,9 +36,27 @@ function OpenDrawer({
   }, [onClose]);
 
   useEffect(() => {
+    const opener = document.activeElement;
+    const panel = panelRef.current;
+
+    // Unless a field of the form already took it.
+    if (panel && !panel.contains(opener)) {
+      panel.focus();
+    }
+
+    return () => {
+      if (opener instanceof HTMLElement) {
+        opener.focus();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         requestClose();
+      } else if (event.key === "Tab" && panelRef.current) {
+        keepFocusIn(panelRef.current, event);
       }
     }
 
@@ -52,8 +74,12 @@ function OpenDrawer({
     >
       <div aria-hidden="true" className="absolute inset-0" />
 
-      <aside className="relative flex h-full w-full max-w-xl flex-col border-l border-[var(--color-border)] bg-white shadow-[0_24px_80px_rgba(15,23,42,0.24)]">
-        <header className="border-b border-[var(--color-border)] px-6 py-5">
+      <aside
+        ref={panelRef}
+        tabIndex={-1}
+        className="relative flex h-full w-full max-w-xl flex-col outline-none border-l border-[var(--color-border)] bg-white shadow-[0_24px_80px_rgba(15,23,42,0.24)]"
+      >
+        <header className="border-b border-[var(--color-border)] px-4 py-4 sm:px-6 sm:py-5">
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-1">
               <h2
@@ -63,7 +89,9 @@ function OpenDrawer({
                 {title}
               </h2>
               {description ? (
-                <p className="text-sm leading-6 text-slate-600">{description}</p>
+                <p className="text-sm leading-6 text-slate-600">
+                  {description}
+                </p>
               ) : null}
             </div>
 
@@ -72,7 +100,7 @@ function OpenDrawer({
               onClick={requestClose}
               type="button"
             >
-              Close
+              {t("Close")}
             </button>
           </div>
 
@@ -82,7 +110,7 @@ function OpenDrawer({
               role="alert"
             >
               <p className="text-sm text-amber-900">
-                Close without saving? What you typed will be lost.
+                {t("Close without saving? What you typed will be lost.")}
               </p>
               <div className="mt-3 flex gap-3">
                 <button
@@ -90,7 +118,7 @@ function OpenDrawer({
                   onClick={onClose}
                   type="button"
                 >
-                  Close without saving
+                  {t("Close without saving")}
                 </button>
                 <button
                   autoFocus
@@ -98,7 +126,7 @@ function OpenDrawer({
                   onClick={() => setIsConfirming(false)}
                   type="button"
                 >
-                  Keep editing
+                  {t("Keep editing")}
                 </button>
               </div>
             </div>
@@ -106,7 +134,7 @@ function OpenDrawer({
         </header>
 
         <div
-          className="flex-1 overflow-y-auto px-6 py-6"
+          className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6"
           onInput={() => {
             hasInput.current = true;
           }}
@@ -116,4 +144,24 @@ function OpenDrawer({
       </aside>
     </div>
   );
+}
+
+const FOCUSABLE =
+  'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled)';
+
+/** Tab goes from the last field to the first one, never to the page behind. */
+function keepFocusIn(panel: HTMLElement, event: KeyboardEvent) {
+  const items = panel.querySelectorAll<HTMLElement>(FOCUSABLE);
+  const first = items[0];
+  const last = items[items.length - 1];
+  const current = document.activeElement;
+  const isOutside = !panel.contains(current) || current === panel;
+
+  if (event.shiftKey && (isOutside || current === first)) {
+    event.preventDefault();
+    last?.focus();
+  } else if (!event.shiftKey && (isOutside || current === last)) {
+    event.preventDefault();
+    first?.focus();
+  }
 }

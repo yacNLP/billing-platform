@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import { useUpdateProductMutation } from "@/features/products/products-api";
 import type { Product } from "@/features/products/types";
 
@@ -16,6 +17,7 @@ export function EditProductForm({
   isEmbedded = false,
   onUpdated,
 }: EditProductFormProps) {
+  const { t } = useI18n();
   const [name, setName] = useState(product.name);
   const [description, setDescription] = useState(product.description || "");
   const [isActive, setIsActive] = useState(product.isActive);
@@ -36,10 +38,10 @@ export function EditProductForm({
         isActive,
       }).unwrap();
 
-      setSuccessMessage("Product updated.");
+      setSuccessMessage(t("Product updated."));
       onUpdated?.();
     } catch {
-      setErrorMessage("Unable to update product.");
+      setErrorMessage(t("Unable to update product."));
     }
   }
 
@@ -48,11 +50,13 @@ export function EditProductForm({
       <div className="space-y-2">
         {!isEmbedded ? (
           <h3 className="text-2xl font-semibold tracking-tight text-slate-950">
-            Edit product
+            {t("Edit product")}
           </h3>
         ) : null}
         <p className="text-sm text-slate-600">
-          Update the current product name, description, and active status.
+          {t(
+            "Update the current product name, description, and active status.",
+          )}
         </p>
       </div>
 
@@ -62,7 +66,7 @@ export function EditProductForm({
             className="text-sm font-medium text-slate-700"
             htmlFor="edit-product-name"
           >
-            Name
+            {t("Name")}
           </label>
           <input
             className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
@@ -80,7 +84,7 @@ export function EditProductForm({
             className="text-sm font-medium text-slate-700"
             htmlFor="edit-product-description"
           >
-            Description
+            {t("Description")}
           </label>
           <textarea
             className="min-h-28 w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
@@ -98,7 +102,7 @@ export function EditProductForm({
             onChange={(event) => setIsActive(event.target.checked)}
             type="checkbox"
           />
-          Active product
+          {t("Active product")}
         </label>
 
         {errorMessage ? (
@@ -118,7 +122,7 @@ export function EditProductForm({
           disabled={isLoading}
           type="submit"
         >
-          {isLoading ? "Saving..." : "Save changes"}
+          {isLoading ? t("Saving...") : t("Save changes")}
         </button>
       </form>
     </>

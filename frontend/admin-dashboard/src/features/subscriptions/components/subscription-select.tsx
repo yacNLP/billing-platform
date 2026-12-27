@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import {
   SearchSelect,
   type SearchSelectProps,
@@ -20,6 +21,7 @@ export function SubscriptionSelect({
   status,
   ...props
 }: SubscriptionSelectProps) {
+  const i18n = useI18n();
   const [search, setSearch] = useState<string | null>(null);
   const { data, isError, isFetching } = useGetSubscriptionsQuery(
     { page: 1, pageSize: 20, search: search || undefined, status },
@@ -32,7 +34,7 @@ export function SubscriptionSelect({
       getLabel={(subscription) =>
         `#${subscription.id} · ${subscription.customer.name} · ${
           subscription.plan.name
-        } · ${formatSubscriptionPricing(subscription)}`
+        } · ${formatSubscriptionPricing(subscription, i18n)}`
       }
       hasError={isError}
       isFetching={isFetching}

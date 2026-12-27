@@ -1,3 +1,5 @@
+import type { Locale } from "@/i18n/locale";
+
 export type AuthRole = "ADMIN" | "USER";
 
 export type JwtPayload = {
@@ -41,6 +43,8 @@ export type SignupRequest = {
   billingEmail?: string;
   companyName: string;
   defaultCurrency?: string;
+  /** Of their emails, then of the dashboard. */
+  locale: Locale;
   email: string;
   name: string;
   password: string;
@@ -53,6 +57,7 @@ export type InvitationPreview = {
 };
 
 export type AcceptInvitationRequest = {
+  locale: Locale;
   name: string;
   password: string;
   token: string;

@@ -1,10 +1,11 @@
+"use client";
+
 import type { ReactNode } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import type { CanceledMoney } from "@/features/invoices/components/money-forms";
 import type { InvoiceDetails } from "@/features/invoices/types";
 import { usePdfDownload } from "@/features/invoices/use-pdf-download";
-import { formatDate } from "@/lib/formatters";
-import { formatMoney } from "@/lib/money";
 
 type InvoiceHistoryProps = {
   canMutateBilling: boolean;
@@ -18,15 +19,16 @@ export function InvoiceHistory({
   invoice,
   onCancel,
 }: InvoiceHistoryProps) {
+  const { formatDate, formatMoney, t } = useI18n();
   const { currency } = invoice;
   const { download, isLoading } = usePdfDownload();
 
   return (
     <>
-      <HistorySection title="Payments">
+      <HistorySection title={t("Payments")}>
         {invoice.payments.length === 0 ? (
           <li className="px-4 py-3 text-sm text-slate-600">
-            No payment recorded yet.
+            {t("No payment recorded yet.")}
           </li>
         ) : (
           invoice.payments.map((payment) => (
@@ -36,10 +38,14 @@ export function InvoiceHistory({
                 payment.status === "SUCCESS" &&
                 !payment.canceledAt ? (
                   <ItemButton
-                    label={`Cancel the payment of ${formatMoney(payment.amount, currency)}`}
-                    onClick={() => onCancel({ type: "payment", id: payment.id })}
+                    label={t("Cancel the payment of {amount}", {
+                      amount: formatMoney(payment.amount, currency),
+                    })}
+                    onClick={() =>
+                      onCancel({ type: "payment", id: payment.id })
+                    }
                   >
-                    Cancel
+                    {t("Cancel")}
                   </ItemButton>
                 ) : null
               }
@@ -47,7 +53,7 @@ export function InvoiceHistory({
               details={
                 payment.cancelReason ??
                 payment.failureReason ??
-                [payment.provider ?? "Manual", payment.providerReference]
+                [payment.provider ?? t("Manual"), payment.providerReference]
                   .filter(Boolean)
                   .join(" · ")
               }
@@ -59,13 +65,15 @@ export function InvoiceHistory({
       </HistorySection>
 
       {invoice.creditNotes.length > 0 ? (
-        <HistorySection title="Credit notes">
+        <HistorySection title={t("Credit notes")}>
           {invoice.creditNotes.map((creditNote) => (
             <HistoryItem
               action={
                 <ItemButton
                   isDisabled={isLoading}
-                  label={`Download ${creditNote.creditNoteNumber}`}
+                  label={t("Download {creditNoteNumber}", {
+                    creditNoteNumber: creditNote.creditNoteNumber,
+                  })}
                   onClick={() =>
                     download(
                       `/invoices/${invoice.id}/credit-notes/${creditNote.id}/pdf`,
@@ -73,7 +81,7 @@ export function InvoiceHistory({
                     )
                   }
                 >
-                  PDF
+                  {t("PDF")}
                 </ItemButton>
               }
               details={creditNote.reason}
@@ -85,16 +93,18 @@ export function InvoiceHistory({
       ) : null}
 
       {invoice.refunds.length > 0 ? (
-        <HistorySection title="Refunds">
+        <HistorySection title={t("Refunds")}>
           {invoice.refunds.map((refund) => (
             <HistoryItem
               action={
                 canMutateBilling && !refund.canceledAt ? (
                   <ItemButton
-                    label={`Cancel the refund of ${formatMoney(refund.amount, currency)}`}
+                    label={t("Cancel the refund of {amount}", {
+                      amount: formatMoney(refund.amount, currency),
+                    })}
                     onClick={() => onCancel({ type: "refund", id: refund.id })}
                   >
-                    Cancel
+                    {t("Cancel")}
                   </ItemButton>
                 ) : null
               }
@@ -156,7 +166,7 @@ function HistoryItem({
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <p
-            className={`text-sm font-semibold ${badge === "CANCELED" ? "text-slate-500 line-through" : "text-slate-950"}`}
+            className={`text-sm font-semibold ${badge === "CANCELED" ? "text-slate-600 line-through" : "text-slate-950"}`}
           >
             {title}
           </p>

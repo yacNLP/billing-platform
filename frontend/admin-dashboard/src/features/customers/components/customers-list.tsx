@@ -2,18 +2,14 @@
 
 import Link from "next/link";
 import { FormEvent, ReactNode, useState } from "react";
-import {
-  usePathname,
-  useRouter,
-  useSearchParams,
-} from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { useI18n } from "@/i18n/i18n";
 import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { StatePanel } from "@/components/admin/state-panel";
 import { useGetCustomersQuery } from "@/features/customers/customers-api";
 import type { CustomersQueryParams } from "@/features/customers/types";
-import { formatDate } from "@/lib/formatters";
 import { pageSizeOptions } from "@/lib/pagination";
 import { parsePositiveInteger } from "@/lib/query-params";
 
@@ -45,6 +41,7 @@ function hasActiveFilters(queryParams: CustomersQueryParams): boolean {
 }
 
 export function CustomersList({ action }: CustomersListProps) {
+  const { formatDate, t } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -115,9 +112,9 @@ export function CustomersList({ action }: CustomersListProps) {
   if (isLoading) {
     return (
       <StatePanel
-        eyebrow="Customers"
-        title="Customers"
-        message="Loading customers..."
+        eyebrow={t("Customers")}
+        title={t("Customers")}
+        message={t("Loading customers...")}
       />
     );
   }
@@ -125,9 +122,9 @@ export function CustomersList({ action }: CustomersListProps) {
   if (error) {
     return (
       <StatePanel
-        eyebrow="Customers"
-        title="Customers"
-        message="Unable to load customers."
+        eyebrow={t("Customers")}
+        title={t("Customers")}
+        message={t("Unable to load customers.")}
       />
     );
   }
@@ -143,19 +140,19 @@ export function CustomersList({ action }: CustomersListProps) {
   ].filter(Boolean).length;
   const filterSummaryItems = [
     {
-      label: "Search",
-      value: queryParams.search || "Any customer",
+      label: t("Search"),
+      value: queryParams.search || t("Any customer"),
     },
     {
-      label: "Sort",
-      value: queryParams.sortBy ?? "Default",
+      label: t("Sort"),
+      value: queryParams.sortBy ?? t("Default"),
     },
     {
-      label: "Order",
-      value: queryParams.order ?? "Default",
+      label: t("Order"),
+      value: queryParams.order ?? t("Default"),
     },
     {
-      label: "Page size",
+      label: t("Page size"),
       value: `${queryParams.pageSize ?? 10} / page`,
     },
   ];
@@ -164,9 +161,9 @@ export function CustomersList({ action }: CustomersListProps) {
     return (
       <StatePanel
         action={action}
-        eyebrow="Customers"
-        title="Customers"
-        message="No customers found yet."
+        eyebrow={t("Customers")}
+        title={t("Customers")}
+        message={t("No customers found yet.")}
       />
     );
   }
@@ -176,13 +173,17 @@ export function CustomersList({ action }: CustomersListProps) {
       <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <PageHeader
           action={action}
-          eyebrow="Customers"
-          title="Listing"
-          description="Paginated customer listing with URL-driven search and sorting."
+          eyebrow={t("Customers")}
+          title={t("Listing")}
+          description={t(
+            "Paginated customer listing with URL-driven search and sorting.",
+          )}
         />
 
         {isFetching ? (
-          <p className="mt-6 text-sm text-slate-500">Refreshing customers...</p>
+          <p className="mt-6 text-sm text-slate-600">
+            {t("Refreshing customers...")}
+          </p>
         ) : null}
 
         <section className="mt-6 overflow-hidden rounded-[1.25rem] border border-[var(--color-border)] bg-white shadow-[0_14px_38px_rgba(15,23,42,0.04)]">
@@ -190,17 +191,17 @@ export function CustomersList({ action }: CustomersListProps) {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <p className="text-sm font-semibold text-slate-950">
-                  Customer filters
+                  {t("Customer filters")}
                 </p>
                 <span className="hidden h-4 w-px bg-[var(--color-border)] sm:inline-block" />
                 {activeFilterCount > 0 ? (
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-accent)]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]" />
-                    {activeFilterCount} active
+                    {t("{activeFilterCount} active", { activeFilterCount })}
                   </span>
                 ) : (
-                  <span className="text-xs font-medium text-slate-500">
-                    No active filters
+                  <span className="text-xs font-medium text-slate-600">
+                    {t("No active filters")}
                   </span>
                 )}
               </div>
@@ -216,7 +217,7 @@ export function CustomersList({ action }: CustomersListProps) {
                     ) : null}
                     <span>
                       <span className="font-medium text-slate-800">
-                        {item.label}:
+                        {t("{label}:", { label: item.label })}
                       </span>{" "}
                       {item.value}
                     </span>
@@ -230,39 +231,39 @@ export function CustomersList({ action }: CustomersListProps) {
               onClick={() => setAreFiltersOpen((value) => !value)}
               type="button"
             >
-              {areFiltersOpen ? "Hide filters" : "Adjust filters"}
+              {areFiltersOpen ? t("Hide filters") : t("Adjust filters")}
             </button>
           </div>
 
           {areFiltersOpen ? (
             <form
               key={searchParams.toString()}
-              className="grid gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-4"
+              className="grid grid-cols-1 gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-4"
               onSubmit={handleFiltersSubmit}
             >
               <div className="space-y-1.5">
                 <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
                   htmlFor="filter-customer-search"
                 >
-                  Search
+                  {t("Search")}
                 </label>
                 <input
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
                   defaultValue={queryParams.search ?? ""}
                   id="filter-customer-search"
                   name="search"
-                  placeholder="Name or email"
+                  placeholder={t("Name or email")}
                   type="search"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
                   htmlFor="filter-customer-sort-by"
                 >
-                  Sort by
+                  {t("Sort by")}
                 </label>
                 <select
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
@@ -270,19 +271,19 @@ export function CustomersList({ action }: CustomersListProps) {
                   id="filter-customer-sort-by"
                   name="sortBy"
                 >
-                  <option value="">Default</option>
-                  <option value="name">Name</option>
-                  <option value="email">Email</option>
-                  <option value="createdAt">Created date</option>
+                  <option value="">{t("Default")}</option>
+                  <option value="name">{t("Name")}</option>
+                  <option value="email">{t("Email")}</option>
+                  <option value="createdAt">{t("Created date")}</option>
                 </select>
               </div>
 
               <div className="space-y-1.5">
                 <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
                   htmlFor="filter-customer-order"
                 >
-                  Order
+                  {t("Order")}
                 </label>
                 <select
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
@@ -290,18 +291,18 @@ export function CustomersList({ action }: CustomersListProps) {
                   id="filter-customer-order"
                   name="order"
                 >
-                  <option value="">Default</option>
-                  <option value="asc">Ascending</option>
-                  <option value="desc">Descending</option>
+                  <option value="">{t("Default")}</option>
+                  <option value="asc">{t("Ascending")}</option>
+                  <option value="desc">{t("Descending")}</option>
                 </select>
               </div>
 
               <div className="space-y-1.5">
                 <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
                   htmlFor="filter-customer-page-size"
                 >
-                  Page size
+                  {t("Page size")}
                 </label>
                 <select
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
@@ -311,7 +312,7 @@ export function CustomersList({ action }: CustomersListProps) {
                 >
                   {pageSizeOptions.map((option) => (
                     <option key={option} value={option}>
-                      {option} / page
+                      {t("{count} / page", { count: option })}
                     </option>
                   ))}
                 </select>
@@ -322,18 +323,21 @@ export function CustomersList({ action }: CustomersListProps) {
                   className="rounded-xl bg-[var(--color-accent)] px-3.5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_rgba(79,70,229,0.18)] transition hover:bg-[var(--color-accent-hover)]"
                   type="submit"
                 >
-                  Apply filters
+                  {t("Apply filters")}
                 </button>
                 <button
                   className="rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
                   onClick={handleResetFilters}
                   type="button"
                 >
-                  Reset
+                  {t("Reset")}
                 </button>
-                <p className="text-sm text-slate-500">
-                  {data?.total ?? 0} customers found. Page {data?.page ?? 1} of{" "}
-                  {data?.totalPages || 1}.
+                <p className="text-sm text-slate-600">
+                  {t("{total} customers found. Page {page} of {totalPages}.", {
+                    total: data?.total ?? 0,
+                    page: data?.page ?? 1,
+                    totalPages: data?.totalPages || 1,
+                  })}
                 </p>
               </div>
             </form>
@@ -343,58 +347,58 @@ export function CustomersList({ action }: CustomersListProps) {
         {isEmptyCurrentPage ? (
           <p className="mt-8 rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4 text-sm text-slate-600">
             {hasFilters
-              ? "No customers match the current filters."
-              : "No customers on this page."}
+              ? t("No customers match the current filters.")
+              : t("No customers on this page.")}
           </p>
         ) : null}
 
         <div className="mt-8 overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-white">
-          <div className="hidden gap-4 grid-cols-[minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,0.8fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 xl:grid">
-            <span>Customer</span>
-            <span>Email</span>
-            <span>Created</span>
-            <span className="text-right">Action</span>
+          <div className="hidden gap-4 grid-cols-[minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,0.8fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-600 xl:grid">
+            <span>{t("Customer")}</span>
+            <span>{t("Email")}</span>
+            <span>{t("Created")}</span>
+            <span className="text-right">{t("Action")}</span>
           </div>
 
           <ul className="divide-y divide-[var(--color-border)]">
-          {customers.map((customer) => (
-            <li
-              className="bg-white px-5 py-4 transition hover:bg-slate-50/80"
-              key={customer.id}
-            >
-              <div className="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,0.8fr)_110px] xl:items-center">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-950">
-                    {customer.name}
-                  </p>
-                  <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">
-                    Customer #{customer.id}
-                  </p>
-                </div>
+            {customers.map((customer) => (
+              <li
+                className="bg-white px-5 py-4 transition hover:bg-slate-50/80"
+                key={customer.id}
+              >
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,0.8fr)_110px] xl:items-center">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-950">
+                      {customer.name}
+                    </p>
+                    <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-600">
+                      {t("Customer #{id}", { id: customer.id })}
+                    </p>
+                  </div>
 
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-slate-700">
-                    {customer.email}
-                  </p>
-                </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-slate-700">
+                      {customer.email}
+                    </p>
+                  </div>
 
-                <div>
-                  <p className="text-sm font-medium text-slate-700">
-                    {formatDate(customer.createdAt)}
-                  </p>
-                </div>
+                  <div>
+                    <p className="text-sm font-medium text-slate-700">
+                      {formatDate(customer.createdAt)}
+                    </p>
+                  </div>
 
-                <div className="flex xl:justify-end">
-                  <Link
-                    className="rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                    href={`/customers/${customer.id}`}
-                  >
-                    Details
-                  </Link>
+                  <div className="flex xl:justify-end">
+                    <Link
+                      className="rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                      href={`/customers/${customer.id}`}
+                    >
+                      {t("Details")}
+                    </Link>
+                  </div>
                 </div>
-              </div>
-            </li>
-          ))}
+              </li>
+            ))}
           </ul>
         </div>
 

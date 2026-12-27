@@ -2,6 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 
+import type { MessageKey } from "@/i18n/create-i18n";
+import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatePanel } from "@/components/admin/state-panel";
@@ -16,12 +18,13 @@ import {
 import { SessionsList } from "@/features/account/components/sessions-list";
 
 const FORMS = {
-  profile: { title: "Edit profile", Form: ProfileForm },
-  email: { title: "Change email", Form: EmailForm },
-  password: { title: "Change password", Form: PasswordForm },
+  profile: { title: "Edit profile" as MessageKey, Form: ProfileForm },
+  email: { title: "Change email" as MessageKey, Form: EmailForm },
+  password: { title: "Change password" as MessageKey, Form: PasswordForm },
 };
 
 export function AccountPanel() {
+  const { t } = useI18n();
   const { data: account, isError } = useGetAccountQuery();
   const [openForm, setOpenForm] = useState<keyof typeof FORMS | null>(null);
   const { showToast } = useToast();
@@ -30,9 +33,9 @@ export function AccountPanel() {
   if (!account) {
     return (
       <StatePanel
-        eyebrow="Workspace"
-        message={isError ? "Unable to load your account." : "Loading..."}
-        title="My account"
+        eyebrow={t("Workspace")}
+        message={isError ? t("Unable to load your account.") : t("Loading...")}
+        title={t("My account")}
       />
     );
   }
@@ -42,56 +45,61 @@ export function AccountPanel() {
   return (
     <section className="space-y-6">
       <PageHeader
-        description="Your profile, how you sign in, and where you are signed in."
+        description={t(
+          "Your profile, how you sign in, and where you are signed in.",
+        )}
         eyebrow={account.workspace.name}
-        title="My account"
+        title={t("My account")}
       />
 
-      <AccountSection title="Profile">
+      <AccountSection title={t("Profile")}>
         <dl className="divide-y divide-[var(--color-border)]">
           <AccountRow
-            action="Edit"
-            label="Name"
+            action={t("Edit")}
+            label={t("Name")}
             onAction={() => setOpenForm("profile")}
-            value={account.name ?? "Not set"}
+            value={account.name ?? t("Not set")}
           />
           <AccountRow
-            label="Language of the emails you receive"
+            label={t("Language of the emails you receive")}
             value={account.locale === "fr" ? "Français" : "English"}
           />
           <AccountRow
-            label="Role"
-            value={account.role === "ADMIN" ? "Administrator" : "Read-only"}
+            label={t("Role")}
+            value={
+              account.role === "ADMIN" ? t("Administrator") : t("Read-only")
+            }
           />
         </dl>
       </AccountSection>
 
-      <AccountSection title="Sign in">
+      <AccountSection title={t("Sign in")}>
         <dl className="divide-y divide-[var(--color-border)]">
           <AccountRow
             // The new address could not be verified.
-            action={account.areEmailsEnabled ? "Change email" : undefined}
-            label="Email"
+            action={account.areEmailsEnabled ? t("Change email") : undefined}
+            label={t("Email")}
             onAction={() => setOpenForm("email")}
             value={account.email}
           />
           <AccountRow
-            action="Change password"
-            label="Password"
+            action={t("Change password")}
+            label={t("Password")}
             onAction={() => setOpenForm("password")}
             value="••••••••"
           />
         </dl>
       </AccountSection>
 
-      <AccountSection title="Sessions">
+      <AccountSection title={t("Sessions")}>
         <SessionsList />
       </AccountSection>
 
-      <AccountSection title="My data">
+      <AccountSection title={t("My data")}>
         <p className="text-sm leading-6 text-slate-600">
-          What RevenueOps stores about you: your account, your sessions and your
-          actions.
+          {t(
+            "What RevenueOps stores about you: your account, your sessions and your actions.",
+          )}
         </p>
         <button
           className="mt-4 rounded-xl border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
@@ -101,14 +109,14 @@ export function AccountPanel() {
           }
           type="button"
         >
-          {isExporting ? "Exporting..." : "Download my data"}
+          {isExporting ? t("Exporting...") : t("Download my data")}
         </button>
       </AccountSection>
 
       <AdminDrawer
         isOpen={form !== null}
         onClose={() => setOpenForm(null)}
-        title={form?.title ?? ""}
+        title={form ? t(form.title) : ""}
       >
         {form ? (
           <form.Form
@@ -150,21 +158,21 @@ type AccountRowProps = {
 
 function AccountRow({ action, label, onAction, value }: AccountRowProps) {
   return (
-    <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
-        <dt className="text-sm text-slate-600">{label}</dt>
-        <dd className="break-words text-sm font-semibold text-slate-950">
-          {value}
-        </dd>
-      </div>
+    <div className="grid grid-cols-1 gap-x-4 py-4 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+      <dt className="text-sm text-slate-600">{label}</dt>
+      <dd className="break-words text-sm font-semibold text-slate-950 sm:row-start-2">
+        {value}
+      </dd>
       {action ? (
-        <button
-          className="w-fit shrink-0 rounded-xl border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-          onClick={onAction}
-          type="button"
-        >
-          {action}
-        </button>
+        <dd className="mt-3 sm:row-span-2 sm:mt-0">
+          <button
+            className="rounded-xl border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            onClick={onAction}
+            type="button"
+          >
+            {action}
+          </button>
+        </dd>
       ) : null}
     </div>
   );

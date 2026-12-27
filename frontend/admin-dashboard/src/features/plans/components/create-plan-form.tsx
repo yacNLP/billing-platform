@@ -2,12 +2,12 @@
 
 import { FormEvent, useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import { ProductSelect } from "@/features/products/components/product-select";
 import type { Product } from "@/features/products/types";
 import { useGetTenantSettingsQuery } from "@/features/tenant-settings/tenant-settings-api";
 import { useCreatePlanMutation } from "@/features/plans/plans-api";
 import type { BillingInterval } from "@/features/plans/types";
-import { getErrorMessage } from "@/lib/api-error";
 import { toMinorUnits } from "@/lib/money";
 
 const intervalOptions: BillingInterval[] = ["DAY", "WEEK", "MONTH", "YEAR"];
@@ -21,6 +21,7 @@ export function CreatePlanForm({
   isEmbedded = false,
   onCreated,
 }: CreatePlanFormProps) {
+  const { getErrorMessage, t } = useI18n();
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -46,22 +47,22 @@ export function CreatePlanForm({
     const amountInMinorUnits = toMinorUnits(price, currency);
 
     if (!product) {
-      setErrorMessage("Please select a product.");
+      setErrorMessage(t("Please select a product."));
       return;
     }
 
     if (!Number.isInteger(parsedIntervalCount) || parsedIntervalCount < 1) {
-      setErrorMessage("Interval count must be at least 1.");
+      setErrorMessage(t("Interval count must be at least 1."));
       return;
     }
 
     if (!Number.isInteger(parsedTrialDays) || parsedTrialDays < 0) {
-      setErrorMessage("Trial days must be 0 or more.");
+      setErrorMessage(t("Trial days must be 0 or more."));
       return;
     }
 
     if (amountInMinorUnits === null) {
-      setErrorMessage("Please enter a valid price.");
+      setErrorMessage(t("Please enter a valid price."));
       return;
     }
 
@@ -90,7 +91,7 @@ export function CreatePlanForm({
       setActive(true);
       onCreated?.();
     } catch (error) {
-      setErrorMessage(getErrorMessage(error, "Unable to create plan."));
+      setErrorMessage(getErrorMessage(error, t("Unable to create plan.")));
     }
   }
 
@@ -99,197 +100,220 @@ export function CreatePlanForm({
       {!isEmbedded ? (
         <div className="space-y-2">
           <h2 className="text-2xl font-semibold tracking-tight text-slate-950">
-            Create plan
+            {t("Create plan")}
           </h2>
           <p className="text-sm text-slate-600">
-            Add a billing plan and attach it to an active product.
+            {t("Add a billing plan and attach it to an active product.")}
           </p>
         </div>
       ) : null}
 
-      <form className={isEmbedded ? "space-y-4" : "mt-6 space-y-4"} onSubmit={handleSubmit}>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700" htmlFor="plan-code">
-                Code *
-              </label>
-              <input
-                className="w-full rounded-xl border border-[var(--color-border)] px-4 py-3 text-sm uppercase text-slate-950 outline-none transition focus:border-slate-400"
-                id="plan-code"
-                name="code"
-                onChange={(event) => setCode(event.target.value.toUpperCase())}
-                required
-                type="text"
-                value={code}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700" htmlFor="plan-name">
-                Name *
-              </label>
-              <input
-                className="w-full rounded-xl border border-[var(--color-border)] px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
-                id="plan-name"
-                name="name"
-                onChange={(event) => setName(event.target.value)}
-                required
-                type="text"
-                value={name}
-              />
-            </div>
+      <form
+        className={isEmbedded ? "space-y-4" : "mt-6 space-y-4"}
+        onSubmit={handleSubmit}
+      >
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="space-y-2">
+            <label
+              className="text-sm font-medium text-slate-700"
+              htmlFor="plan-code"
+            >
+              {t("Code *")}
+            </label>
+            <input
+              className="w-full rounded-xl border border-[var(--color-border)] px-4 py-3 text-sm uppercase text-slate-950 outline-none transition focus:border-slate-400"
+              id="plan-code"
+              name="code"
+              onChange={(event) => setCode(event.target.value.toUpperCase())}
+              required
+              type="text"
+              value={code}
+            />
           </div>
 
           <div className="space-y-2">
             <label
               className="text-sm font-medium text-slate-700"
-              htmlFor="plan-description"
+              htmlFor="plan-name"
             >
-              Description
+              {t("Name *")}
             </label>
-            <textarea
-              className="min-h-28 w-full rounded-xl border border-[var(--color-border)] px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
-              id="plan-description"
-              name="description"
-              onChange={(event) => setDescription(event.target.value)}
-              value={description}
-            />
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <ProductSelect
-              disabled={isLoading}
-              id="plan-product"
-              label="Product *"
-              onChange={setProduct}
-              placeholder="Search an active product"
-              required
-              value={product}
-            />
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700" htmlFor="plan-price">
-                Price *
-              </label>
-              <input
-                className="w-full rounded-xl border border-[var(--color-border)] px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
-                id="plan-price"
-                inputMode="decimal"
-                name="price"
-                onChange={(event) => setPrice(event.target.value)}
-                placeholder="29.99"
-                required
-                type="text"
-                value={price}
-              />
-            </div>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700" htmlFor="plan-currency">
-                Currency *
-              </label>
-              <input
-                className="w-full rounded-xl border border-[var(--color-border)] px-4 py-3 text-sm uppercase text-slate-950 outline-none transition focus:border-slate-400"
-                disabled
-                id="plan-currency"
-                type="text"
-                value={currency}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700" htmlFor="plan-interval">
-                Interval *
-              </label>
-              <select
-                className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
-                id="plan-interval"
-                name="interval"
-                onChange={(event) => setInterval(event.target.value as BillingInterval)}
-                value={interval}
-              >
-                {intervalOptions.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <label
-                className="text-sm font-medium text-slate-700"
-                htmlFor="plan-interval-count"
-              >
-                Interval count *
-              </label>
-              <input
-                className="w-full rounded-xl border border-[var(--color-border)] px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
-                id="plan-interval-count"
-                min={1}
-                name="intervalCount"
-                onChange={(event) => setIntervalCount(event.target.value)}
-                required
-                type="number"
-                value={intervalCount}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700" htmlFor="plan-trial-days">
-                Trial days *
-              </label>
-              <input
-                className="w-full rounded-xl border border-[var(--color-border)] px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
-                id="plan-trial-days"
-                min={0}
-                name="trialDays"
-                onChange={(event) => setTrialDays(event.target.value)}
-                required
-                type="number"
-                value={trialDays}
-              />
-            </div>
-          </div>
-
-          <label className="flex items-center gap-3 text-sm font-medium text-slate-700">
             <input
-              checked={active}
-              className="h-4 w-4 rounded border border-[var(--color-border)]"
-              onChange={(event) => setActive(event.target.checked)}
-              type="checkbox"
+              className="w-full rounded-xl border border-[var(--color-border)] px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
+              id="plan-name"
+              name="name"
+              onChange={(event) => setName(event.target.value)}
+              required
+              type="text"
+              value={name}
             />
-            Active plan
-          </label>
+          </div>
+        </div>
 
-          {isSettingsError ? (
-            <p className="text-sm text-red-600" role="alert">
-              Unable to load the currency of the workspace.
-            </p>
-          ) : null}
-
-          {errorMessage ? (
-            <p className="text-sm text-red-600" role="alert">
-              {errorMessage}
-            </p>
-          ) : null}
-
-          {isSuccess ? (
-            <p className="text-sm text-emerald-600" role="status">
-              Plan created.
-            </p>
-          ) : null}
-
-          <button
-            className="rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={isLoading || !currency}
-            type="submit"
+        <div className="space-y-2">
+          <label
+            className="text-sm font-medium text-slate-700"
+            htmlFor="plan-description"
           >
-            {isLoading ? "Creating..." : "Create plan"}
-          </button>
-        </form>
+            {t("Description")}
+          </label>
+          <textarea
+            className="min-h-28 w-full rounded-xl border border-[var(--color-border)] px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
+            id="plan-description"
+            name="description"
+            onChange={(event) => setDescription(event.target.value)}
+            value={description}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <ProductSelect
+            disabled={isLoading}
+            id="plan-product"
+            label={t("Product *")}
+            onChange={setProduct}
+            placeholder={t("Search an active product")}
+            required
+            value={product}
+          />
+
+          <div className="space-y-2">
+            <label
+              className="text-sm font-medium text-slate-700"
+              htmlFor="plan-price"
+            >
+              {t("Price *")}
+            </label>
+            <input
+              className="w-full rounded-xl border border-[var(--color-border)] px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
+              id="plan-price"
+              inputMode="decimal"
+              name="price"
+              onChange={(event) => setPrice(event.target.value)}
+              placeholder="29.99"
+              required
+              type="text"
+              value={price}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <div className="space-y-2">
+            <label
+              className="text-sm font-medium text-slate-700"
+              htmlFor="plan-currency"
+            >
+              {t("Currency *")}
+            </label>
+            <input
+              className="w-full rounded-xl border border-[var(--color-border)] px-4 py-3 text-sm uppercase text-slate-950 outline-none transition focus:border-slate-400"
+              disabled
+              id="plan-currency"
+              type="text"
+              value={currency}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label
+              className="text-sm font-medium text-slate-700"
+              htmlFor="plan-interval"
+            >
+              {t("Interval *")}
+            </label>
+            <select
+              className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
+              id="plan-interval"
+              name="interval"
+              onChange={(event) =>
+                setInterval(event.target.value as BillingInterval)
+              }
+              value={interval}
+            >
+              {intervalOptions.map((option) => (
+                <option key={option} value={option}>
+                  {t(option)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-2">
+            <label
+              className="text-sm font-medium text-slate-700"
+              htmlFor="plan-interval-count"
+            >
+              {t("Interval count *")}
+            </label>
+            <input
+              className="w-full rounded-xl border border-[var(--color-border)] px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
+              id="plan-interval-count"
+              min={1}
+              name="intervalCount"
+              onChange={(event) => setIntervalCount(event.target.value)}
+              required
+              type="number"
+              value={intervalCount}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label
+              className="text-sm font-medium text-slate-700"
+              htmlFor="plan-trial-days"
+            >
+              {t("Trial days *")}
+            </label>
+            <input
+              className="w-full rounded-xl border border-[var(--color-border)] px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-400"
+              id="plan-trial-days"
+              min={0}
+              name="trialDays"
+              onChange={(event) => setTrialDays(event.target.value)}
+              required
+              type="number"
+              value={trialDays}
+            />
+          </div>
+        </div>
+
+        <label className="flex items-center gap-3 text-sm font-medium text-slate-700">
+          <input
+            checked={active}
+            className="h-4 w-4 rounded border border-[var(--color-border)]"
+            onChange={(event) => setActive(event.target.checked)}
+            type="checkbox"
+          />
+          {t("Active plan")}
+        </label>
+
+        {isSettingsError ? (
+          <p className="text-sm text-red-600" role="alert">
+            {t("Unable to load the currency of the workspace.")}
+          </p>
+        ) : null}
+
+        {errorMessage ? (
+          <p className="text-sm text-red-600" role="alert">
+            {errorMessage}
+          </p>
+        ) : null}
+
+        {isSuccess ? (
+          <p className="text-sm text-emerald-600" role="status">
+            {t("Plan created.")}
+          </p>
+        ) : null}
+
+        <button
+          className="rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={isLoading || !currency}
+          type="submit"
+        >
+          {isLoading ? t("Creating...") : t("Create plan")}
+        </button>
+      </form>
     </>
   );
 

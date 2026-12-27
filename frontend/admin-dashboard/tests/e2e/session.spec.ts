@@ -1,9 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { createWorkspace, signIn as signInAs } from "./workspace";
+import {
+  chooseEnglish,
+  createWorkspace,
+  signIn as signInAs,
+} from "./workspace";
 
 const adminEmail = process.env.E2E_ADMIN_EMAIL ?? "admin@acme.com";
 const adminPassword = process.env.E2E_ADMIN_PASSWORD ?? "password123";
+
+test.beforeAll(({ request }) =>
+  chooseEnglish(request, { email: adminEmail, password: adminPassword }),
+);
 
 async function signIn(page: Page, path = "/login") {
   await page.goto(path);
@@ -77,7 +85,7 @@ test("a reload keeps the session, which scripts cannot read", async ({
       window.localStorage.length,
       window.sessionStorage.length,
     ]),
-  ).toEqual(["", 0, 0]);
+  ).toEqual(["locale=en", 0, 0]);
 });
 
 test("an expired access token is renewed without the user noticing", async ({
@@ -112,7 +120,9 @@ test("an expired access token is renewed without the user noticing", async ({
   await expect(page).toHaveURL(/\/customers$/);
   await expect.poll(() => refreshes).toBe(1);
   expect(refused).toBeGreaterThan(0);
-  await expect(page.getByRole("link", { name: "Details" }).first()).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Details" }).first(),
+  ).toBeVisible();
 });
 
 test("signing out closes the session of every tab", async ({ page }) => {

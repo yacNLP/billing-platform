@@ -2,12 +2,9 @@
 
 import Link from "next/link";
 import { FormEvent, ReactNode, useState } from "react";
-import {
-  usePathname,
-  useRouter,
-  useSearchParams,
-} from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { useI18n } from "@/i18n/i18n";
 import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { StatePanel } from "@/components/admin/state-panel";
@@ -49,10 +46,14 @@ function getQueryParams(searchParams: URLSearchParams): PlansQueryParams {
 }
 
 function hasActiveFilters(queryParams: PlansQueryParams): boolean {
-  return Boolean(queryParams.search || queryParams.active || queryParams.currency);
+  return Boolean(
+    queryParams.search || queryParams.active || queryParams.currency,
+  );
 }
 
 export function PlansList({ action }: PlansListProps) {
+  const i18n = useI18n();
+  const { t } = i18n;
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -137,16 +138,20 @@ export function PlansList({ action }: PlansListProps) {
 
   if (isLoading) {
     return (
-      <StatePanel eyebrow="Plans" title="Plans" message="Loading plans..." />
+      <StatePanel
+        eyebrow={t("Plans")}
+        title={t("Plans")}
+        message={t("Loading plans...")}
+      />
     );
   }
 
   if (error) {
     return (
       <StatePanel
-        eyebrow="Plans"
-        title="Plans"
-        message="Unable to load plans."
+        eyebrow={t("Plans")}
+        title={t("Plans")}
+        message={t("Unable to load plans.")}
       />
     );
   }
@@ -164,32 +169,32 @@ export function PlansList({ action }: PlansListProps) {
   ].filter(Boolean).length;
   const filterSummaryItems = [
     {
-      label: "Search",
-      value: queryParams.search || "Any plan",
+      label: t("Search"),
+      value: queryParams.search || t("Any plan"),
     },
     {
-      label: "Status",
+      label: t("Status"),
       value:
         queryParams.active === "true"
-          ? "Active"
+          ? t("Active")
           : queryParams.active === "false"
-            ? "Inactive"
-            : "All statuses",
+            ? t("Inactive")
+            : t("All statuses"),
     },
     {
-      label: "Currency",
-      value: queryParams.currency ?? "Any currency",
+      label: t("Currency"),
+      value: queryParams.currency ?? t("Any currency"),
     },
     {
-      label: "Sort",
-      value: queryParams.sort ?? "Default",
+      label: t("Sort"),
+      value: queryParams.sort ?? t("Default"),
     },
     {
-      label: "Order",
-      value: queryParams.order ?? "Default",
+      label: t("Order"),
+      value: queryParams.order ?? t("Default"),
     },
     {
-      label: "Page size",
+      label: t("Page size"),
       value: `${queryParams.pageSize ?? 20} / page`,
     },
   ];
@@ -198,9 +203,9 @@ export function PlansList({ action }: PlansListProps) {
     return (
       <StatePanel
         action={action}
-        eyebrow="Plans"
-        title="Plans"
-        message="No plans found yet."
+        eyebrow={t("Plans")}
+        title={t("Plans")}
+        message={t("No plans found yet.")}
       />
     );
   }
@@ -210,13 +215,17 @@ export function PlansList({ action }: PlansListProps) {
       <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <PageHeader
           action={action}
-          eyebrow="Plans"
-          title="Listing"
-          description="Paginated plans listing with backend search, status, currency filters, and URL state."
+          eyebrow={t("Plans")}
+          title={t("Listing")}
+          description={t(
+            "Paginated plans listing with backend search, status, currency filters, and URL state.",
+          )}
         />
 
         {isFetching ? (
-          <p className="mt-6 text-sm text-slate-500">Refreshing plans...</p>
+          <p className="mt-6 text-sm text-slate-600">
+            {t("Refreshing plans...")}
+          </p>
         ) : null}
 
         <section className="mt-6 overflow-hidden rounded-[1.25rem] border border-[var(--color-border)] bg-white shadow-[0_14px_38px_rgba(15,23,42,0.04)]">
@@ -224,17 +233,17 @@ export function PlansList({ action }: PlansListProps) {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <p className="text-sm font-semibold text-slate-950">
-                  Plan filters
+                  {t("Plan filters")}
                 </p>
                 <span className="hidden h-4 w-px bg-[var(--color-border)] sm:inline-block" />
                 {activeFilterCount > 0 ? (
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-accent)]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]" />
-                    {activeFilterCount} active
+                    {t("{activeFilterCount} active", { activeFilterCount })}
                   </span>
                 ) : (
-                  <span className="text-xs font-medium text-slate-500">
-                    No active filters
+                  <span className="text-xs font-medium text-slate-600">
+                    {t("No active filters")}
                   </span>
                 )}
               </div>
@@ -250,7 +259,7 @@ export function PlansList({ action }: PlansListProps) {
                     ) : null}
                     <span>
                       <span className="font-medium text-slate-800">
-                        {item.label}:
+                        {t("{label}:", { label: item.label })}
                       </span>{" "}
                       {item.value}
                     </span>
@@ -264,150 +273,153 @@ export function PlansList({ action }: PlansListProps) {
               onClick={() => setAreFiltersOpen((value) => !value)}
               type="button"
             >
-              {areFiltersOpen ? "Hide filters" : "Adjust filters"}
+              {areFiltersOpen ? t("Hide filters") : t("Adjust filters")}
             </button>
           </div>
 
           {areFiltersOpen ? (
             <form
               key={searchParams.toString()}
-              className="grid gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-6"
+              className="grid grid-cols-1 gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-6"
               onSubmit={handleFiltersSubmit}
             >
-          <div className="space-y-2 xl:col-span-2">
-            <label
-              className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="filter-plan-search"
-            >
-              Search
-            </label>
-            <input
-              className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-              defaultValue={queryParams.search ?? ""}
-              id="filter-plan-search"
-              name="search"
-              placeholder="Code or name"
-              type="search"
-            />
-          </div>
+              <div className="space-y-2 xl:col-span-2">
+                <label
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
+                  htmlFor="filter-plan-search"
+                >
+                  {t("Search")}
+                </label>
+                <input
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
+                  defaultValue={queryParams.search ?? ""}
+                  id="filter-plan-search"
+                  name="search"
+                  placeholder={t("Code or name")}
+                  type="search"
+                />
+              </div>
 
-          <div className="space-y-2">
-            <label
-              className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="filter-plan-status"
-            >
-              Status
-            </label>
-            <select
-              className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-              defaultValue={queryParams.active ?? ""}
-              id="filter-plan-status"
-              name="active"
-            >
-              <option value="">All statuses</option>
-              <option value="true">Active</option>
-              <option value="false">Inactive</option>
-            </select>
-          </div>
+              <div className="space-y-2">
+                <label
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
+                  htmlFor="filter-plan-status"
+                >
+                  {t("Status")}
+                </label>
+                <select
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
+                  defaultValue={queryParams.active ?? ""}
+                  id="filter-plan-status"
+                  name="active"
+                >
+                  <option value="">{t("All statuses")}</option>
+                  <option value="true">{t("Active")}</option>
+                  <option value="false">{t("Inactive")}</option>
+                </select>
+              </div>
 
-          <div className="space-y-2">
-            <label
-              className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="filter-plan-currency"
-            >
-              Currency
-            </label>
-            <input
-              className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm uppercase text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-              defaultValue={queryParams.currency ?? ""}
-              id="filter-plan-currency"
-              maxLength={3}
-              name="currency"
-              placeholder="EUR"
-              type="text"
-            />
-          </div>
+              <div className="space-y-2">
+                <label
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
+                  htmlFor="filter-plan-currency"
+                >
+                  {t("Currency")}
+                </label>
+                <input
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm uppercase text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
+                  defaultValue={queryParams.currency ?? ""}
+                  id="filter-plan-currency"
+                  maxLength={3}
+                  name="currency"
+                  placeholder="EUR"
+                  type="text"
+                />
+              </div>
 
-          <div className="space-y-2">
-            <label
-              className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="filter-plan-sort"
-            >
-              Sort by
-            </label>
-            <select
-              className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-              defaultValue={queryParams.sort ?? ""}
-              id="filter-plan-sort"
-              name="sort"
-            >
-              <option value="">Default</option>
-              <option value="code">Code</option>
-              <option value="name">Name</option>
-              <option value="amount">Amount</option>
-              <option value="createdAt">Created date</option>
-            </select>
-          </div>
+              <div className="space-y-2">
+                <label
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
+                  htmlFor="filter-plan-sort"
+                >
+                  {t("Sort by")}
+                </label>
+                <select
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
+                  defaultValue={queryParams.sort ?? ""}
+                  id="filter-plan-sort"
+                  name="sort"
+                >
+                  <option value="">{t("Default")}</option>
+                  <option value="code">{t("Code")}</option>
+                  <option value="name">{t("Name")}</option>
+                  <option value="amount">{t("Amount")}</option>
+                  <option value="createdAt">{t("Created date")}</option>
+                </select>
+              </div>
 
-          <div className="space-y-2">
-            <label
-              className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="filter-plan-order"
-            >
-              Order
-            </label>
-            <select
-              className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-              defaultValue={queryParams.order ?? ""}
-              id="filter-plan-order"
-              name="order"
-            >
-              <option value="">Default</option>
-              <option value="asc">Ascending</option>
-              <option value="desc">Descending</option>
-            </select>
-          </div>
+              <div className="space-y-2">
+                <label
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
+                  htmlFor="filter-plan-order"
+                >
+                  {t("Order")}
+                </label>
+                <select
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
+                  defaultValue={queryParams.order ?? ""}
+                  id="filter-plan-order"
+                  name="order"
+                >
+                  <option value="">{t("Default")}</option>
+                  <option value="asc">{t("Ascending")}</option>
+                  <option value="desc">{t("Descending")}</option>
+                </select>
+              </div>
 
-          <div className="space-y-2">
-            <label
-              className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="filter-plan-page-size"
-            >
-              Page size
-            </label>
-            <select
-              className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-              defaultValue={String(queryParams.pageSize ?? 20)}
-              id="filter-plan-page-size"
-              name="pageSize"
-            >
-              {pageSizeOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option} / page
-                </option>
-              ))}
-            </select>
-          </div>
+              <div className="space-y-2">
+                <label
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
+                  htmlFor="filter-plan-page-size"
+                >
+                  {t("Page size")}
+                </label>
+                <select
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
+                  defaultValue={String(queryParams.pageSize ?? 20)}
+                  id="filter-plan-page-size"
+                  name="pageSize"
+                >
+                  {pageSizeOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {t("{count} / page", { count: option })}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          <div className="flex flex-wrap items-center gap-3 md:col-span-2 xl:col-span-6">
-            <button
-              className="rounded-xl bg-[var(--color-accent)] px-3.5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_rgba(79,70,229,0.18)] transition hover:bg-[var(--color-accent-hover)]"
-              type="submit"
-            >
-              Apply filters
-            </button>
-            <button
-              className="rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
-              onClick={handleResetFilters}
-              type="button"
-            >
-              Reset
-            </button>
-            <p className="text-sm text-slate-500">
-              {data?.total ?? 0} plans found. Page {data?.page ?? 1} of{" "}
-              {data?.totalPages || 1}.
-            </p>
-          </div>
+              <div className="flex flex-wrap items-center gap-3 md:col-span-2 xl:col-span-6">
+                <button
+                  className="rounded-xl bg-[var(--color-accent)] px-3.5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_rgba(79,70,229,0.18)] transition hover:bg-[var(--color-accent-hover)]"
+                  type="submit"
+                >
+                  {t("Apply filters")}
+                </button>
+                <button
+                  className="rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+                  onClick={handleResetFilters}
+                  type="button"
+                >
+                  {t("Reset")}
+                </button>
+                <p className="text-sm text-slate-600">
+                  {t("{total} plans found. Page {page} of {totalPages}.", {
+                    total: data?.total ?? 0,
+                    page: data?.page ?? 1,
+                    totalPages: data?.totalPages || 1,
+                  })}
+                </p>
+              </div>
             </form>
           ) : null}
         </section>
@@ -415,76 +427,82 @@ export function PlansList({ action }: PlansListProps) {
         {isEmptyCurrentPage ? (
           <p className="mt-8 rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4 text-sm text-slate-600">
             {hasFilters
-              ? "No plans match the current filters."
-              : "No plans on this page."}
+              ? t("No plans match the current filters.")
+              : t("No plans on this page.")}
           </p>
         ) : null}
 
         <div className="mt-8 overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-white">
-          <div className="hidden gap-4 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 xl:grid">
-            <span>Plan</span>
-            <span>Product</span>
-            <span>Pricing</span>
-            <span>Status</span>
-            <span className="text-right">Action</span>
+          <div className="hidden gap-4 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-600 xl:grid">
+            <span>{t("Plan")}</span>
+            <span>{t("Product")}</span>
+            <span>{t("Pricing")}</span>
+            <span>{t("Status")}</span>
+            <span className="text-right">{t("Action")}</span>
           </div>
 
           <ul className="divide-y divide-[var(--color-border)]">
-          {plans.map((plan) => {
-            return (
-              <li
-                className="bg-white px-5 py-4 transition hover:bg-slate-50/80"
-                key={plan.id}
-              >
-                <div className="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_110px] xl:items-center">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-950">
-                      {plan.name}
-                    </p>
-                    <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">
-                      {plan.code}
-                    </p>
-                  </div>
+            {plans.map((plan) => {
+              return (
+                <li
+                  className="bg-white px-5 py-4 transition hover:bg-slate-50/80"
+                  key={plan.id}
+                >
+                  <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_110px] xl:items-center">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-950">
+                        {plan.name}
+                      </p>
+                      <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-600">
+                        {plan.code}
+                      </p>
+                    </div>
 
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-700">
-                      {plan.product.name}
-                    </p>
-                  </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-700">
+                        {plan.product.name}
+                      </p>
+                    </div>
 
-                  <div>
-                    <p className="text-sm font-semibold text-slate-950">
-                      {formatPricing(plan)}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Every {formatInterval(plan.interval, plan.intervalCount)}
-                    </p>
-                  </div>
+                    <div>
+                      <p className="text-sm font-semibold text-slate-950">
+                        {formatPricing(plan, i18n)}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-600">
+                        {t("Every {interval}", {
+                          interval: formatInterval(
+                            plan.interval,
+                            plan.intervalCount,
+                            i18n,
+                          ),
+                        })}
+                      </p>
+                    </div>
 
-                  <div>
-                    <span
-                      className={
-                        plan.active
-                          ? "inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700"
-                          : "inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-sm font-medium text-slate-600"
-                      }
-                    >
-                      {plan.active ? "Active" : "Inactive"}
-                    </span>
-                  </div>
+                    <div>
+                      <span
+                        className={
+                          plan.active
+                            ? "inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700"
+                            : "inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-sm font-medium text-slate-600"
+                        }
+                      >
+                        {plan.active ? t("Active") : t("Inactive")}
+                      </span>
+                    </div>
 
-                  <div className="flex xl:justify-end">
-                    <Link
-                      className="rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                      href={`/plans/${plan.id}`}
-                    >
-                      Details
-                    </Link>
+                    <div className="flex xl:justify-end">
+                      <Link
+                        className="rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                        href={`/plans/${plan.id}`}
+                      >
+                        {t("Details")}
+                      </Link>
+                    </div>
                   </div>
-                </div>
-              </li>
-            );
-          })}
+                </li>
+              );
+            })}
           </ul>
         </div>
 

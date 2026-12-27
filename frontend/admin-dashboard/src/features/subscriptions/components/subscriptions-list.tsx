@@ -2,12 +2,9 @@
 
 import Link from "next/link";
 import { FormEvent, ReactNode, useState } from "react";
-import {
-  usePathname,
-  useRouter,
-  useSearchParams,
-} from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { useI18n } from "@/i18n/i18n";
 import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { StatePanel } from "@/components/admin/state-panel";
@@ -21,7 +18,6 @@ import type {
   SubscriptionStatus,
 } from "@/features/subscriptions/types";
 import { useGetSubscriptionsQuery } from "@/features/subscriptions/subscriptions-api";
-import { formatDate } from "@/lib/formatters";
 import { pageSizeOptions } from "@/lib/pagination";
 import { parsePositiveInteger, withFilters } from "@/lib/query-params";
 
@@ -42,7 +38,9 @@ type SubscriptionsListProps = {
   action?: ReactNode;
 };
 
-function getQueryParams(searchParams: URLSearchParams): SubscriptionsQueryParams {
+function getQueryParams(
+  searchParams: URLSearchParams,
+): SubscriptionsQueryParams {
   const page = parsePositiveInteger(searchParams.get("page")) ?? 1;
   const pageSize = parsePositiveInteger(searchParams.get("pageSize")) ?? 20;
   const status = searchParams.get("status");
@@ -66,10 +64,17 @@ function getQueryParams(searchParams: URLSearchParams): SubscriptionsQueryParams
 }
 
 function hasActiveFilters(queryParams: SubscriptionsQueryParams): boolean {
-  return Boolean(queryParams.search || queryParams.status || queryParams.customerId || queryParams.planId);
+  return Boolean(
+    queryParams.search ||
+    queryParams.status ||
+    queryParams.customerId ||
+    queryParams.planId,
+  );
 }
 
 export function SubscriptionsList({ action }: SubscriptionsListProps) {
+  const i18n = useI18n();
+  const { formatDate, t } = i18n;
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -123,9 +128,9 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
   if (isLoading) {
     return (
       <StatePanel
-        eyebrow="Subscriptions"
-        title="Subscriptions"
-        message="Loading subscriptions..."
+        eyebrow={t("Subscriptions")}
+        title={t("Subscriptions")}
+        message={t("Loading subscriptions...")}
         action={action}
       />
     );
@@ -134,9 +139,9 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
   if (error) {
     return (
       <StatePanel
-        eyebrow="Subscriptions"
-        title="Subscriptions"
-        message="Unable to load subscriptions."
+        eyebrow={t("Subscriptions")}
+        title={t("Subscriptions")}
+        message={t("Unable to load subscriptions.")}
         action={action}
       />
     );
@@ -145,9 +150,9 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
   if (!data) {
     return (
       <StatePanel
-        eyebrow="Subscriptions"
-        title="Subscriptions"
-        message="No subscriptions found yet."
+        eyebrow={t("Subscriptions")}
+        title={t("Subscriptions")}
+        message={t("No subscriptions found yet.")}
         action={action}
       />
     );
@@ -164,28 +169,32 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
   ].filter(Boolean).length;
   const filterSummaryItems = [
     ...(queryParams.search
-      ? [{ label: "Search", value: queryParams.search }]
+      ? [{ label: t("Search"), value: queryParams.search }]
       : []),
     {
-      label: "Status",
-      value: queryParams.status ?? "All statuses",
+      label: t("Status"),
+      value: queryParams.status ?? t("All statuses"),
     },
     {
-      label: "Customer",
+      label: t("Customer"),
       value:
         selectedCustomer?.name ??
         (queryParams.customerId
-          ? `Customer ID ${queryParams.customerId}`
-          : "All customers"),
+          ? t("Customer ID {customerId}", {
+              customerId: queryParams.customerId,
+            })
+          : t("All customers")),
     },
     {
-      label: "Plan",
+      label: t("Plan"),
       value:
         selectedPlan?.name ??
-        (queryParams.planId ? `Plan ID ${queryParams.planId}` : "All plans"),
+        (queryParams.planId
+          ? t("Plan ID {planId}", { planId: queryParams.planId })
+          : t("All plans")),
     },
     {
-      label: "Page size",
+      label: t("Page size"),
       value: `${queryParams.pageSize ?? 20} / page`,
     },
   ];
@@ -193,9 +202,9 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
   if (isEmptyDataset && !hasFilters) {
     return (
       <StatePanel
-        eyebrow="Subscriptions"
-        title="Subscriptions"
-        message="No subscriptions found yet."
+        eyebrow={t("Subscriptions")}
+        title={t("Subscriptions")}
+        message={t("No subscriptions found yet.")}
         action={action}
       />
     );
@@ -206,14 +215,14 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
       <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <PageHeader
           action={action}
-          eyebrow="Subscriptions"
-          title="Listing"
-          description="Track active, canceled and past due subscriptions."
+          eyebrow={t("Subscriptions")}
+          title={t("Listing")}
+          description={t("Track active, canceled and past due subscriptions.")}
         />
 
         {isFetching ? (
-          <p className="mt-6 text-sm text-slate-500">
-            Refreshing subscriptions...
+          <p className="mt-6 text-sm text-slate-600">
+            {t("Refreshing subscriptions...")}
           </p>
         ) : null}
 
@@ -222,30 +231,33 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <p className="text-sm font-semibold text-slate-950">
-                  Subscription filters
+                  {t("Subscription filters")}
                 </p>
                 <span className="hidden h-4 w-px bg-[var(--color-border)] sm:inline-block" />
                 {activeFilterCount > 0 ? (
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-accent)]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]" />
-                    {activeFilterCount} active
+                    {t("{activeFilterCount} active", { activeFilterCount })}
                   </span>
                 ) : (
-                  <span className="text-xs font-medium text-slate-500">
-                    No active filters
+                  <span className="text-xs font-medium text-slate-600">
+                    {t("No active filters")}
                   </span>
                 )}
               </div>
 
               <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
                 {filterSummaryItems.map((item, index) => (
-                  <span className="inline-flex items-center gap-x-2" key={item.label}>
+                  <span
+                    className="inline-flex items-center gap-x-2"
+                    key={item.label}
+                  >
                     {index > 0 ? (
                       <span className="text-slate-300">·</span>
                     ) : null}
                     <span>
                       <span className="font-medium text-slate-800">
-                        {item.label}:
+                        {t("{label}:", { label: item.label })}
                       </span>{" "}
                       {item.value}
                     </span>
@@ -259,22 +271,22 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
               onClick={() => setAreFiltersOpen((value) => !value)}
               type="button"
             >
-              {areFiltersOpen ? "Hide filters" : "Adjust filters"}
+              {areFiltersOpen ? t("Hide filters") : t("Adjust filters")}
             </button>
           </div>
 
           {areFiltersOpen ? (
             <form
               key={searchParams.toString()}
-              className="grid gap-3 rounded-b-[1.25rem] border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-3"
+              className="grid grid-cols-1 gap-3 rounded-b-[1.25rem] border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-3"
               onSubmit={handleFiltersSubmit}
             >
               <div className="space-y-1.5">
                 <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
                   htmlFor="filter-subscription-search"
                 >
-                  Search
+                  {t("Search")}
                 </label>
                 <input
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
@@ -282,17 +294,17 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
                   id="filter-subscription-search"
                   maxLength={100}
                   name="search"
-                  placeholder="Customer, plan or number"
+                  placeholder={t("Customer, plan or number")}
                   type="search"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
                   htmlFor="filter-subscription-status"
                 >
-                  Status
+                  {t("Status")}
                 </label>
                 <select
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
@@ -300,12 +312,12 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
                   id="filter-subscription-status"
                   name="status"
                 >
-                  <option value="">All statuses</option>
-                  <option value="ACTIVE">ACTIVE</option>
-                  <option value="CANCELED">CANCELED</option>
-                  <option value="EXPIRED">EXPIRED</option>
-                  <option value="PAST_DUE">PAST_DUE</option>
-                  <option value="SUSPENDED">SUSPENDED</option>
+                  <option value="">{t("All statuses")}</option>
+                  <option value="ACTIVE">{t("ACTIVE")}</option>
+                  <option value="CANCELED">{t("CANCELED")}</option>
+                  <option value="EXPIRED">{t("EXPIRED")}</option>
+                  <option value="PAST_DUE">{t("PAST_DUE")}</option>
+                  <option value="SUSPENDED">{t("SUSPENDED")}</option>
                 </select>
               </div>
 
@@ -313,26 +325,26 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
                 defaultValue={selectedCustomer}
                 id="filter-subscription-customer"
                 isCompact
-                label="Customer"
+                label={t("Customer")}
                 name="customerId"
-                placeholder="All customers"
+                placeholder={t("All customers")}
               />
 
               <PlanSelect
                 defaultValue={selectedPlan}
                 id="filter-subscription-plan"
                 isCompact
-                label="Plan"
+                label={t("Plan")}
                 name="planId"
-                placeholder="All plans"
+                placeholder={t("All plans")}
               />
 
               <div className="space-y-1.5">
                 <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
                   htmlFor="filter-subscription-page-size"
                 >
-                  Page size
+                  {t("Page size")}
                 </label>
                 <select
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
@@ -342,7 +354,7 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
                 >
                   {pageSizeOptions.map((option) => (
                     <option key={option} value={option}>
-                      {option} / page
+                      {t("{count} / page", { count: option })}
                     </option>
                   ))}
                 </select>
@@ -353,18 +365,24 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
                   className="rounded-xl bg-[var(--color-accent)] px-3.5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_rgba(79,70,229,0.18)] transition hover:bg-[var(--color-accent-hover)]"
                   type="submit"
                 >
-                  Apply filters
+                  {t("Apply filters")}
                 </button>
                 <button
                   className="rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
                   onClick={handleResetFilters}
                   type="button"
                 >
-                  Reset
+                  {t("Reset")}
                 </button>
-                <p className="text-sm text-slate-500">
-                  {data.total} subscriptions found. Page {data.page} of{" "}
-                  {data.totalPages || 1}.
+                <p className="text-sm text-slate-600">
+                  {t(
+                    "{total} subscriptions found. Page {page} of {totalPages}.",
+                    {
+                      total: data.total,
+                      page: data.page,
+                      totalPages: data.totalPages || 1,
+                    },
+                  )}
                 </p>
               </div>
             </form>
@@ -374,97 +392,100 @@ export function SubscriptionsList({ action }: SubscriptionsListProps) {
         {isEmptyCurrentPage ? (
           <p className="mt-8 rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4 text-sm text-slate-600">
             {hasFilters
-              ? "No subscriptions match the current filters."
-              : "No subscriptions on this page."}
+              ? t("No subscriptions match the current filters.")
+              : t("No subscriptions on this page.")}
           </p>
         ) : null}
 
         <div className="mt-8 overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-white">
-          <div className="hidden gap-4 grid-cols-[minmax(0,1.25fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,0.7fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 xl:grid">
-            <span>Plan</span>
-            <span>Customer</span>
-            <span>Price</span>
-            <span>Current period</span>
-            <span>Status</span>
-            <span className="text-right">Action</span>
+          <div className="hidden gap-4 grid-cols-[minmax(0,1.25fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,0.7fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-600 xl:grid">
+            <span>{t("Plan")}</span>
+            <span>{t("Customer")}</span>
+            <span>{t("Price")}</span>
+            <span>{t("Current period")}</span>
+            <span>{t("Status")}</span>
+            <span className="text-right">{t("Action")}</span>
           </div>
 
           <ul className="divide-y divide-[var(--color-border)]">
-          {data.data.map((subscription) => {
-            const { customer, plan } = subscription;
-            const customerLabel = `${customer.name} · ${customer.email}`;
-            const planLabel = `${plan.name} · ${plan.code}`;
-            const priceSnapshot = formatSubscriptionPricing(subscription);
-            const currentPeriod = `${formatDate(
-              subscription.currentPeriodStart,
-            )} → ${formatDate(subscription.currentPeriodEnd)}`;
+            {data.data.map((subscription) => {
+              const { customer, plan } = subscription;
+              const customerLabel = `${customer.name} · ${customer.email}`;
+              const planLabel = `${plan.name} · ${plan.code}`;
+              const priceSnapshot = formatSubscriptionPricing(
+                subscription,
+                i18n,
+              );
+              const currentPeriod = `${formatDate(
+                subscription.currentPeriodStart,
+              )} → ${formatDate(subscription.currentPeriodEnd)}`;
 
-            return (
-              <li
-                className="bg-white px-5 py-4 transition hover:bg-slate-50/80"
-                key={subscription.id}
-              >
-                <div className="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,0.7fr)_110px] xl:items-center">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-950">
-                      {planLabel}
-                    </p>
-                    <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">
-                      Subscription #{subscription.id}
-                    </p>
-                  </div>
+              return (
+                <li
+                  className="bg-white px-5 py-4 transition hover:bg-slate-50/80"
+                  key={subscription.id}
+                >
+                  <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,0.7fr)_110px] xl:items-center">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-950">
+                        {planLabel}
+                      </p>
+                      <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-600">
+                        {t("Subscription #{id}", { id: subscription.id })}
+                      </p>
+                    </div>
 
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-700">
-                      {customerLabel}
-                    </p>
-                  </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-700">
+                        {customerLabel}
+                      </p>
+                    </div>
 
-                  <div>
-                    <p className="text-sm font-semibold text-slate-950">
-                      {priceSnapshot}
-                    </p>
-                  </div>
+                    <div>
+                      <p className="text-sm font-semibold text-slate-950">
+                        {priceSnapshot}
+                      </p>
+                    </div>
 
-                  <div>
-                    <p className="text-sm font-medium text-slate-700">
-                      {currentPeriod}
-                    </p>
-                  </div>
+                    <div>
+                      <p className="text-sm font-medium text-slate-700">
+                        {currentPeriod}
+                      </p>
+                    </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={statusClassNameMap[subscription.status]}>
-                      {subscription.status}
-                    </span>
-                    {subscription.isUpcoming ? (
-                      <span className="inline-flex rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-medium text-sky-700">
-                        Not started yet
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={statusClassNameMap[subscription.status]}>
+                        {t(subscription.status)}
                       </span>
-                    ) : null}
-                    {subscription.isReplaced ? (
-                      <span className="inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
-                        Replaced
-                      </span>
-                    ) : null}
-                    {subscription.cancelAtPeriodEnd ? (
-                      <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700 xl:hidden">
-                        Scheduled cancellation
-                      </span>
-                    ) : null}
-                  </div>
+                      {subscription.isUpcoming ? (
+                        <span className="inline-flex rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-medium text-sky-700">
+                          {t("Not started yet")}
+                        </span>
+                      ) : null}
+                      {subscription.isReplaced ? (
+                        <span className="inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+                          {t("Replaced")}
+                        </span>
+                      ) : null}
+                      {subscription.cancelAtPeriodEnd ? (
+                        <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700 xl:hidden">
+                          {t("Scheduled cancellation")}
+                        </span>
+                      ) : null}
+                    </div>
 
-                  <div className="flex xl:justify-end">
-                    <Link
-                      className="rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                      href={`/subscriptions/${subscription.id}`}
-                    >
-                      Details
-                    </Link>
+                    <div className="flex xl:justify-end">
+                      <Link
+                        className="rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                        href={`/subscriptions/${subscription.id}`}
+                      >
+                        {t("Details")}
+                      </Link>
+                    </div>
                   </div>
-                </div>
-              </li>
-            );
-          })}
+                </li>
+              );
+            })}
           </ul>
         </div>
 

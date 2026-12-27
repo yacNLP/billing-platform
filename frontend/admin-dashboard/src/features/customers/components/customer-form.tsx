@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import type { MessageKey } from "@/i18n/create-i18n";
+import { useI18n } from "@/i18n/i18n";
 import {
   CheckboxField,
   FormError,
@@ -21,12 +23,6 @@ import type {
   VatTreatment,
 } from "@/features/customers/types";
 
-const countryNames = new Intl.DisplayNames("en", { type: "region" });
-
-export function countryName(code: string): string {
-  return countryNames.of(code) ?? code;
-}
-
 type CustomerFormProps = {
   /** The one to change. A new one is created when absent. */
   customer?: Customer;
@@ -34,6 +30,7 @@ type CustomerFormProps = {
 };
 
 export function CustomerForm({ customer, onSaved }: CustomerFormProps) {
+  const { t } = useI18n();
   const [values, setValues] = useState({
     name: customer?.name ?? "",
     email: customer?.email ?? "",
@@ -72,11 +69,11 @@ export function CustomerForm({ customer, onSaved }: CustomerFormProps) {
 
     if (customer) {
       await updateCustomer({ id: customer.id, ...input }).unwrap();
-      return "Customer updated.";
+      return t("Customer updated.");
     }
 
     await createCustomer(input).unwrap();
-    return "Customer created.";
+    return t("Customer created.");
   }, onSaved);
 
   const bind = (field: keyof typeof values) => ({
@@ -87,81 +84,85 @@ export function CustomerForm({ customer, onSaved }: CustomerFormProps) {
 
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
-      <FormField label="Name" maxLength={120} required {...bind("name")} />
+      <FormField label={t("Name")} maxLength={120} required {...bind("name")} />
       <FormField
-        label="Email"
+        label={t("Email")}
         maxLength={190}
         required
         type="email"
         {...bind("email")}
       />
       <SelectField
-        label="Language of their invoices and emails"
+        label={t("Language of their invoices and emails")}
         onChange={setLocale}
         options={[
-          { label: "Français", value: "fr" },
-          { label: "English", value: "en" },
+          { label: t("Français"), value: "fr" },
+          { label: t("English"), value: "en" },
         ]}
         value={locale}
       />
       <CheckboxField
         checked={areRemindersEnabled}
-        hint="On the days chosen in the settings, if there are any."
-        label="Send them the automatic payment reminders"
+        hint={t("On the days chosen in the settings, if there are any.")}
+        label={t("Send them the automatic payment reminders")}
         onChange={setAreRemindersEnabled}
       />
 
       <h3 className="border-t border-[var(--color-border)] pt-5 text-lg font-semibold text-slate-950">
-        Address
+        {t("Address")}
       </h3>
-      <FormField label="Address" maxLength={200} {...bind("addressLine1")} />
       <FormField
-        label="Address, second line"
+        label={t("Address")}
+        maxLength={200}
+        {...bind("addressLine1")}
+      />
+      <FormField
+        label={t("Address, second line")}
         maxLength={200}
         {...bind("addressLine2")}
       />
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <FormField
-          label="Postal code"
+          label={t("Postal code")}
           maxLength={20}
           {...bind("postalCode")}
         />
-        <FormField label="City" maxLength={100} {...bind("city")} />
+        <FormField label={t("City")} maxLength={100} {...bind("city")} />
       </div>
       <FormField
-        hint="Two letters: FR for France, BE for Belgium."
-        label="Country code"
+        hint={t("Two letters: FR for France, BE for Belgium.")}
+        label={t("Country code")}
         maxLength={2}
         {...bind("country")}
       />
 
       <h3 className="border-t border-[var(--color-border)] pt-5 text-lg font-semibold text-slate-950">
-        Company and VAT
+        {t("Company and VAT")}
       </h3>
       <FormField
-        hint="9 digits, for a French company."
+        hint={t("9 digits, for a French company.")}
         inputMode="numeric"
         label="SIREN"
         {...bind("siren")}
       />
       <FormField
-        hint="Required for the reverse charge."
-        label="VAT number"
+        hint={t("Required for the reverse charge.")}
+        label={t("VAT number")}
         placeholder="FR40303265045"
         {...bind("vatNumber")}
       />
       <SelectField
-        label="VAT on their invoices"
+        label={t("VAT on their invoices")}
         onChange={setVatTreatment}
         options={(
-          Object.entries(vatTreatmentLabels) as [VatTreatment, string][]
-        ).map(([value, label]) => ({ label, value }))}
+          Object.entries(vatTreatmentLabels) as [VatTreatment, MessageKey][]
+        ).map(([value, label]) => ({ label: t(label), value }))}
         value={vatTreatment}
       />
 
       <FormError message={errorMessage} />
       <SubmitButton isLoading={creation.isLoading || update.isLoading}>
-        {customer ? "Save changes" : "Create customer"}
+        {customer ? t("Save changes") : t("Create customer")}
       </SubmitButton>
     </form>
   );

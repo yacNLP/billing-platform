@@ -2,34 +2,28 @@
 
 import Link from "next/link";
 import { FormEvent } from "react";
-import {
-  usePathname,
-  useRouter,
-  useSearchParams,
-} from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { useI18n } from "@/i18n/i18n";
 import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { StatePanel } from "@/components/admin/state-panel";
 import { revenueActionTypeLabels } from "@/features/revenue-actions/labels";
+import { getEntityLink } from "@/features/revenue-actions/entity-link";
 import { useGetRevenueActionsQuery } from "@/features/revenue-actions/revenue-actions-api";
 import type {
-  RevenueAction,
   RevenueActionSeverity,
   RevenueActionsQueryParams,
   RevenueActionType,
 } from "@/features/revenue-actions/types";
-import { formatMoney } from "@/lib/money";
 import { pageSizeOptions } from "@/lib/pagination";
 import { parsePositiveInteger } from "@/lib/query-params";
 
 const severityClassNameMap: Record<RevenueActionSeverity, string> = {
-  HIGH:
-    "inline-flex rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-red-700",
+  HIGH: "inline-flex rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-red-700",
   MEDIUM:
     "inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-amber-700",
-  LOW:
-    "inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-slate-600",
+  LOW: "inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-slate-600",
 };
 
 const revenueActionTypes = Object.keys(
@@ -50,7 +44,9 @@ function parseType(value: string | null): RevenueActionType | undefined {
   return revenueActionTypes.find((type) => type === value);
 }
 
-function getQueryParams(searchParams: URLSearchParams): RevenueActionsQueryParams {
+function getQueryParams(
+  searchParams: URLSearchParams,
+): RevenueActionsQueryParams {
   return {
     page: parsePositiveInteger(searchParams.get("page")) ?? 1,
     pageSize: parsePositiveInteger(searchParams.get("pageSize")) ?? 20,
@@ -59,25 +55,8 @@ function getQueryParams(searchParams: URLSearchParams): RevenueActionsQueryParam
   };
 }
 
-function getEntityLink(action: RevenueAction) {
-  if (action.entityType === "invoice") {
-    return {
-      href: "/invoices/" + action.entityId,
-      label: "View invoice",
-    };
-  }
-
-  if (action.entityType === "admin_job") {
-    return { href: "/admin-jobs", label: "View jobs" };
-  }
-
-  return {
-    href: "/subscriptions/" + action.entityId,
-    label: "View subscription",
-  };
-}
-
 export function RevenueActionsList() {
+  const { tApi, formatMoney, t } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -132,9 +111,9 @@ export function RevenueActionsList() {
   if (isLoading) {
     return (
       <StatePanel
-        eyebrow="Action Center"
-        title="Revenue actions"
-        message="Loading recommended actions..."
+        eyebrow={t("Action Center")}
+        title={t("Revenue actions")}
+        message={t("Loading recommended actions...")}
       />
     );
   }
@@ -142,9 +121,9 @@ export function RevenueActionsList() {
   if (error) {
     return (
       <StatePanel
-        eyebrow="Action Center"
-        title="Revenue actions"
-        message="Unable to load revenue actions."
+        eyebrow={t("Action Center")}
+        title={t("Revenue actions")}
+        message={t("Unable to load revenue actions.")}
       />
     );
   }
@@ -152,9 +131,9 @@ export function RevenueActionsList() {
   if (!data || data.total === 0) {
     return (
       <StatePanel
-        eyebrow="Action Center"
-        title="Revenue actions"
-        message="No revenue actions need attention right now."
+        eyebrow={t("Action Center")}
+        title={t("Revenue actions")}
+        message={t("No revenue actions need attention right now.")}
       />
     );
   }
@@ -165,62 +144,66 @@ export function RevenueActionsList() {
     <main className="pb-8 pt-2">
       <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <PageHeader
-          eyebrow="Action Center"
-          title="Revenue actions"
-          description="Prioritized billing issues detected from invoices, subscriptions, and payments."
+          eyebrow={t("Action Center")}
+          title={t("Revenue actions")}
+          description={t(
+            "Prioritized billing issues detected from invoices, subscriptions, and payments.",
+          )}
         />
 
         <div className="mt-6 flex flex-col gap-3 rounded-[1.5rem] border border-[var(--color-border)] bg-white px-5 py-4 shadow-[0_14px_38px_rgba(15,23,42,0.04)] sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold text-slate-950">
-              Recommended actions
+              {t("Recommended actions")}
             </p>
-            <p className="mt-1 text-sm text-slate-500">
-              {data.total} action{data.total > 1 ? "s" : ""} detected.
+            <p className="mt-1 text-sm text-slate-600">
+              {t("{count} action detected.|{count} actions detected.", {
+                count: data.total,
+              })}
             </p>
           </div>
 
           <form
-            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[160px_230px_150px_auto] lg:items-end"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[160px_230px_150px_auto] lg:items-end"
             onSubmit={handleFiltersSubmit}
           >
             <label className="space-y-1.5">
-              <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-                Severity
+              <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
+                {t("Severity")}
               </span>
               <select
                 className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-[var(--color-accent)] focus:ring-4 focus:ring-[var(--color-accent-soft)]"
                 defaultValue={queryParams.severity ?? ""}
                 name="severity"
               >
-                <option value="">All severities</option>
-                <option value="HIGH">HIGH</option>
-                <option value="MEDIUM">MEDIUM</option>
-                <option value="LOW">LOW</option>
+                <option value="">{t("All severities")}</option>
+                <option value="HIGH">{t("HIGH")}</option>
+                <option value="MEDIUM">{t("MEDIUM")}</option>
+                <option value="LOW">{t("LOW")}</option>
               </select>
             </label>
 
             <label className="space-y-1.5">
-              <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-                Type
+              <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
+                {t("Type")}
               </span>
               <select
                 className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-[var(--color-accent)] focus:ring-4 focus:ring-[var(--color-accent-soft)]"
                 defaultValue={queryParams.type ?? ""}
                 name="type"
               >
-                <option value="">All types</option>
+                <option value="">{t("All types")}</option>
                 {revenueActionTypes.map((type) => (
                   <option key={type} value={type}>
-                    {revenueActionTypeLabels[type]}
+                    {t(revenueActionTypeLabels[type])}
                   </option>
                 ))}
               </select>
             </label>
 
             <label className="space-y-1.5">
-              <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-                Page size
+              <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
+                {t("Page size")}
               </span>
               <select
                 className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-[var(--color-accent)] focus:ring-4 focus:ring-[var(--color-accent-soft)]"
@@ -229,7 +212,7 @@ export function RevenueActionsList() {
               >
                 {pageSizeOptions.map((pageSize) => (
                   <option key={pageSize} value={pageSize}>
-                    {pageSize} / page
+                    {t("{pageSize} / page", { pageSize })}
                   </option>
                 ))}
               </select>
@@ -239,20 +222,20 @@ export function RevenueActionsList() {
               className="rounded-xl border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
               type="submit"
             >
-              Apply
+              {t("Apply")}
             </button>
           </form>
         </div>
 
         {isFetching ? (
-          <p className="mt-6 text-sm text-slate-500">
-            Refreshing revenue actions...
+          <p className="mt-6 text-sm text-slate-600">
+            {t("Refreshing revenue actions...")}
           </p>
         ) : null}
 
         {isEmptyCurrentPage ? (
           <p className="mt-8 rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4 text-sm text-slate-600">
-            No revenue actions on this page.
+            {t("No revenue actions on this page.")}
           </p>
         ) : null}
 
@@ -266,25 +249,25 @@ export function RevenueActionsList() {
                   className="bg-white px-5 py-5 transition hover:bg-slate-50/80"
                   key={action.key}
                 >
-                  <div className="grid gap-5 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.5fr)_minmax(0,0.7fr)_150px] xl:items-center">
+                  <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.5fr)_minmax(0,0.7fr)_150px] xl:items-center">
                     <div className="space-y-2">
                       <span className={severityClassNameMap[action.severity]}>
-                        {action.severity}
+                        {t(action.severity)}
                       </span>
                       <p className="text-sm font-semibold text-slate-950">
-                        {revenueActionTypeLabels[action.type]}
+                        {t(revenueActionTypeLabels[action.type])}
                       </p>
                     </div>
 
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-slate-950">
-                        {action.title}
+                        {tApi(action.title)}
                       </p>
                       <p className="mt-1 text-sm leading-6 text-slate-600">
-                        {action.description}
+                        {tApi(action.description)}
                       </p>
                       <p className="mt-2 text-sm font-medium text-slate-700">
-                        {action.suggestedAction}
+                        {tApi(action.suggestedAction)}
                       </p>
                     </div>
 
@@ -294,13 +277,13 @@ export function RevenueActionsList() {
                           <p className="text-sm font-semibold text-slate-950">
                             {formatMoney(action.amount, action.currency)}
                           </p>
-                          <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">
-                            Amount at risk
+                          <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-600">
+                            {t("Amount at risk")}
                           </p>
                         </>
                       ) : (
-                        <p className="text-sm text-slate-500">
-                          No amount attached
+                        <p className="text-sm text-slate-600">
+                          {t("No amount attached")}
                         </p>
                       )}
                     </div>
@@ -310,7 +293,7 @@ export function RevenueActionsList() {
                         className="rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
                         href={entityLink.href}
                       >
-                        {entityLink.label}
+                        {t(entityLink.label)}
                       </Link>
                     </div>
                   </div>

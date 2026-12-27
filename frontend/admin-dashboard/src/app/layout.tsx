@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { cookies } from "next/headers";
 
 import { AppProvider } from "@/components/providers/app-provider";
+import { LOCALE_COOKIE, toLocale } from "@/i18n/locale";
 
 import "./globals.css";
 
@@ -16,22 +18,23 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Admin Dashboard",
-  description: "Admin dashboard foundation for RevenueOps Platform.",
+  title: "RevenueOps",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = toLocale((await cookies()).get(LOCALE_COOKIE)?.value);
+
   return (
     <html
-      lang="en"
+      lang={locale}
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-[var(--color-background)] text-[var(--color-foreground)]">
-        <AppProvider>{children}</AppProvider>
+        <AppProvider locale={locale}>{children}</AppProvider>
       </body>
     </html>
   );

@@ -1,12 +1,15 @@
+"use client";
+
+import { useI18n } from "@/i18n/i18n";
 import { useToast } from "@/components/admin/toast-provider";
 import {
   useDownloadExportMutation,
   type ExportRequest,
 } from "@/features/data-export/data-export-api";
-import { getErrorMessage } from "@/lib/api-error";
 import { saveFile } from "@/store/api/file-response";
 
 export function useExport() {
+  const { getErrorMessage, t } = useI18n();
   const { showToast } = useToast();
   const [downloadExport, { isLoading }] = useDownloadExportMutation();
 
@@ -17,7 +20,10 @@ export function useExport() {
       saveFile(file, fallbackName);
       return true;
     } catch (error) {
-      showToast(getErrorMessage(error, "Unable to export the data."), "error");
+      showToast(
+        getErrorMessage(error, t("Unable to export the data.")),
+        "error",
+      );
       return false;
     }
   }

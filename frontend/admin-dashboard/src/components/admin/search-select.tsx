@@ -1,12 +1,8 @@
 "use client";
 
-import {
-  type KeyboardEvent,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+
+import { useI18n } from "@/i18n/i18n";
 
 const SEARCH_DELAY_MS = 250;
 
@@ -44,7 +40,7 @@ export function SearchSelect<T extends { id: number }>({
   id,
   label,
   name,
-  placeholder = "Type to search",
+  placeholder,
   disabled = false,
   required = false,
   isCompact = false,
@@ -58,6 +54,7 @@ export function SearchSelect<T extends { id: number }>({
   getLabel,
   onSearch,
 }: SearchSelectProps<T> & SearchSelectOptions<T>) {
+  const { t } = useI18n();
   const listId = useId();
   const [ownValue, setOwnValue] = useState<T | null | undefined>(undefined);
   // What is typed. Null while nothing is: the selected item is shown.
@@ -68,7 +65,11 @@ export function SearchSelect<T extends { id: number }>({
   const listRef = useRef<HTMLUListElement>(null);
 
   const selected =
-    value !== undefined ? value : ownValue !== undefined ? ownValue : defaultValue;
+    value !== undefined
+      ? value
+      : ownValue !== undefined
+        ? ownValue
+        : defaultValue;
   const activeOption = isOpen ? options[activeIndex] : undefined;
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -106,7 +107,10 @@ export function SearchSelect<T extends { id: number }>({
     setIsOpen(true);
     setActiveIndex(-1);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => onSearch(nextText.trim()), SEARCH_DELAY_MS);
+    timer.current = setTimeout(
+      () => onSearch(nextText.trim()),
+      SEARCH_DELAY_MS,
+    );
   }
 
   function handleBlur() {
@@ -143,12 +147,33 @@ export function SearchSelect<T extends { id: number }>({
     }
   }
 
+  function getStatus(): string {
+    if (hasError) {
+      return t("Unable to load the results.");
+    }
+
+    if (isFetching) {
+      return t("Searching...");
+    }
+
+    if (total === 0) {
+      return t("No result.");
+    }
+
+    return total > options.length
+      ? t("{shown} of {total} results. Type to narrow the search.", {
+          shown: options.length,
+          total,
+        })
+      : t("{count} result.|{count} results.", { count: total });
+  }
+
   return (
     <div className={isCompact ? "space-y-1.5" : "space-y-2"}>
       <label
         className={
           isCompact
-            ? "text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
+            ? "text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
             : "text-sm font-medium text-slate-700"
         }
         htmlFor={id}
@@ -175,7 +200,7 @@ export function SearchSelect<T extends { id: number }>({
           onClick={open}
           onFocus={(event) => event.target.select()}
           onKeyDown={handleKeyDown}
-          placeholder={placeholder}
+          placeholder={placeholder ?? t("Type to search")}
           required={required}
           role="combobox"
           type="text"
@@ -184,8 +209,10 @@ export function SearchSelect<T extends { id: number }>({
 
         {selected && !disabled ? (
           <button
-            aria-label={`Clear ${label.replace(/\s*\*$/, "").toLowerCase()}`}
-            className="absolute inset-y-0 right-0 px-3 text-slate-500 transition hover:text-slate-950"
+            aria-label={t("Clear {label}", {
+              label: label.replace(/\s*\*$/, "").toLowerCase(),
+            })}
+            className="absolute inset-y-0 right-0 px-3 text-slate-600 transition hover:text-slate-950"
             onClick={() => select(null)}
             // Keeps the focus, whose loss would close the list first.
             onMouseDown={(event) => event.preventDefault()}
@@ -230,39 +257,11 @@ export function SearchSelect<T extends { id: number }>({
               className="border-t border-[var(--color-border)] px-4 py-2 text-xs text-slate-600"
               role="status"
             >
-              {getStatus({ hasError, isFetching, shown: options.length, total })}
+              {getStatus()}
             </p>
           </div>
         ) : null}
       </div>
     </div>
   );
-}
-
-function getStatus({
-  hasError,
-  isFetching,
-  shown,
-  total,
-}: {
-  hasError: boolean;
-  isFetching: boolean;
-  shown: number;
-  total: number;
-}): string {
-  if (hasError) {
-    return "Unable to load the results.";
-  }
-
-  if (isFetching) {
-    return "Searching...";
-  }
-
-  if (shown === 0) {
-    return "No result.";
-  }
-
-  return shown < total
-    ? `${shown} of ${total} results. Type to narrow the search.`
-    : `${total} result${total > 1 ? "s" : ""}.`;
 }

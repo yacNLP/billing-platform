@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import type { MessageKey } from "@/i18n/create-i18n";
+import { useI18n } from "@/i18n/i18n";
 import { useToast } from "@/components/admin/toast-provider";
 import { selectCanMutateBilling } from "@/features/auth/selectors";
 import { useLoadSampleDataMutation } from "@/features/demo/demo-api";
-import type { LoadSampleDataResponse } from "@/features/demo/types";
 import { useGetOnboardingStatusQuery } from "@/features/onboarding/onboarding-api";
 import type { OnboardingStep } from "@/features/onboarding/types";
 import { useAppSelector } from "@/store/hooks";
@@ -26,14 +27,10 @@ function getStepState(
 const stateClassNameMap = {
   Done: "border-emerald-200 bg-emerald-50 text-emerald-700",
   Next: "border-indigo-200 bg-indigo-50 text-indigo-700",
-  Pending: "border-slate-200 bg-slate-50 text-slate-500",
+  Pending: "border-slate-200 bg-slate-50 text-slate-600",
 };
 
-function formatSampleDataSummary(summary: LoadSampleDataResponse): string {
-  return `Sample data loaded: ${summary.customers} customers, ${summary.products} products, ${summary.plans} plans, ${summary.subscriptions} subscriptions, ${summary.invoices} invoices, ${summary.payments} payments.`;
-}
-
-function getLoadSampleDataErrorMessage(error: unknown): string {
+function getLoadSampleDataErrorMessage(error: unknown): MessageKey {
   if (typeof error === "object" && error !== null && "status" in error) {
     const status = (error as { status?: number | string }).status;
 
@@ -46,6 +43,7 @@ function getLoadSampleDataErrorMessage(error: unknown): string {
 }
 
 export function OnboardingChecklist() {
+  const { tApi, t } = useI18n();
   const [isConfirmingSampleData, setIsConfirmingSampleData] = useState(false);
   const [sampleDataError, setSampleDataError] = useState<string | null>(null);
   const canMutateBilling = useAppSelector(selectCanMutateBilling);
@@ -60,10 +58,15 @@ export function OnboardingChecklist() {
     try {
       const summary = await loadSampleData().unwrap();
       setIsConfirmingSampleData(false);
-      showToast(formatSampleDataSummary(summary));
+      showToast(
+        t(
+          "Sample data loaded: {customers} customers, {products} products, {plans} plans, {subscriptions} subscriptions, {invoices} invoices, {payments} payments.",
+          { ...summary },
+        ),
+      );
     } catch (loadError) {
-      setSampleDataError(getLoadSampleDataErrorMessage(loadError));
-      showToast(getLoadSampleDataErrorMessage(loadError), "error");
+      setSampleDataError(t(getLoadSampleDataErrorMessage(loadError)));
+      showToast(t(getLoadSampleDataErrorMessage(loadError)), "error");
     }
   }
 
@@ -71,7 +74,7 @@ export function OnboardingChecklist() {
     return (
       <section className="rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-6 shadow-[0_18px_50px_rgba(15,23,42,0.06)]">
         <p className="text-sm text-slate-600">
-          Loading onboarding checklist...
+          {t("Loading onboarding checklist...")}
         </p>
       </section>
     );
@@ -81,7 +84,7 @@ export function OnboardingChecklist() {
     return (
       <section className="rounded-[2rem] border border-red-200 bg-red-50 p-6">
         <p className="text-sm text-red-700">
-          Unable to load onboarding checklist.
+          {t("Unable to load onboarding checklist.")}
         </p>
       </section>
     );
@@ -98,20 +101,24 @@ export function OnboardingChecklist() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="space-y-2">
           <p className="text-sm font-medium uppercase tracking-[0.22em] text-[var(--color-accent)]">
-            Onboarding
+            {t("Onboarding")}
           </p>
           <h3 className="text-2xl font-semibold tracking-tight text-slate-950">
-            Create your first invoice
+            {t("Create your first invoice")}
           </h3>
           <p className="max-w-2xl text-sm leading-6 text-slate-600">
-            Follow these steps to configure your workspace and create the first
-            billable customer flow.
+            {t(
+              "Follow these steps to configure your workspace and create the first billable customer flow.",
+            )}
           </p>
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row lg:flex-col lg:items-end">
           <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm font-medium text-slate-700">
-            {data.completedCount} / {data.totalCount} completed
+            {t("{completedCount} / {totalCount} completed", {
+              completedCount: data.completedCount,
+              totalCount: data.totalCount,
+            })}
           </div>
           {canMutateBilling ? (
             <button
@@ -123,7 +130,7 @@ export function OnboardingChecklist() {
               }}
               type="button"
             >
-              Load sample data
+              {t("Load sample data")}
             </button>
           ) : null}
         </div>
@@ -134,11 +141,12 @@ export function OnboardingChecklist() {
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-1">
               <p className="text-sm font-semibold text-amber-950">
-                Load sample data?
+                {t("Load sample data?")}
               </p>
               <p className="max-w-3xl text-sm leading-6 text-amber-900">
-                This will add sample customers, products, plans, subscriptions,
-                invoices and payments to this workspace.
+                {t(
+                  "This will add sample customers, products, plans, subscriptions, invoices and payments to this workspace.",
+                )}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -148,7 +156,7 @@ export function OnboardingChecklist() {
                 onClick={handleLoadSampleData}
                 type="button"
               >
-                {isLoadingSampleData ? "Loading..." : "Confirm"}
+                {isLoadingSampleData ? t("Loading...") : t("Confirm")}
               </button>
               <button
                 className="rounded-xl border border-amber-200 bg-white px-4 py-2 text-sm font-medium text-amber-800 transition hover:bg-amber-100"
@@ -156,7 +164,7 @@ export function OnboardingChecklist() {
                 onClick={() => setIsConfirmingSampleData(false)}
                 type="button"
               >
-                Cancel
+                {t("Cancel")}
               </button>
             </div>
           </div>
@@ -185,20 +193,20 @@ export function OnboardingChecklist() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-sm font-semibold text-slate-950">
-                      {step.label}
+                      {tApi(step.label)}
                     </p>
                     <span
                       className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${stateClassNameMap[state]}`}
                     >
-                      {state}
+                      {t(state)}
                     </span>
                   </div>
-                  <p className="mt-1 text-sm text-slate-500">
+                  <p className="mt-1 text-sm text-slate-600">
                     {step.completed
-                      ? "This step is complete."
+                      ? t("This step is complete.")
                       : state === "Next"
-                        ? "Recommended next step."
-                        : "Complete previous steps first."}
+                        ? t("Recommended next step.")
+                        : t("Complete previous steps first.")}
                   </p>
                 </div>
               </div>
@@ -208,10 +216,10 @@ export function OnboardingChecklist() {
                 href={step.href}
               >
                 {step.completed
-                  ? "Review"
+                  ? t("Review")
                   : state === "Next"
-                    ? "Start"
-                    : "Open"}
+                    ? t("Start")
+                    : t("Open")}
               </Link>
             </li>
           );

@@ -5,13 +5,11 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
 import { selectCanMutateBilling } from "@/features/auth/selectors";
-import {
-  countryName,
-  CustomerForm,
-} from "@/features/customers/components/customer-form";
+import { CustomerForm } from "@/features/customers/components/customer-form";
 import { CustomerPrivacy } from "@/features/customers/components/customer-privacy";
 import {
   useDeleteCustomerMutation,
@@ -26,19 +24,14 @@ import type { CustomerBalance } from "@/features/customers/types";
 import { formatSubscriptionPricing } from "@/features/subscriptions/pricing";
 import { useGetTenantSettingsQuery } from "@/features/tenant-settings/tenant-settings-api";
 import { useAppSelector } from "@/store/hooks";
-import { formatMoney } from "@/lib/money";
-
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-});
 
 type CustomerDetailsProps = {
   id: number;
 };
 
 export function CustomerDetails({ id }: CustomerDetailsProps) {
+  const i18n = useI18n();
+  const { countryName, formatDate, formatMoney, t } = i18n;
   const router = useRouter();
   const canMutateBilling = useAppSelector(selectCanMutateBilling);
   const { showToast } = useToast();
@@ -58,34 +51,43 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
 
     try {
       await deleteCustomer(id).unwrap();
-      showToast("Customer deleted.");
+      showToast(t("Customer deleted."));
       router.push("/customers");
     } catch {
-      setErrorMessage("Unable to delete customer.");
+      setErrorMessage(t("Unable to delete customer."));
     }
   }
 
   if (isLoading) {
     return (
-      <StatePanel title="Customer details" message="Loading customer..." />
+      <StatePanel
+        title={t("Customer details")}
+        message={t("Loading customer...")}
+      />
     );
   }
 
   if (error) {
     return (
-      <StatePanel title="Customer details" message="Unable to load customer." />
+      <StatePanel
+        title={t("Customer details")}
+        message={t("Unable to load customer.")}
+      />
     );
   }
 
   if (!data) {
     return (
-      <StatePanel title="Customer details" message="Customer not found." />
+      <StatePanel
+        title={t("Customer details")}
+        message={t("Customer not found.")}
+      />
     );
   }
 
   const missing = settings?.vatRegime ? getMissingMentions(data) : [];
-  const createdAtLabel = dateFormatter.format(new Date(data.createdAt));
-  const activityFallback = isActivityError ? "Unavailable" : "Loading...";
+  const createdAtLabel = formatDate(data.createdAt);
+  const activityFallback = isActivityError ? t("Unavailable") : t("Loading...");
   const hasSubscription = Boolean(activity?.liveSubscriptions.length);
   const businessStatusClassName = hasSubscription
     ? "inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700"
@@ -100,7 +102,7 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
     return (
       activity.balances
         .map((balance) => formatMoney(balance[field], balance.currency))
-        .join(" + ") || "Nothing billed yet"
+        .join(" + ") || t("Nothing billed yet")
     );
   }
 
@@ -110,41 +112,45 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-3">
             <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
-              Customers
+              {t("Customers")}
             </p>
             <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
               {data.name}
             </h2>
             <div className="flex flex-wrap items-center gap-3">
               <p className="text-base leading-7 text-slate-600">
-                Customer ID #{data.id}
+                {t("Customer ID #{id}", { id: data.id })}
               </p>
               {activity ? (
                 <span className={businessStatusClassName}>
-                  {hasSubscription ? "Active customer" : "No current subscription"}
+                  {hasSubscription
+                    ? t("Active customer")
+                    : t("No current subscription")}
                 </span>
               ) : null}
             </div>
           </div>
         </div>
 
-        <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.75fr)]">
+        <div className="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.75fr)]">
           <div className="space-y-6">
             <DetailSection
-              description="Primary customer identity used across billing operations."
-              title="Customer overview"
+              description={t(
+                "Primary customer identity used across billing operations.",
+              )}
+              title={t("Customer overview")}
             >
-              <DetailItem label="Name" value={data.name} />
-              <DetailItem label="Email" value={data.email} />
-              <DetailItem label="Created" value={createdAtLabel} />
+              <DetailItem label={t("Name")} value={data.name} />
+              <DetailItem label={t("Email")} value={data.email} />
+              <DetailItem label={t("Created")} value={createdAtLabel} />
             </DetailSection>
 
             <DetailSection
-              description="Printed on the invoices of this customer."
-              title="Legal identity"
+              description={t("Printed on the invoices of this customer.")}
+              title={t("Legal identity")}
             >
               <DetailItem
-                label="Address"
+                label={t("Address")}
                 value={
                   [
                     data.addressLine1,
@@ -153,43 +159,48 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
                     data.country ? countryName(data.country) : null,
                   ]
                     .filter(Boolean)
-                    .join(", ") || "Missing"
+                    .join(", ") || t("Missing")
                 }
               />
-              <DetailItem label="SIREN" value={data.siren ?? "Not provided"} />
               <DetailItem
-                label="VAT number"
-                value={data.vatNumber ?? "Not provided"}
+                label="SIREN"
+                value={data.siren ?? t("Not provided")}
               />
               <DetailItem
-                label="VAT"
-                value={vatTreatmentLabels[data.vatTreatment]}
+                label={t("VAT number")}
+                value={data.vatNumber ?? t("Not provided")}
               />
               <DetailItem
-                label="Automatic reminders"
-                value={data.areRemindersEnabled ? "Yes" : "No"}
+                label={t("VAT")}
+                value={t(vatTreatmentLabels[data.vatTreatment])}
               />
               <DetailItem
-                label="Language"
+                label={t("Automatic reminders")}
+                value={data.areRemindersEnabled ? t("Yes") : t("No")}
+              />
+              <DetailItem
+                label={t("Language")}
                 value={data.locale === "fr" ? "Français" : "English"}
               />
             </DetailSection>
             {missing.length > 0 ? (
               <p className="rounded-[1.25rem] border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
-                To complete before the next invoice: {missing.join(", ")}.
+                {t("To complete before the next invoice: {mentions}.", {
+                  mentions: missing.map((mention) => t(mention)).join(", "),
+                })}
               </p>
             ) : null}
 
             <DetailSection
-              description="Aggregated billing signals for this customer."
-              title="Billing activity"
+              description={t("Aggregated billing signals for this customer.")}
+              title={t("Billing activity")}
             >
               <DetailItem
-                label="Subscriptions, ended ones included"
+                label={t("Subscriptions, ended ones included")}
                 value={activity?.subscriptions ?? activityFallback}
               />
               <DetailItem
-                label="Unpaid invoices"
+                label={t("Unpaid invoices")}
                 value={
                   activity
                     ? activity.invoices.ISSUED + activity.invoices.OVERDUE
@@ -197,22 +208,30 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
                 }
               />
               <DetailItem
-                label="Paid invoices"
+                label={t("Paid invoices")}
                 value={activity?.invoices.PAID ?? activityFallback}
               />
-              <DetailItem label="Amount due" value={total("due")} />
-              <DetailItem label="Of which overdue" value={total("overdue")} />
-              <DetailItem label="Total paid" value={total("paid")} />
+              <DetailItem label={t("Amount due")} value={total("due")} />
+              <DetailItem
+                label={t("Of which overdue")}
+                value={total("overdue")}
+              />
+              <DetailItem label={t("Total paid")} value={total("paid")} />
               {activity?.balances.some(({ toRefund }) => toRefund > 0) ? (
-                <DetailItem label="To give back" value={total("toRefund")} />
+                <DetailItem
+                  label={t("To give back")}
+                  value={total("toRefund")}
+                />
               ) : null}
             </DetailSection>
           </div>
 
           <aside className="space-y-6">
             <DetailSection
-              description="What this customer is subscribed to, suspended subscriptions included."
-              title="Current subscriptions"
+              description={t(
+                "What this customer is subscribed to, suspended subscriptions included.",
+              )}
+              title={t("Current subscriptions")}
             >
               {activity?.liveSubscriptions.map((subscription) => (
                 <DetailItem
@@ -225,13 +244,13 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
                       {subscription.plan.name} · #{subscription.id}
                     </Link>
                   }
-                  value={`${formatSubscriptionPricing(subscription)} · ${subscription.status}`}
+                  value={`${formatSubscriptionPricing(subscription, i18n)} · ${t(subscription.status)}`}
                 />
               ))}
               {hasSubscription ? null : (
                 <DetailItem
-                  label="Subscriptions"
-                  value={activity ? "None" : activityFallback}
+                  label={t("Subscriptions")}
+                  value={activity ? t("None") : activityFallback}
                 />
               )}
             </DetailSection>
@@ -240,11 +259,12 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
               <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
                 <div className="space-y-2">
                   <h3 className="text-xl font-semibold tracking-tight text-slate-950">
-                    Customer actions
+                    {t("Customer actions")}
                   </h3>
                   <p className="text-sm leading-6 text-slate-600">
-                    Manage this customer profile and destructive account
-                    actions.
+                    {t(
+                      "Manage this customer profile and destructive account actions.",
+                    )}
                   </p>
                 </div>
 
@@ -261,7 +281,7 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
                       onClick={() => setIsEditDrawerOpen(true)}
                       type="button"
                     >
-                      Edit customer
+                      {t("Edit customer")}
                     </button>
                   )}
 
@@ -272,7 +292,7 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
                       onClick={() => setIsDeleteConfirmationOpen(true)}
                       type="button"
                     >
-                      Delete customer
+                      {t("Delete customer")}
                     </button>
                   ) : null}
                 </div>
@@ -281,11 +301,12 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
                   <div className="mt-5 rounded-[1.25rem] border border-red-200 bg-red-50 p-4">
                     <div className="space-y-2">
                       <h4 className="text-base font-semibold tracking-tight text-red-900">
-                        Delete customer
+                        {t("Delete customer")}
                       </h4>
                       <p className="text-sm leading-6 text-red-800">
-                        This action will permanently delete this customer. This
-                        cannot be undone.
+                        {t(
+                          "This action will permanently delete this customer. This cannot be undone.",
+                        )}
                       </p>
                     </div>
 
@@ -296,7 +317,7 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
                         onClick={handleDeleteCustomer}
                         type="button"
                       >
-                        {isDeleting ? "Deleting..." : "Confirm delete"}
+                        {isDeleting ? t("Deleting...") : t("Confirm delete")}
                       </button>
 
                       <button
@@ -305,7 +326,7 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
                         onClick={() => setIsDeleteConfirmationOpen(false)}
                         type="button"
                       >
-                        Cancel
+                        {t("Cancel")}
                       </button>
                     </div>
                   </div>
@@ -319,10 +340,12 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
 
       {canMutateBilling ? (
         <AdminDrawer
-          description="The invoices already issued keep the information of their day."
+          description={t(
+            "The invoices already issued keep the information of their day.",
+          )}
           isOpen={isEditDrawerOpen}
           onClose={() => setIsEditDrawerOpen(false)}
-          title="Edit customer"
+          title={t("Edit customer")}
         >
           <CustomerForm
             customer={data}
@@ -368,8 +391,8 @@ type DetailItemProps = {
 function DetailItem({ label, value }: DetailItemProps) {
   return (
     <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-      <dt className="text-sm font-medium text-slate-500">{label}</dt>
-      <dd className="text-sm font-semibold text-slate-950 sm:text-right">
+      <dt className="text-sm font-medium text-slate-600">{label}</dt>
+      <dd className="break-words text-sm font-semibold text-slate-950 sm:text-right">
         {value}
       </dd>
     </div>
@@ -382,12 +405,13 @@ type StatePanelProps = {
 };
 
 function StatePanel({ title, message }: StatePanelProps) {
+  const { t } = useI18n();
   return (
     <main className="pb-8 pt-2">
       <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <div className="space-y-3">
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
-            Customers
+            {t("Customers")}
           </p>
           <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
             {title}

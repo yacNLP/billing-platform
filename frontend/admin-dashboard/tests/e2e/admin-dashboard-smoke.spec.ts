@@ -1,9 +1,16 @@
 import { expect, test } from "@playwright/test";
 
+import { chooseEnglish } from "./workspace";
+
 const adminEmail = process.env.E2E_ADMIN_EMAIL ?? "admin@acme.com";
 const adminPassword = process.env.E2E_ADMIN_PASSWORD ?? "password123";
 const userEmail = process.env.E2E_USER_EMAIL ?? "user@acme.com";
 const userPassword = process.env.E2E_USER_PASSWORD ?? "password123";
+
+test.beforeAll(async ({ request }) => {
+  await chooseEnglish(request, { email: adminEmail, password: adminPassword });
+  await chooseEnglish(request, { email: userEmail, password: userPassword });
+});
 
 test("admin can sign in, navigate core pages, and see job confirmation", async ({
   page,
@@ -35,7 +42,7 @@ test("admin can sign in, navigate core pages, and see job confirmation", async (
 
   await page.getByRole("button", { name: "Run job" }).first().click();
   await expect(
-    page.getByRole("heading", { name: "Run mark overdue invoices?" }),
+    page.getByRole("heading", { name: "Run “Mark overdue invoices”?" }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirm run" })).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();

@@ -1,3 +1,5 @@
+import type { I18n } from "@/i18n/create-i18n";
+
 // Edge and Opera also contain "Chrome", which also contains "Safari".
 const BROWSERS = [
   ["Edg/", "Edge"],
@@ -18,11 +20,11 @@ const SYSTEMS = [
 ] as const;
 
 /** "Firefox on Windows", enough for users to recognize their devices. */
-export function describeBrowser(userAgent: string | null): string {
+export function describeBrowser(userAgent: string | null, { t }: I18n): string {
   const find = (names: readonly (readonly [string, string])[]) =>
     names.find(([mark]) => userAgent?.includes(mark))?.[1];
-  const browser = find(BROWSERS) ?? "Unknown browser";
+  const browser = find(BROWSERS) ?? t("Unknown browser");
   const system = find(SYSTEMS);
 
-  return system ? `${browser} on ${system}` : browser;
+  return system ? t("{browser} on {system}", { browser, system }) : browser;
 }

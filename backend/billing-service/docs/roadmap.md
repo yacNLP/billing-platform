@@ -38,6 +38,7 @@ Frontend integration:
 
 - backend consumed by the admin dashboard
 - paginated/filterable list contracts used by frontend
+- dashboard in French and English
 
 Quality:
 

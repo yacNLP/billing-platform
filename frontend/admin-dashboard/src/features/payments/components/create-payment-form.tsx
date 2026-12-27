@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import {
   FormError,
   FormField,
@@ -15,8 +16,7 @@ import { getBalance } from "@/features/invoices/remaining-amount";
 import type { Invoice } from "@/features/invoices/types";
 import { useCreatePaymentMutation } from "@/features/payments/payments-api";
 import type { PaymentStatus } from "@/features/payments/types";
-import { formatDate } from "@/lib/formatters";
-import { formatMoney, toAmountInput, toMinorUnits } from "@/lib/money";
+import { toAmountInput, toMinorUnits } from "@/lib/money";
 
 const getToday = () => new Date().toISOString().slice(0, 10);
 
@@ -30,6 +30,7 @@ export function CreatePaymentForm({
   initialInvoice,
   onCreated,
 }: CreatePaymentFormProps) {
+  const { formatDate, formatMoney, t } = useI18n();
   const [invoice, setInvoice] = useState<Invoice | null>(
     initialInvoice ?? null,
   );
@@ -45,11 +46,11 @@ export function CreatePaymentForm({
     invoice && paid !== null ? getBalance(invoice) - paid : null;
   const { errorMessage, handleSubmit } = useFormSubmit(async () => {
     if (!invoice) {
-      throw new Error("Please select an invoice.");
+      throw new Error(t("Please select an invoice."));
     }
 
     if (paid === null || remainingAfter === null) {
-      throw new Error("Please enter a valid amount.");
+      throw new Error(t("Please enter a valid amount."));
     }
 
     await createPayment({
@@ -78,9 +79,9 @@ export function CreatePaymentForm({
         <InvoiceSelect
           disabled={isLoading}
           id="payment-invoice"
-          label="Invoice *"
+          label={t("Invoice *")}
           onChange={handleInvoiceChange}
-          placeholder="Search by number or customer"
+          placeholder={t("Search by number or customer")}
           required
           status="ISSUED,OVERDUE"
           value={invoice}
@@ -93,26 +94,29 @@ export function CreatePaymentForm({
             {invoice.invoiceNumber}
           </h3>
           <p className="mt-1 text-sm text-slate-600">
-            {invoice.customer.name} · due {formatDate(invoice.dueAt)}
+            {t("{name} · due {dueAt}", {
+              name: invoice.customer.name,
+              dueAt: formatDate(invoice.dueAt),
+            })}
           </p>
           <dl className="mt-4 space-y-2 text-sm">
             <Total
-              label="Total of the invoice"
+              label={t("Total of the invoice")}
               value={formatMoney(invoice.amountDue, invoice.currency)}
             />
             {invoice.amountCredited > 0 ? (
               <Total
-                label="Credited"
+                label={t("Credited")}
                 value={formatMoney(invoice.amountCredited, invoice.currency)}
               />
             ) : null}
             <Total
-              label="Already paid"
+              label={t("Already paid")}
               value={formatMoney(invoice.amountPaid, invoice.currency)}
             />
             <Total
               isStrong
-              label="Still due"
+              label={t("Still due")}
               value={formatMoney(getBalance(invoice), invoice.currency)}
             />
           </dl>
@@ -121,19 +125,23 @@ export function CreatePaymentForm({
 
       <SelectField
         disabled={isLoading}
-        label="Status *"
+        label={t("Status *")}
         onChange={setStatus}
         options={[
-          { label: "Received", value: "SUCCESS" },
-          { label: "Failed", value: "FAILED" },
+          { label: t("Received"), value: "SUCCESS" },
+          { label: t("Failed"), value: "FAILED" },
         ]}
         value={status}
       />
       <FormField
         disabled={isLoading || !invoice}
-        hint={invoice ? `In ${invoice.currency}.` : undefined}
+        hint={
+          invoice
+            ? t("In {currency}.", { currency: invoice.currency })
+            : undefined
+        }
         inputMode="decimal"
-        label="Amount *"
+        label={t("Amount *")}
         onChange={setAmount}
         required
         value={amount}
@@ -147,15 +155,20 @@ export function CreatePaymentForm({
           role="status"
         >
           {remainingAfter > 0
-            ? `Partial payment: ${formatMoney(remainingAfter, invoice.currency)} will still be due.`
-            : `More than what is due: ${formatMoney(-remainingAfter, invoice.currency)} will be to give back to the customer.`}
+            ? t("Partial payment: {remainingAfter} will still be due.", {
+                remainingAfter: formatMoney(remainingAfter, invoice.currency),
+              })
+            : t(
+                "More than what is due: {amount} will be to give back to the customer.",
+                { amount: formatMoney(-remainingAfter, invoice.currency) },
+              )}
         </p>
       ) : null}
 
       {status === "SUCCESS" ? (
         <FormField
           disabled={isLoading}
-          label="Paid at *"
+          label={t("Paid at *")}
           max={getToday()}
           onChange={setPaidAt}
           required
@@ -165,7 +178,7 @@ export function CreatePaymentForm({
       ) : (
         <FormField
           disabled={isLoading}
-          label="Failure reason *"
+          label={t("Failure reason *")}
           maxLength={1000}
           onChange={setFailureReason}
           required
@@ -174,15 +187,15 @@ export function CreatePaymentForm({
       )}
       <FormField
         disabled={isLoading}
-        label="Provider"
+        label={t("Provider")}
         maxLength={100}
         onChange={setProvider}
-        placeholder="Bank transfer, card, cheque..."
+        placeholder={t("Bank transfer, card, cheque...")}
         value={provider}
       />
       <FormField
         disabled={isLoading}
-        label="Provider reference"
+        label={t("Provider reference")}
         maxLength={200}
         onChange={setProviderReference}
         value={providerReference}
@@ -190,7 +203,7 @@ export function CreatePaymentForm({
 
       <FormError message={errorMessage} />
       <SubmitButton isLoading={isLoading}>
-        {initialInvoice ? "Record payment" : "Create payment"}
+        {initialInvoice ? t("Record payment") : t("Create payment")}
       </SubmitButton>
     </form>
   );

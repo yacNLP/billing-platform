@@ -3,17 +3,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import { useGetInvoiceByIdQuery } from "@/features/invoices/invoices-api";
 import { getRemainingAmount } from "@/features/invoices/remaining-amount";
 import { useGetPaymentByIdQuery } from "@/features/payments/payments-api";
 import type { PaymentStatus } from "@/features/payments/types";
-import { formatMoney } from "@/lib/money";
-
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-});
 
 const statusClassNameMap: Record<PaymentStatus, string> = {
   SUCCESS:
@@ -22,11 +16,7 @@ const statusClassNameMap: Record<PaymentStatus, string> = {
     "inline-flex rounded-full border border-red-200 bg-red-50 px-3 py-1 text-sm font-medium text-red-700",
 };
 
-function formatProviderLabel(provider: string | null): string {
-  if (!provider) {
-    return "Manual";
-  }
-
+function formatProviderLabel(provider: string): string {
   return provider.charAt(0).toUpperCase() + provider.slice(1);
 }
 
@@ -35,21 +25,37 @@ type PaymentDetailsProps = {
 };
 
 export function PaymentDetails({ id }: PaymentDetailsProps) {
+  const { formatDate, formatMoney, t } = useI18n();
   const { data, error, isLoading } = useGetPaymentByIdQuery(id);
   const { data: invoice } = useGetInvoiceByIdQuery(data?.invoiceId ?? 0, {
     skip: !data,
   });
 
   if (isLoading) {
-    return <StatePanel title="Payment details" message="Loading payment..." />;
+    return (
+      <StatePanel
+        title={t("Payment details")}
+        message={t("Loading payment...")}
+      />
+    );
   }
 
   if (error) {
-    return <StatePanel title="Payment details" message="Unable to load payment." />;
+    return (
+      <StatePanel
+        title={t("Payment details")}
+        message={t("Unable to load payment.")}
+      />
+    );
   }
 
   if (!data) {
-    return <StatePanel title="Payment details" message="Payment not found." />;
+    return (
+      <StatePanel
+        title={t("Payment details")}
+        message={t("Payment not found.")}
+      />
+    );
   }
 
   const amountLabel = formatMoney(data.amount, data.currency);
@@ -60,47 +66,52 @@ export function PaymentDetails({ id }: PaymentDetailsProps) {
         invoice.currency,
       )}`
     : data.invoice.invoiceNumber;
-  const paidAtLabel = data.paidAt
-    ? dateFormatter.format(new Date(data.paidAt))
-    : "Not paid";
-  const providerLabel = formatProviderLabel(data.provider);
-  const paymentSourceLabel = `${providerLabel} payment`;
-  const providerReferenceLabel = data.providerReference ?? "No reference";
+  const paidAtLabel = data.paidAt ? formatDate(data.paidAt) : t("Not paid");
+  const providerLabel = data.provider
+    ? formatProviderLabel(data.provider)
+    : t("Manual");
+  const paymentSourceLabel = t("{providerLabel} payment", { providerLabel });
+  const providerReferenceLabel = data.providerReference ?? t("No reference");
   const invoiceRemainingAmount = invoice ? getRemainingAmount(invoice) : null;
   const { customer } = data.invoice;
   const customerLabel = `${customer.name} · ${customer.email}`;
   const invoicePeriodLabel = invoice
-    ? `${dateFormatter.format(new Date(invoice.periodStart))} → ${dateFormatter.format(
-        new Date(invoice.periodEnd),
-      )}`
-    : "Loading invoice...";
+    ? `${formatDate(invoice.periodStart)} → ${formatDate(invoice.periodEnd)}`
+    : t("Loading invoice...");
 
   return (
     <main className="pb-8 pt-2">
       <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <div className="space-y-3">
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
-            Payments
+            {t("Payments")}
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
-              Payment #{data.id}
+              {t("Payment #{id}", { id: data.id })}
             </h2>
-            <span className={statusClassNameMap[data.status]}>{data.status}</span>
+            <span className={statusClassNameMap[data.status]}>
+              {t(data.status)}
+            </span>
           </div>
           <p className="text-base leading-7 text-slate-600">
-            {paymentSourceLabel} applied to {invoiceNumberLabel} · {amountLabel}
+            {t(
+              "{paymentSourceLabel} applied to {invoiceNumberLabel} · {amountLabel}",
+              { paymentSourceLabel, invoiceNumberLabel, amountLabel },
+            )}
           </p>
         </div>
 
-        <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.75fr)]">
+        <div className="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.75fr)]">
           <div className="space-y-6">
             <DetailSection
-              description="Invoice link and payment amount recorded for reconciliation."
-              title="Payment overview"
+              description={t(
+                "Invoice link and payment amount recorded for reconciliation.",
+              )}
+              title={t("Payment overview")}
             >
               <DetailItem
-                label="Invoice"
+                label={t("Invoice")}
                 value={
                   <Link
                     className="text-[var(--color-accent)] hover:underline"
@@ -110,54 +121,64 @@ export function PaymentDetails({ id }: PaymentDetailsProps) {
                   </Link>
                 }
               />
-              <DetailItem label="Amount" value={amountLabel} />
-              <DetailItem label="Currency" value={data.currency} />
+              <DetailItem label={t("Amount")} value={amountLabel} />
+              <DetailItem label={t("Currency")} value={data.currency} />
             </DetailSection>
 
             <DetailSection
-              description="Invoice context used to understand how this payment affects collection."
-              title="Related invoice"
+              description={t(
+                "Invoice context used to understand how this payment affects collection.",
+              )}
+              title={t("Related invoice")}
             >
-              <DetailItem label="Invoice number" value={invoiceNumberLabel} />
               <DetailItem
-                label="Invoice status"
-                value={invoice?.status ?? "Loading invoice..."}
+                label={t("Invoice number")}
+                value={invoiceNumberLabel}
               />
-              <DetailItem label="Customer" value={customerLabel} />
-              <DetailItem label="Invoice period" value={invoicePeriodLabel} />
               <DetailItem
-                label="Invoice amount due"
+                label={t("Invoice status")}
+                value={invoice?.status ?? t("Loading invoice...")}
+              />
+              <DetailItem label={t("Customer")} value={customerLabel} />
+              <DetailItem
+                label={t("Invoice period")}
+                value={invoicePeriodLabel}
+              />
+              <DetailItem
+                label={t("Invoice amount due")}
                 value={
                   invoice
                     ? formatMoney(invoice.amountDue, invoice.currency)
-                    : "Loading invoice..."
+                    : t("Loading invoice...")
                 }
               />
               <DetailItem
-                label="Invoice amount paid"
+                label={t("Invoice amount paid")}
                 value={
                   invoice
                     ? formatMoney(invoice.amountPaid, invoice.currency)
-                    : "Loading invoice..."
+                    : t("Loading invoice...")
                 }
               />
               <DetailItem
-                label="Invoice remaining"
+                label={t("Invoice remaining")}
                 value={
                   invoice && invoiceRemainingAmount !== null
                     ? formatMoney(invoiceRemainingAmount, invoice.currency)
-                    : "Loading invoice..."
+                    : t("Loading invoice...")
                 }
               />
             </DetailSection>
 
             <DetailSection
-              description="External payment provider metadata, when available."
-              title="Provider details"
+              description={t(
+                "External payment provider metadata, when available.",
+              )}
+              title={t("Provider details")}
             >
-              <DetailItem label="Provider" value={providerLabel} />
+              <DetailItem label={t("Provider")} value={providerLabel} />
               <DetailItem
-                label="Provider reference"
+                label={t("Provider reference")}
                 value={providerReferenceLabel}
               />
             </DetailSection>
@@ -165,45 +186,48 @@ export function PaymentDetails({ id }: PaymentDetailsProps) {
 
           <aside className="space-y-6">
             <DetailSection
-              description="Current payment outcome and audit timestamps."
-              title="Status & lifecycle"
+              description={t("Current payment outcome and audit timestamps.")}
+              title={t("Status & lifecycle")}
             >
               <DetailItem
-                label="Current status"
+                label={t("Current status")}
                 value={
                   <span className={statusClassNameMap[data.status]}>
-                    {data.status}
+                    {t(data.status)}
                   </span>
                 }
               />
-              <DetailItem label="Paid at" value={paidAtLabel} />
+              <DetailItem label={t("Paid at")} value={paidAtLabel} />
               {data.canceledAt ? (
                 <>
                   <DetailItem
-                    label="Canceled"
-                    value={dateFormatter.format(new Date(data.canceledAt))}
+                    label={t("Canceled")}
+                    value={formatDate(data.canceledAt)}
                   />
-                  <DetailItem label="Reason" value={data.cancelReason ?? ""} />
+                  <DetailItem
+                    label={t("Reason")}
+                    value={data.cancelReason ?? ""}
+                  />
                 </>
               ) : null}
               <DetailItem
-                label="Created"
-                value={dateFormatter.format(new Date(data.createdAt))}
+                label={t("Created")}
+                value={formatDate(data.createdAt)}
               />
               <DetailItem
-                label="Updated"
-                value={dateFormatter.format(new Date(data.updatedAt))}
+                label={t("Updated")}
+                value={formatDate(data.updatedAt)}
               />
             </DetailSection>
 
             {data.status === "FAILED" ? (
               <DetailSection
-                description="Failure context returned by the payment flow."
-                title="Failure context"
+                description={t("Failure context returned by the payment flow.")}
+                title={t("Failure context")}
               >
                 <DetailItem
-                  label="Failure reason"
-                  value={data.failureReason ?? "No failure recorded"}
+                  label={t("Failure reason")}
+                  value={data.failureReason ?? t("No failure recorded")}
                 />
               </DetailSection>
             ) : null}
@@ -245,8 +269,8 @@ type DetailItemProps = {
 function DetailItem({ label, value }: DetailItemProps) {
   return (
     <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-      <dt className="text-sm font-medium text-slate-500">{label}</dt>
-      <dd className="text-sm font-semibold text-slate-950 sm:text-right">
+      <dt className="text-sm font-medium text-slate-600">{label}</dt>
+      <dd className="break-words text-sm font-semibold text-slate-950 sm:text-right">
         {value}
       </dd>
     </div>
@@ -259,12 +283,13 @@ type StatePanelProps = {
 };
 
 function StatePanel({ title, message }: StatePanelProps) {
+  const { t } = useI18n();
   return (
     <main className="pb-8 pt-2">
       <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <div className="space-y-3">
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
-            Payments
+            {t("Payments")}
           </p>
           <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
             {title}

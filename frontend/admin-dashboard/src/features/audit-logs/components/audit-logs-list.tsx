@@ -3,19 +3,22 @@
 import { FormEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import type { I18n, MessageKey } from "@/i18n/create-i18n";
+import { useI18n } from "@/i18n/i18n";
 import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { StatePanel } from "@/components/admin/state-panel";
 import { auditLogActionLabels } from "@/features/audit-logs/labels";
 import { useGetAuditLogsQuery } from "@/features/audit-logs/audit-logs-api";
 import type {
+  AuditLogEntityType,
   AuditLog,
   AuditLogsQueryParams,
 } from "@/features/audit-logs/types";
 import { pageSizeOptions } from "@/lib/pagination";
 import { parsePositiveInteger } from "@/lib/query-params";
 
-const auditLogEntityTypes = [
+const auditLogEntityTypes: [AuditLogEntityType, MessageKey][] = [
   ["customer", "Customer"],
   ["product", "Product"],
   ["plan", "Plan"],
@@ -25,13 +28,17 @@ const auditLogEntityTypes = [
   ["admin_job", "Admin job"],
   ["tenant_settings", "Tenant settings"],
   ["team_member", "Team member"],
-  ["invitation", "Invitation"],
+  ["credit_note", "Credit note"],
+  ["refund", "Refund"],
+  ["workspace", "Workspace"],
   ["demo", "Demo"],
   ["auth", "Auth"],
 ] as const;
 
-const actionLabelMap: Record<string, string> = auditLogActionLabels;
-const entityTypeLabelMap = Object.fromEntries(auditLogEntityTypes);
+const actionLabelMap: Record<string, MessageKey | undefined> =
+  auditLogActionLabels;
+const entityTypeLabelMap: Record<string, MessageKey | undefined> =
+  Object.fromEntries(auditLogEntityTypes);
 
 function getQueryParams(searchParams: URLSearchParams): AuditLogsQueryParams {
   return {
@@ -43,24 +50,21 @@ function getQueryParams(searchParams: URLSearchParams): AuditLogsQueryParams {
   };
 }
 
-function formatDateTime(value: string) {
-  return new Intl.DateTimeFormat("en", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+function formatAction(action: string, { t }: I18n) {
+  const label = actionLabelMap[action];
+
+  return label ? t(label) : action;
 }
 
-function formatAction(action: string) {
-  return actionLabelMap[action] ?? action;
+function formatEntityType(entityType: string, { t }: I18n) {
+  const label = entityTypeLabelMap[entityType];
+
+  return label ? t(label) : entityType;
 }
 
-function formatEntityType(entityType: string) {
-  return entityTypeLabelMap[entityType] ?? entityType;
-}
-
-function formatMetadata(metadata: unknown) {
+function formatMetadata(metadata: unknown, { t }: I18n): string {
   if (metadata === null || metadata === undefined) {
-    return "No metadata";
+    return t("No metadata");
   }
 
   if (typeof metadata === "string") {
@@ -70,7 +74,7 @@ function formatMetadata(metadata: unknown) {
   try {
     return JSON.stringify(metadata);
   } catch {
-    return "Metadata unavailable";
+    return t("Metadata unavailable");
   }
 }
 
@@ -81,14 +85,16 @@ function hasActiveFilters(queryParams: AuditLogsQueryParams) {
 }
 
 function AuditLogRow({ log }: { log: AuditLog }) {
-  const metadata = formatMetadata(log.metadata);
+  const i18n = useI18n();
+  const { formatDateTime, t } = i18n;
+  const metadata = formatMetadata(log.metadata, i18n);
 
   return (
     <article className="rounded-[1.5rem] border border-[var(--color-border)] bg-white p-5 shadow-[0_18px_50px_rgba(15,23,42,0.05)]">
-      <div className="grid gap-4 xl:grid-cols-[220px_minmax(0,1.2fr)_180px_140px_minmax(0,1fr)] xl:items-start">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[220px_minmax(0,1.2fr)_180px_140px_minmax(0,1fr)] xl:items-start">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-            Created
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
+            {t("Created")}
           </p>
           <p className="mt-1 text-sm font-medium text-slate-800">
             {formatDateTime(log.createdAt)}
@@ -96,39 +102,43 @@ function AuditLogRow({ log }: { log: AuditLog }) {
         </div>
 
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-            Action
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
+            {t("Action")}
           </p>
           <p className="mt-1 truncate text-base font-semibold text-slate-950">
-            {formatAction(log.action)}
+            {formatAction(log.action, i18n)}
           </p>
-          <p className="mt-1 truncate text-xs text-slate-500">{log.action}</p>
+          <p className="mt-1 truncate text-xs text-slate-600">{log.action}</p>
         </div>
 
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-            Entity
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
+            {t("Entity")}
           </p>
           <p className="mt-1 text-sm font-medium text-slate-800">
-            {formatEntityType(log.entityType)}
+            {formatEntityType(log.entityType, i18n)}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            {log.entityId ? `ID #${log.entityId}` : "No entity ID"}
+          <p className="mt-1 text-xs text-slate-600">
+            {log.entityId
+              ? t("ID #{entityId}", { entityId: log.entityId })
+              : t("No entity ID")}
           </p>
         </div>
 
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-            Actor
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
+            {t("Actor")}
           </p>
           <p className="mt-1 text-sm font-medium text-slate-800">
-            {log.actorUserId ? `User #${log.actorUserId}` : "System"}
+            {log.actorUserId
+              ? t("User #{actorUserId}", { actorUserId: log.actorUserId })
+              : t("System")}
           </p>
         </div>
 
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-            Metadata
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
+            {t("Metadata")}
           </p>
           <p className="mt-1 line-clamp-3 break-words rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3 py-2 font-mono text-xs leading-5 text-slate-600">
             {metadata}
@@ -140,6 +150,7 @@ function AuditLogRow({ log }: { log: AuditLog }) {
 }
 
 export function AuditLogsList() {
+  const { t } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -212,9 +223,9 @@ export function AuditLogsList() {
   if (isLoading) {
     return (
       <StatePanel
-        eyebrow="Audit Logs"
-        title="Workspace activity"
-        message="Loading audit logs..."
+        eyebrow={t("Audit Logs")}
+        title={t("Workspace activity")}
+        message={t("Loading audit logs...")}
       />
     );
   }
@@ -222,9 +233,9 @@ export function AuditLogsList() {
   if (error) {
     return (
       <StatePanel
-        eyebrow="Audit Logs"
-        title="Workspace activity"
-        message="Unable to load audit logs."
+        eyebrow={t("Audit Logs")}
+        title={t("Workspace activity")}
+        message={t("Unable to load audit logs.")}
       />
     );
   }
@@ -239,16 +250,16 @@ export function AuditLogsList() {
               onClick={handleResetFilters}
               type="button"
             >
-              Reset filters
+              {t("Reset filters")}
             </button>
           ) : null
         }
-        eyebrow="Audit Logs"
-        title="Workspace activity"
+        eyebrow={t("Audit Logs")}
+        title={t("Workspace activity")}
         message={
           hasActiveFilters(queryParams)
-            ? "No audit logs match the current filters."
-            : "No audit logs have been recorded yet."
+            ? t("No audit logs match the current filters.")
+            : t("No audit logs have been recorded yet.")
         }
       />
     );
@@ -260,68 +271,70 @@ export function AuditLogsList() {
     <main className="pb-8 pt-2">
       <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <PageHeader
-          eyebrow="Audit Logs"
-          title="Audit Logs"
-          description="Track workspace activity and security-sensitive operations."
+          eyebrow={t("Audit Logs")}
+          title={t("Audit Logs")}
+          description={t(
+            "Track workspace activity and security-sensitive operations.",
+          )}
         />
 
         <form
-          className="mt-6 grid gap-3 rounded-[1.5rem] border border-[var(--color-border)] bg-white px-5 py-4 shadow-[0_14px_38px_rgba(15,23,42,0.04)] md:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_190px_150px_150px_auto_auto] xl:items-end"
+          className="mt-6 grid grid-cols-1 gap-3 rounded-[1.5rem] border border-[var(--color-border)] bg-white px-5 py-4 shadow-[0_14px_38px_rgba(15,23,42,0.04)] md:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_190px_150px_150px_auto_auto] xl:items-end"
           onSubmit={handleFiltersSubmit}
         >
           <label className="space-y-1.5">
-            <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-              Action
+            <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
+              {t("Action")}
             </span>
             <select
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-[var(--color-accent)] focus:ring-4 focus:ring-[var(--color-accent-soft)]"
               defaultValue={queryParams.action ?? ""}
               name="action"
             >
-              <option value="">All actions</option>
+              <option value="">{t("All actions")}</option>
               {Object.entries(auditLogActionLabels).map(([value, label]) => (
                 <option key={value} value={value}>
-                  {label}
+                  {t(label)}
                 </option>
               ))}
             </select>
           </label>
 
           <label className="space-y-1.5">
-            <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-              Entity
+            <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
+              {t("Entity")}
             </span>
             <select
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-[var(--color-accent)] focus:ring-4 focus:ring-[var(--color-accent-soft)]"
               defaultValue={queryParams.entityType ?? ""}
               name="entityType"
             >
-              <option value="">All entities</option>
+              <option value="">{t("All entities")}</option>
               {auditLogEntityTypes.map(([value, label]) => (
                 <option key={value} value={value}>
-                  {label}
+                  {t(label)}
                 </option>
               ))}
             </select>
           </label>
 
           <label className="space-y-1.5">
-            <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-              Entity ID
+            <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
+              {t("Entity ID")}
             </span>
             <input
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-[var(--color-accent)] focus:ring-4 focus:ring-[var(--color-accent-soft)]"
               defaultValue={queryParams.entityId ?? ""}
               min={1}
               name="entityId"
-              placeholder="Any"
+              placeholder={t("Any")}
               type="number"
             />
           </label>
 
           <label className="space-y-1.5">
-            <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-              Page size
+            <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-slate-600">
+              {t("Page size")}
             </span>
             <select
               className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-[var(--color-accent)] focus:ring-4 focus:ring-[var(--color-accent-soft)]"
@@ -330,7 +343,7 @@ export function AuditLogsList() {
             >
               {pageSizeOptions.map((pageSize) => (
                 <option key={pageSize} value={pageSize}>
-                  {pageSize} / page
+                  {t("{pageSize} / page", { pageSize })}
                 </option>
               ))}
             </select>
@@ -340,29 +353,33 @@ export function AuditLogsList() {
             className="rounded-xl bg-slate-950 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800"
             type="submit"
           >
-            Apply
+            {t("Apply")}
           </button>
           <button
             className="rounded-xl border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
             onClick={handleResetFilters}
             type="button"
           >
-            Reset
+            {t("Reset")}
           </button>
         </form>
 
         <div className="mt-6 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm font-medium text-slate-700">
-            {data.total} audit log{data.total > 1 ? "s" : ""} found
+            {t("{count} audit log found|{count} audit logs found", {
+              count: data.total,
+            })}
           </p>
           {isFetching ? (
-            <p className="text-sm text-slate-500">Refreshing audit logs...</p>
+            <p className="text-sm text-slate-600">
+              {t("Refreshing audit logs...")}
+            </p>
           ) : null}
         </div>
 
         {isEmptyCurrentPage ? (
           <p className="mt-8 rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4 text-sm text-slate-600">
-            No audit logs on this page.
+            {t("No audit logs on this page.")}
           </p>
         ) : (
           <div className="mt-5 space-y-3">

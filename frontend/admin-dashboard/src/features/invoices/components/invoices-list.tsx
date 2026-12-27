@@ -2,12 +2,9 @@
 
 import Link from "next/link";
 import { FormEvent, ReactNode, useState } from "react";
-import {
-  usePathname,
-  useRouter,
-  useSearchParams,
-} from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { useI18n } from "@/i18n/i18n";
 import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { StatePanel } from "@/components/admin/state-panel";
@@ -18,21 +15,20 @@ import type {
   InvoicesQueryParams,
 } from "@/features/invoices/types";
 import { useGetInvoicesQuery } from "@/features/invoices/invoices-api";
-import { getBalance, getRemainingAmount } from "@/features/invoices/remaining-amount";
+import {
+  getBalance,
+  getRemainingAmount,
+} from "@/features/invoices/remaining-amount";
 import { SubscriptionSelect } from "@/features/subscriptions/components/subscription-select";
 import { useGetSubscriptionByIdQuery } from "@/features/subscriptions/subscriptions-api";
-import { formatDate } from "@/lib/formatters";
-import { formatMoney } from "@/lib/money";
 import { pageSizeOptions } from "@/lib/pagination";
 import { parsePositiveInteger, withFilters } from "@/lib/query-params";
 
 const statusClassNameMap: Record<InvoiceStatus, string> = {
   ISSUED:
     "inline-flex rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700",
-  PAID:
-    "inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700",
-  VOID:
-    "inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-sm font-medium text-slate-600",
+  PAID: "inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700",
+  VOID: "inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-sm font-medium text-slate-600",
   OVERDUE:
     "inline-flex rounded-full border border-red-200 bg-red-50 px-3 py-1 text-sm font-medium text-red-700",
 };
@@ -66,18 +62,22 @@ function getQueryParams(searchParams: URLSearchParams): InvoicesQueryParams {
 function hasActiveFilters(queryParams: InvoicesQueryParams): boolean {
   return Boolean(
     queryParams.search ||
-      queryParams.status || queryParams.customerId || queryParams.subscriptionId,
+    queryParams.status ||
+    queryParams.customerId ||
+    queryParams.subscriptionId,
   );
 }
 
 export function InvoicesList({ action }: InvoicesListProps) {
+  const { formatDate, formatMoney, t } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [areFiltersOpen, setAreFiltersOpen] = useState(false);
 
   const queryParams = getQueryParams(searchParams);
-  const { data, error, isLoading, isFetching } = useGetInvoicesQuery(queryParams);
+  const { data, error, isLoading, isFetching } =
+    useGetInvoicesQuery(queryParams);
   const { data: selectedCustomer } = useGetCustomerByIdQuery(
     queryParams.customerId ?? 0,
     { skip: !queryParams.customerId },
@@ -125,9 +125,9 @@ export function InvoicesList({ action }: InvoicesListProps) {
     return (
       <StatePanel
         action={action}
-        eyebrow="Invoices"
-        title="Invoices"
-        message="Loading invoices..."
+        eyebrow={t("Invoices")}
+        title={t("Invoices")}
+        message={t("Loading invoices...")}
       />
     );
   }
@@ -136,9 +136,9 @@ export function InvoicesList({ action }: InvoicesListProps) {
     return (
       <StatePanel
         action={action}
-        eyebrow="Invoices"
-        title="Invoices"
-        message="Unable to load invoices."
+        eyebrow={t("Invoices")}
+        title={t("Invoices")}
+        message={t("Unable to load invoices.")}
       />
     );
   }
@@ -147,9 +147,9 @@ export function InvoicesList({ action }: InvoicesListProps) {
     return (
       <StatePanel
         action={action}
-        eyebrow="Invoices"
-        title="Invoices"
-        message="No invoices found yet."
+        eyebrow={t("Invoices")}
+        title={t("Invoices")}
+        message={t("No invoices found yet.")}
       />
     );
   }
@@ -165,30 +165,37 @@ export function InvoicesList({ action }: InvoicesListProps) {
   ].filter(Boolean).length;
   const filterSummaryItems = [
     ...(queryParams.search
-      ? [{ label: "Search", value: queryParams.search }]
+      ? [{ label: t("Search"), value: queryParams.search }]
       : []),
     {
-      label: "Status",
-      value: queryParams.status ?? "All statuses",
+      label: t("Status"),
+      value: queryParams.status ?? t("All statuses"),
     },
     {
-      label: "Customer",
+      label: t("Customer"),
       value:
         selectedCustomer?.name ??
         (queryParams.customerId
-          ? `Customer ID ${queryParams.customerId}`
-          : "All customers"),
+          ? t("Customer ID {customerId}", {
+              customerId: queryParams.customerId,
+            })
+          : t("All customers")),
     },
     {
-      label: "Subscription",
+      label: t("Subscription"),
       value: selectedSubscription
-        ? `Subscription #${selectedSubscription.id} · ${selectedSubscription.customer.name}`
+        ? t("Subscription #{id} · {name}", {
+            id: selectedSubscription.id,
+            name: selectedSubscription.customer.name,
+          })
         : queryParams.subscriptionId
-          ? `Subscription ID ${queryParams.subscriptionId}`
-          : "All subscriptions",
+          ? t("Subscription ID {subscriptionId}", {
+              subscriptionId: queryParams.subscriptionId,
+            })
+          : t("All subscriptions"),
     },
     {
-      label: "Page size",
+      label: t("Page size"),
       value: `${queryParams.pageSize ?? 20} / page`,
     },
   ];
@@ -197,9 +204,9 @@ export function InvoicesList({ action }: InvoicesListProps) {
     return (
       <StatePanel
         action={action}
-        eyebrow="Invoices"
-        title="Invoices"
-        message="No invoices found yet."
+        eyebrow={t("Invoices")}
+        title={t("Invoices")}
+        message={t("No invoices found yet.")}
       />
     );
   }
@@ -209,13 +216,15 @@ export function InvoicesList({ action }: InvoicesListProps) {
       <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <PageHeader
           action={action}
-          eyebrow="Invoices"
-          title="Listing"
-          description="Follow what is billed, collected and overdue."
+          eyebrow={t("Invoices")}
+          title={t("Listing")}
+          description={t("Follow what is billed, collected and overdue.")}
         />
 
         {isFetching ? (
-          <p className="mt-6 text-sm text-slate-500">Refreshing invoices...</p>
+          <p className="mt-6 text-sm text-slate-600">
+            {t("Refreshing invoices...")}
+          </p>
         ) : null}
 
         <section className="mt-6 rounded-[1.25rem] border border-[var(--color-border)] bg-white shadow-[0_14px_38px_rgba(15,23,42,0.04)]">
@@ -223,30 +232,33 @@ export function InvoicesList({ action }: InvoicesListProps) {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <p className="text-sm font-semibold text-slate-950">
-                  Invoice filters
+                  {t("Invoice filters")}
                 </p>
                 <span className="hidden h-4 w-px bg-[var(--color-border)] sm:inline-block" />
                 {activeFilterCount > 0 ? (
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-accent)]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]" />
-                    {activeFilterCount} active
+                    {t("{activeFilterCount} active", { activeFilterCount })}
                   </span>
                 ) : (
-                  <span className="text-xs font-medium text-slate-500">
-                    No active filters
+                  <span className="text-xs font-medium text-slate-600">
+                    {t("No active filters")}
                   </span>
                 )}
               </div>
 
               <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
                 {filterSummaryItems.map((item, index) => (
-                  <span className="inline-flex items-center gap-x-2" key={item.label}>
+                  <span
+                    className="inline-flex items-center gap-x-2"
+                    key={item.label}
+                  >
                     {index > 0 ? (
                       <span className="text-slate-300">·</span>
                     ) : null}
                     <span>
                       <span className="font-medium text-slate-800">
-                        {item.label}:
+                        {t("{label}:", { label: item.label })}
                       </span>{" "}
                       {item.value}
                     </span>
@@ -260,22 +272,22 @@ export function InvoicesList({ action }: InvoicesListProps) {
               onClick={() => setAreFiltersOpen((value) => !value)}
               type="button"
             >
-              {areFiltersOpen ? "Hide filters" : "Adjust filters"}
+              {areFiltersOpen ? t("Hide filters") : t("Adjust filters")}
             </button>
           </div>
 
           {areFiltersOpen ? (
             <form
               key={searchParams.toString()}
-              className="grid gap-3 rounded-b-[1.25rem] border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-3"
+              className="grid grid-cols-1 gap-3 rounded-b-[1.25rem] border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-3"
               onSubmit={handleFiltersSubmit}
             >
               <div className="space-y-1.5">
                 <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
                   htmlFor="filter-invoice-search"
                 >
-                  Search
+                  {t("Search")}
                 </label>
                 <input
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
@@ -283,17 +295,17 @@ export function InvoicesList({ action }: InvoicesListProps) {
                   id="filter-invoice-search"
                   maxLength={100}
                   name="search"
-                  placeholder="Number or customer"
+                  placeholder={t("Number or customer")}
                   type="search"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
                   htmlFor="filter-invoice-status"
                 >
-                  Status
+                  {t("Status")}
                 </label>
                 <select
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
@@ -301,11 +313,11 @@ export function InvoicesList({ action }: InvoicesListProps) {
                   id="filter-invoice-status"
                   name="status"
                 >
-                  <option value="">All statuses</option>
-                  <option value="ISSUED">ISSUED</option>
-                  <option value="PAID">PAID</option>
-                  <option value="VOID">VOID</option>
-                  <option value="OVERDUE">OVERDUE</option>
+                  <option value="">{t("All statuses")}</option>
+                  <option value="ISSUED">{t("ISSUED")}</option>
+                  <option value="PAID">{t("PAID")}</option>
+                  <option value="VOID">{t("VOID")}</option>
+                  <option value="OVERDUE">{t("OVERDUE")}</option>
                 </select>
               </div>
 
@@ -313,26 +325,26 @@ export function InvoicesList({ action }: InvoicesListProps) {
                 defaultValue={selectedCustomer}
                 id="filter-invoice-customer"
                 isCompact
-                label="Customer"
+                label={t("Customer")}
                 name="customerId"
-                placeholder="All customers"
+                placeholder={t("All customers")}
               />
 
               <SubscriptionSelect
                 defaultValue={selectedSubscription}
                 id="filter-invoice-subscription"
                 isCompact
-                label="Subscription"
+                label={t("Subscription")}
                 name="subscriptionId"
-                placeholder="All subscriptions"
+                placeholder={t("All subscriptions")}
               />
 
               <div className="space-y-1.5">
                 <label
-                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
                   htmlFor="filter-invoice-page-size"
                 >
-                  Page size
+                  {t("Page size")}
                 </label>
                 <select
                   className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
@@ -342,7 +354,7 @@ export function InvoicesList({ action }: InvoicesListProps) {
                 >
                   {pageSizeOptions.map((option) => (
                     <option key={option} value={option}>
-                      {option} / page
+                      {t("{count} / page", { count: option })}
                     </option>
                   ))}
                 </select>
@@ -353,18 +365,21 @@ export function InvoicesList({ action }: InvoicesListProps) {
                   className="rounded-xl bg-[var(--color-accent)] px-3.5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_rgba(79,70,229,0.18)] transition hover:bg-[var(--color-accent-hover)]"
                   type="submit"
                 >
-                  Apply filters
+                  {t("Apply filters")}
                 </button>
                 <button
                   className="rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
                   onClick={handleResetFilters}
                   type="button"
                 >
-                  Reset
+                  {t("Reset")}
                 </button>
-                <p className="text-sm text-slate-500">
-                  {data.total} invoices found. Page {data.page} of{" "}
-                  {data.totalPages || 1}.
+                <p className="text-sm text-slate-600">
+                  {t("{total} invoices found. Page {page} of {totalPages}.", {
+                    total: data.total,
+                    page: data.page,
+                    totalPages: data.totalPages || 1,
+                  })}
                 </p>
               </div>
             </form>
@@ -374,87 +389,105 @@ export function InvoicesList({ action }: InvoicesListProps) {
         {isEmptyCurrentPage ? (
           <p className="mt-8 rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4 text-sm text-slate-600">
             {hasFilters
-              ? "No invoices match the current filters."
-              : "No invoices on this page."}
+              ? t("No invoices match the current filters.")
+              : t("No invoices on this page.")}
           </p>
         ) : null}
 
         <div className="mt-8 overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-white">
-          <div className="hidden gap-4 grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.7fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 xl:grid">
-            <span>Invoice</span>
-            <span>Customer</span>
-            <span>Amount</span>
-            <span>Due date</span>
-            <span>Status</span>
-            <span className="text-right">Action</span>
+          <div className="hidden gap-4 grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.7fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-600 xl:grid">
+            <span>{t("Invoice")}</span>
+            <span>{t("Customer")}</span>
+            <span>{t("Amount")}</span>
+            <span>{t("Due date")}</span>
+            <span>{t("Status")}</span>
+            <span className="text-right">{t("Action")}</span>
           </div>
 
           <ul className="divide-y divide-[var(--color-border)]">
-          {data.data.map((invoice) => {
-            const customerLabel = `${invoice.customer.name} · ${invoice.customer.email}`;
-            const subscriptionLabel = `Subscription #${invoice.subscriptionId} · ${invoice.subscription.plan.name}`;
-            const remainingAmount = getRemainingAmount(invoice);
-            const balance = getBalance(invoice);
+            {data.data.map((invoice) => {
+              const customerLabel = `${invoice.customer.name} · ${invoice.customer.email}`;
+              const subscriptionLabel = t(
+                "Subscription #{subscriptionId} · {name}",
+                {
+                  subscriptionId: invoice.subscriptionId,
+                  name: invoice.subscription.plan.name,
+                },
+              );
+              const remainingAmount = getRemainingAmount(invoice);
+              const balance = getBalance(invoice);
 
-            return (
-              <li
-                className="bg-white px-5 py-4 transition hover:bg-slate-50/80"
-                key={invoice.id}
-              >
-                <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.7fr)_110px] xl:items-center">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-950">
+              return (
+                <li
+                  className="bg-white px-5 py-4 transition hover:bg-slate-50/80"
+                  key={invoice.id}
+                >
+                  <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.7fr)_110px] xl:items-center">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-950">
                         {invoice.invoiceNumber}
                       </p>
-                    <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">
-                      Invoice #{invoice.id}
-                    </p>
-                  </div>
+                      <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-600">
+                        {t("Invoice #{id}", { id: invoice.id })}
+                      </p>
+                    </div>
 
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-700">
-                      {customerLabel}
-                    </p>
-                    <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">
-                      {subscriptionLabel}
-                    </p>
-                  </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-700">
+                        {customerLabel}
+                      </p>
+                      <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-600">
+                        {subscriptionLabel}
+                      </p>
+                    </div>
 
-                  <div>
-                    <p className="text-sm font-semibold text-slate-950">
-                      Due {formatMoney(invoice.amountDue, invoice.currency)}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {balance < 0
-                        ? `To give back ${formatMoney(-balance, invoice.currency)}`
-                        : `Remaining ${formatMoney(remainingAmount, invoice.currency)}`}
-                    </p>
-                  </div>
+                    <div>
+                      <p className="text-sm font-semibold text-slate-950">
+                        {t("Due {amountDue}", {
+                          amountDue: formatMoney(
+                            invoice.amountDue,
+                            invoice.currency,
+                          ),
+                        })}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-600">
+                        {balance < 0
+                          ? t("To give back {amount}", {
+                              amount: formatMoney(-balance, invoice.currency),
+                            })
+                          : t("Remaining {remainingAmount}", {
+                              remainingAmount: formatMoney(
+                                remainingAmount,
+                                invoice.currency,
+                              ),
+                            })}
+                      </p>
+                    </div>
 
-                  <div>
-                    <p className="text-sm font-medium text-slate-700">
-                      {formatDate(invoice.dueAt)}
-                    </p>
-                  </div>
+                    <div>
+                      <p className="text-sm font-medium text-slate-700">
+                        {formatDate(invoice.dueAt)}
+                      </p>
+                    </div>
 
-                  <div>
-                    <span className={statusClassNameMap[invoice.status]}>
-                      {invoice.status}
-                    </span>
-                  </div>
+                    <div>
+                      <span className={statusClassNameMap[invoice.status]}>
+                        {t(invoice.status)}
+                      </span>
+                    </div>
 
-                  <div className="flex xl:justify-end">
-                    <Link
-                      className="rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                      href={`/invoices/${invoice.id}`}
-                    >
-                      Details
-                    </Link>
+                    <div className="flex xl:justify-end">
+                      <Link
+                        className="rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                        href={`/invoices/${invoice.id}`}
+                      >
+                        {t("Details")}
+                      </Link>
+                    </div>
                   </div>
-                </div>
-              </li>
-            );
-          })}
+                </li>
+              );
+            })}
           </ul>
         </div>
 

@@ -1,4 +1,8 @@
+"use client";
+
 import { useId, type InputHTMLAttributes, type ReactNode } from "react";
+
+import { useI18n } from "@/i18n/i18n";
 
 type FormFieldProps = Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -49,19 +53,20 @@ export function FormError({ message }: { message: string | null }) {
 export function SubmitButton({
   children,
   isLoading,
-  loadingLabel = "Saving...",
+  loadingLabel,
 }: {
   children: string;
   isLoading: boolean;
   loadingLabel?: string;
 }) {
+  const { t } = useI18n();
   return (
     <button
       className="rounded-xl bg-slate-950 px-4 py-3 text-sm font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
       disabled={isLoading}
       type="submit"
     >
-      {isLoading ? loadingLabel : children}
+      {isLoading ? (loadingLabel ?? t("Saving...")) : children}
     </button>
   );
 }

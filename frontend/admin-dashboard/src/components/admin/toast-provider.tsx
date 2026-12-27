@@ -10,6 +10,8 @@ import {
   useState,
 } from "react";
 
+import { useI18n } from "@/i18n/i18n";
+
 type ToastTone = "success" | "error";
 
 type Toast = {
@@ -25,15 +27,19 @@ type ToastContextValue = {
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children }: PropsWithChildren) {
+  const { t } = useI18n();
   const [toast, setToast] = useState<Toast | null>(null);
 
-  const showToast = useCallback((message: string, tone: ToastTone = "success") => {
-    setToast({
-      id: Date.now(),
-      message,
-      tone,
-    });
-  }, []);
+  const showToast = useCallback(
+    (message: string, tone: ToastTone = "success") => {
+      setToast({
+        id: Date.now(),
+        message,
+        tone,
+      });
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!toast) {
@@ -72,7 +78,7 @@ export function ToastProvider({ children }: PropsWithChildren) {
               />
               <div>
                 <p className="text-sm font-semibold text-white">
-                  {toast.tone === "success" ? "Success" : "Error"}
+                  {toast.tone === "success" ? t("Success") : t("Error")}
                 </p>
                 <p className="mt-0.5 text-sm leading-6 text-slate-300">
                   {toast.message}

@@ -4,6 +4,8 @@ import Link from "next/link";
 import type { FormEvent, ReactNode } from "react";
 import { useState } from "react";
 
+import type { MessageKey } from "@/i18n/create-i18n";
+import { useI18n } from "@/i18n/i18n";
 import { useToast } from "@/components/admin/toast-provider";
 import { formatDebts } from "@/features/subscriptions/debts";
 import {
@@ -18,9 +20,7 @@ import type {
   ResumptionPreview,
   SuspensionPreview,
 } from "@/features/subscriptions/types";
-import { getErrorMessage, isConflict } from "@/lib/api-error";
-import { formatDate, formatDateTime,  } from "@/lib/formatters";
-import { formatMoney } from "@/lib/money";
+import { isConflict } from "@/lib/api-error";
 
 type ServiceChange = "suspend" | "resume";
 
@@ -28,7 +28,10 @@ type Preview =
   | { change: "suspend"; data: SuspensionPreview }
   | { change: "resume"; data: ResumptionPreview };
 
-const texts = {
+const texts: Record<
+  ServiceChange,
+  Record<"title" | "description" | "dateLabel" | "confirm" | "done", MessageKey>
+> = {
   suspend: {
     title: "Confirm a suspension",
     description:
@@ -64,6 +67,7 @@ export function ServiceChangePanel({
   subscriptionId,
   onClose,
 }: ServiceChangePanelProps) {
+  const { getErrorMessage, t } = useI18n();
   const text = texts[change];
   const { showToast } = useToast();
   const [effectiveAt, setEffectiveAt] = useState(() =>
@@ -98,7 +102,7 @@ export function ServiceChangePanel({
     } catch (error) {
       setPreview(null);
       setErrorMessage(
-        getErrorMessage(error, "Unable to preview the consequences."),
+        getErrorMessage(error, t("Unable to preview the consequences.")),
       );
     }
   }
@@ -125,10 +129,10 @@ export function ServiceChangePanel({
 
     try {
       await (change === "suspend" ? suspend(body) : resume(body)).unwrap();
-      showToast(text.done);
+      showToast(t(text.done));
       onClose();
     } catch (error) {
-      setErrorMessage(getErrorMessage(error, "Unable to save this change."));
+      setErrorMessage(getErrorMessage(error, t("Unable to save this change.")));
 
       // Shows the consequences as they are now, to be confirmed again.
       if (isConflict(error)) {
@@ -140,15 +144,15 @@ export function ServiceChangePanel({
   return (
     <section className="rounded-[1.5rem] border border-amber-200 bg-amber-50 p-4 sm:p-6">
       <h3 className="text-xl font-semibold tracking-tight text-amber-950">
-        {text.title}
+        {t(text.title)}
       </h3>
       <p className="mt-2 text-sm leading-6 text-amber-900">
-        {text.description}
+        {t(text.description)}
       </p>
 
       <form className="mt-4 space-y-3" onSubmit={handlePreview}>
         <label className="block space-y-1.5 text-sm font-medium text-amber-950">
-          <span>{text.dateLabel}</span>
+          <span>{t(text.dateLabel)}</span>
           <input
             className="w-full rounded-xl border border-amber-200 bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-amber-400"
             disabled={isSaving}
@@ -168,7 +172,7 @@ export function ServiceChangePanel({
               disabled={isPreviewing}
               type="submit"
             >
-              {isPreviewing ? "Loading..." : "Preview consequences"}
+              {isPreviewing ? t("Loading...") : t("Preview consequences")}
             </button>
             <CloseButton onClick={onClose} />
           </div>
@@ -184,7 +188,7 @@ export function ServiceChangePanel({
       {preview ? (
         <div className="mt-4 space-y-4">
           <div
-            aria-label="Consequences"
+            aria-label={t("Consequences")}
             className="space-y-3 rounded-[1.25rem] border border-amber-200 bg-white p-4 text-sm leading-6 text-slate-700"
             role="group"
           >
@@ -196,7 +200,7 @@ export function ServiceChangePanel({
           </div>
 
           <label className="block space-y-1.5 text-sm font-medium text-amber-950">
-            <span>Note, kept in the history</span>
+            <span>{t("Note, kept in the history")}</span>
             <textarea
               className="w-full rounded-xl border border-amber-200 bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-amber-400"
               disabled={isSaving}
@@ -214,7 +218,7 @@ export function ServiceChangePanel({
               onClick={handleConfirm}
               type="button"
             >
-              {isSaving ? "Saving..." : text.confirm}
+              {isSaving ? t("Saving...") : t(text.confirm)}
             </button>
             <CloseButton disabled={isSaving} onClick={onClose} />
           </div>
@@ -225,34 +229,51 @@ export function ServiceChangePanel({
 }
 
 function SuspensionConsequences({ preview }: { preview: SuspensionPreview }) {
+  const i18n = useI18n();
+  const { formatDateTime, t } = i18n;
   const { amount, currency, invoicesKept, invoicesToReview, periodsToBill } =
     preview;
 
   return (
     <>
-      <Consequence title={`Suspended from ${formatDateTime(preview.effectiveAt)}`}>
-        No later period is billed until a resumption is confirmed.
+      <Consequence
+        title={t("Suspended from {effectiveAt}", {
+          effectiveAt: formatDateTime(preview.effectiveAt),
+        })}
+      >
+        {t("No later period is billed until a resumption is confirmed.")}
       </Consequence>
-      <Consequence title="Remaining due">
-        {formatDebts(preview.outstanding)}. It stays payable.
+      <Consequence title={t("Remaining due")}>
+        {t("{outstanding}. It stays payable.", {
+          outstanding: formatDebts(preview.outstanding, i18n),
+        })}
       </Consequence>
       {periodsToBill.length > 0 ? (
-        <Consequence title="Issued on confirmation">
-          These periods started before the suspension and are not billed yet.
-          Each invoice is due {preview.paymentTermsDays} day(s) after its issue:
-          <PeriodList amount={amount} currency={currency} periods={periodsToBill} />
+        <Consequence title={t("Issued on confirmation")}>
+          {t(
+            "These periods started before the suspension and are not billed yet. Each invoice is due {count} day after its issue:|These periods started before the suspension and are not billed yet. Each invoice is due {count} days after its issue:",
+            { count: preview.paymentTermsDays ?? 0 },
+          )}
+          <PeriodList
+            amount={amount}
+            currency={currency}
+            periods={periodsToBill}
+          />
         </Consequence>
       ) : null}
       {invoicesKept.length > 0 ? (
-        <Consequence title="Kept, due in full">
-          These periods started before the suspension. There is no proration:
+        <Consequence title={t("Kept, due in full")}>
+          {t(
+            "These periods started before the suspension. There is no proration:",
+          )}
           <InvoiceList invoices={invoicesKept} />
         </Consequence>
       ) : null}
       {invoicesToReview.length > 0 ? (
-        <Consequence title="To regularize">
-          These invoices start after the suspension. None is changed
-          automatically: you will have to decide on each one.
+        <Consequence title={t("To regularize")}>
+          {t(
+            "These invoices start after the suspension. None is changed automatically: you will have to decide on each one.",
+          )}
           <InvoiceList invoices={invoicesToReview} />
         </Consequence>
       ) : null}
@@ -261,40 +282,52 @@ function SuspensionConsequences({ preview }: { preview: SuspensionPreview }) {
 }
 
 function ResumptionConsequences({ preview }: { preview: ResumptionPreview }) {
+  const i18n = useI18n();
+  const { formatDate, formatMoney, t } = i18n;
   const { currentPeriod, laterPeriods, pendingRegularizations } = preview;
   const periodEnd = formatDate(currentPeriod.periodEnd);
 
   return (
     <>
-      <Consequence title="Remaining due">
-        {formatDebts(preview.outstanding)}.{" "}
+      <Consequence title={t("Remaining due")}>
+        {formatDebts(preview.outstanding, i18n)}.{" "}
         {preview.resultingStatus === "PAST_DUE"
-          ? "The subscription comes back as past due until the overdue amount is paid."
-          : "The subscription comes back as active."}
+          ? t(
+              "The subscription comes back as past due until the overdue amount is paid.",
+            )
+          : t("The subscription comes back as active.")}
       </Consequence>
       {preview.periodToBill ? (
-        <Consequence title="New billing cycle">
-          An invoice of {formatMoney(preview.amount, preview.currency)} is issued
-          on confirmation, from {formatDate(currentPeriod.periodStart)} to{" "}
-          {periodEnd}. It is due {preview.paymentTermsDays} day(s) later.
+        <Consequence title={t("New billing cycle")}>
+          {t(
+            "An invoice of {amount} is issued on confirmation, from {periodStart} to {periodEnd}. It is due {count} day later.|An invoice of {amount} is issued on confirmation, from {periodStart} to {periodEnd}. It is due {count} days later.",
+            {
+              amount: formatMoney(preview.amount, preview.currency),
+              periodStart: formatDate(currentPeriod.periodStart),
+              periodEnd,
+              count: preview.paymentTermsDays ?? 0,
+            },
+          )}
         </Consequence>
       ) : (
-        <Consequence title="Current billing cycle kept">
-          The days until {periodEnd} are already covered. Nothing is billed
-          before that date.
+        <Consequence title={t("Current billing cycle kept")}>
+          {t(
+            "The days until {periodEnd} are already covered. Nothing is billed before that date.",
+            { periodEnd },
+          )}
         </Consequence>
       )}
       {laterPeriods > 0 ? (
-        <Consequence title="Later periods">
-          {laterPeriods} later period{laterPeriods > 1 ? "s have" : " has"}{" "}
-          already started. The renewal job bills{" "}
-          {laterPeriods > 1 ? "them, after a dry run and your confirmation" : "it"}
-          .
+        <Consequence title={t("Later periods")}>
+          {t(
+            "{count} later period has already started. The renewal job bills it.|{count} later periods have already started. The renewal job bills them, after a dry run and your confirmation.",
+            { count: laterPeriods },
+          )}
         </Consequence>
       ) : null}
       {pendingRegularizations.length > 0 ? (
-        <Consequence title="Decide on these invoices first">
-          They were issued for periods that start in the suspension:
+        <Consequence title={t("Decide on these invoices first")}>
+          {t("They were issued for periods that start in the suspension:")}
           <InvoiceList invoices={pendingRegularizations} />
         </Consequence>
       ) : null}
@@ -326,6 +359,7 @@ function PeriodList({
   currency: string;
   periods: BillingPeriod[];
 }) {
+  const { formatDate, formatMoney } = useI18n();
   return (
     <ul className="list-disc pl-5">
       {periods.map(({ periodEnd, periodStart }) => (
@@ -339,6 +373,7 @@ function PeriodList({
 }
 
 function InvoiceList({ invoices }: { invoices: InvoiceSummary[] }) {
+  const { formatDate, formatMoney, t } = useI18n();
   return (
     <ul className="list-disc pl-5">
       {invoices.map((invoice) => (
@@ -349,7 +384,7 @@ function InvoiceList({ invoices }: { invoices: InvoiceSummary[] }) {
           >
             {invoice.invoiceNumber}
           </Link>{" "}
-          · {invoice.status} · {formatDate(invoice.periodStart)} →{" "}
+          · {t(invoice.status)} · {formatDate(invoice.periodStart)} →{" "}
           {formatDate(invoice.periodEnd)} ·{" "}
           {formatMoney(invoice.amountDue, invoice.currency)}
         </li>
@@ -365,6 +400,7 @@ function CloseButton({
   disabled?: boolean;
   onClick: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <button
       className="rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
@@ -372,7 +408,7 @@ function CloseButton({
       onClick={onClick}
       type="button"
     >
-      Back
+      {t("Back")}
     </button>
   );
 }

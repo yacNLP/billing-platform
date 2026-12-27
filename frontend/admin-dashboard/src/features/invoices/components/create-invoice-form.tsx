@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import {
   FormError,
   FormField,
@@ -21,7 +22,6 @@ import { SubscriptionSelect } from "@/features/subscriptions/components/subscrip
 import { isInTrial } from "@/features/subscriptions/trial";
 import type { Subscription } from "@/features/subscriptions/types";
 import { useGetTenantSettingsQuery } from "@/features/tenant-settings/tenant-settings-api";
-import { formatDate } from "@/lib/formatters";
 import { toAmountInput } from "@/lib/money";
 
 const toDateInput = (value: string | Date) =>
@@ -46,6 +46,7 @@ const NO_DATES = { periodStart: "", periodEnd: "", issuedAt: "", dueAt: "" };
 type CreateInvoiceFormProps = { onCreated: () => void };
 
 export function CreateInvoiceForm({ onCreated }: CreateInvoiceFormProps) {
+  const { formatDate, t } = useI18n();
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [lines, setLines] = useState<LineDraft[]>([]);
   const [dates, setDates] = useState(NO_DATES);
@@ -66,7 +67,7 @@ export function CreateInvoiceForm({ onCreated }: CreateInvoiceFormProps) {
     settings?.vatRegime && customer ? getMissingMentions(customer) : [];
   const { errorMessage, handleSubmit } = useFormSubmit(async () => {
     if (!subscription) {
-      throw new Error("Please select a subscription.");
+      throw new Error(t("Please select a subscription."));
     }
 
     const newLines = lines.map((line) =>
@@ -76,16 +77,18 @@ export function CreateInvoiceForm({ onCreated }: CreateInvoiceFormProps) {
 
     if (validLines.length < newLines.length) {
       throw new Error(
-        "Each line needs a description, a whole quantity, a valid price and a VAT rate above 0.",
+        t(
+          "Each line needs a description, a whole quantity, a valid price and a VAT rate above 0.",
+        ),
       );
     }
 
     if (dates.periodEnd <= dates.periodStart) {
-      throw new Error("Period end must be after period start.");
+      throw new Error(t("Period end must be after period start."));
     }
 
     if (dates.dueAt < dates.issuedAt) {
-      throw new Error("Due date must be on or after issued date.");
+      throw new Error(t("Due date must be on or after issued date."));
     }
 
     await createInvoice({
@@ -150,9 +153,9 @@ export function CreateInvoiceForm({ onCreated }: CreateInvoiceFormProps) {
       <SubscriptionSelect
         disabled={isLoading}
         id="invoice-subscription"
-        label="Subscription *"
+        label={t("Subscription *")}
         onChange={handleSubscriptionChange}
-        placeholder="Search by customer, plan or number"
+        placeholder={t("Search by customer, plan or number")}
         required
         // A past due subscription keeps its service, so it is still billed.
         status="ACTIVE,PAST_DUE"
@@ -163,8 +166,13 @@ export function CreateInvoiceForm({ onCreated }: CreateInvoiceFormProps) {
         <>
           {missing.length > 0 ? (
             <Notice>
-              {subscription.customer.name} has no {missing.join(", ")}. An
-              issued invoice cannot be changed: complete the customer first.
+              {t(
+                "{name} has no {mentions}. An issued invoice cannot be changed: complete the customer first.",
+                {
+                  name: subscription.customer.name,
+                  mentions: missing.map((mention) => t(mention)).join(", "),
+                },
+              )}
             </Notice>
           ) : null}
           <InvoiceLinesEditor
@@ -174,36 +182,41 @@ export function CreateInvoiceForm({ onCreated }: CreateInvoiceFormProps) {
             vatMode={vatMode}
           />
 
-          <div className="grid gap-5 sm:grid-cols-2">
-            <FormField label="Period start *" {...bindDate("periodStart")} />
-            <FormField label="Period end *" {...bindDate("periodEnd")} />
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <FormField
+              label={t("Period start *")}
+              {...bindDate("periodStart")}
+            />
+            <FormField label={t("Period end *")} {...bindDate("periodEnd")} />
           </div>
           {isInTrial(subscription) ? (
             <Notice>
-              This subscription is in a free trial until{" "}
-              {formatDate(subscription.trialEnd)}. The trial cannot be billed,
-              and the first paid period is invoiced automatically.
+              {t(
+                "This subscription is in a free trial until {trialEnd}. The trial cannot be billed, and the first paid period is invoiced automatically.",
+                { trialEnd: formatDate(subscription.trialEnd) },
+              )}
             </Notice>
           ) : null}
           {hasOtherPeriod ? (
             <Notice>
-              This period differs from the subscription period. Use only for a
-              manual adjustment; overlapping invoices will be rejected.
+              {t(
+                "This period differs from the subscription period. Use only for a manual adjustment; overlapping invoices will be rejected.",
+              )}
             </Notice>
           ) : null}
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <FormField
-              label="Issued at *"
+              label={t("Issued at *")}
               max={vatMode === "NONE" ? undefined : addDays(0)}
               {...bindDate("issuedAt")}
             />
-            <FormField label="Due at *" {...bindDate("dueAt")} />
+            <FormField label={t("Due at *")} {...bindDate("dueAt")} />
           </div>
         </>
       ) : null}
 
       <FormError message={errorMessage} />
-      <SubmitButton isLoading={isLoading}>Create invoice</SubmitButton>
+      <SubmitButton isLoading={isLoading}>{t("Create invoice")}</SubmitButton>
     </form>
   );
 }

@@ -3,6 +3,8 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 
+import type { MessageKey } from "@/i18n/create-i18n";
+import { useI18n } from "@/i18n/i18n";
 import { ConfirmActionPanel } from "@/components/admin/confirm-action-panel";
 import { useToast } from "@/components/admin/toast-provider";
 import { selectCanMutateBilling } from "@/features/auth/selectors";
@@ -22,13 +24,6 @@ import {
 } from "@/features/subscriptions/subscriptions-api";
 import { isInTrial } from "@/features/subscriptions/trial";
 import { useAppSelector } from "@/store/hooks";
-import { getErrorMessage } from "@/lib/api-error";
-
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-});
 
 const statusClassNameMap: Record<SubscriptionStatus, string> = {
   ACTIVE:
@@ -47,7 +42,7 @@ function getRenewalBehavior({
   cancelAtPeriodEnd,
   isReplaced,
   status,
-}: Subscription): string {
+}: Subscription): MessageKey {
   if (status === "CANCELED" || status === "EXPIRED") {
     return "Ended, never renews";
   }
@@ -70,6 +65,8 @@ type SubscriptionDetailsProps = {
 };
 
 export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
+  const i18n = useI18n();
+  const { formatDate, getErrorMessage, t } = i18n;
   const canMutateBilling = useAppSelector(selectCanMutateBilling);
   const { showToast } = useToast();
   const { data, error, isLoading } = useGetSubscriptionByIdQuery(id);
@@ -95,24 +92,24 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
     try {
       if (cancelMode === "undo") {
         await undoCancellation(id).unwrap();
-        showToast("The subscription renews again.");
+        showToast(t("The subscription renews again."));
       } else if (cancelMode === "keep") {
         await keepSubscription(id).unwrap();
-        showToast("The subscription is kept.");
+        showToast(t("The subscription is kept."));
       } else {
         const cancelAtPeriodEnd = cancelMode === "period_end";
         await cancelSubscription({ id, cancelAtPeriodEnd }).unwrap();
         showToast(
           cancelAtPeriodEnd
-            ? "Subscription cancellation scheduled."
-            : "Subscription canceled immediately.",
+            ? t("Subscription cancellation scheduled.")
+            : t("Subscription canceled immediately."),
         );
       }
 
       setCancelMode(null);
     } catch (error) {
       setErrorMessage(
-        getErrorMessage(error, "Unable to update the subscription."),
+        getErrorMessage(error, t("Unable to update the subscription.")),
       );
     }
   }
@@ -120,8 +117,8 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
   if (isLoading) {
     return (
       <StatePanel
-        title="Subscription details"
-        message="Loading subscription..."
+        title={t("Subscription details")}
+        message={t("Loading subscription...")}
       />
     );
   }
@@ -129,8 +126,8 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
   if (error) {
     return (
       <StatePanel
-        title="Subscription details"
-        message="Unable to load subscription."
+        title={t("Subscription details")}
+        message={t("Unable to load subscription.")}
       />
     );
   }
@@ -138,8 +135,8 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
   if (!data) {
     return (
       <StatePanel
-        title="Subscription details"
-        message="Subscription not found."
+        title={t("Subscription details")}
+        message={t("Subscription not found.")}
       />
     );
   }
@@ -163,88 +160,111 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
   const { customer, plan } = data;
   const customerLabel = `${customer.name} · ${customer.email}`;
   const planLabel = `${plan.name} · ${plan.code}`;
-  const pricingSnapshotLabel = formatSubscriptionPricing(data);
-  const startDateLabel = dateFormatter.format(new Date(data.startDate));
-  const currentPeriodStartLabel = dateFormatter.format(
-    new Date(data.currentPeriodStart),
-  );
-  const currentPeriodEndLabel = dateFormatter.format(
-    new Date(data.currentPeriodEnd),
-  );
+  const pricingSnapshotLabel = formatSubscriptionPricing(data, i18n);
+  const startDateLabel = formatDate(data.startDate);
+  const currentPeriodStartLabel = formatDate(data.currentPeriodStart);
+  const currentPeriodEndLabel = formatDate(data.currentPeriodEnd);
   const currentPeriodLabel = `${currentPeriodStartLabel} → ${currentPeriodEndLabel}`;
   // While the trial runs, the current period is the trial itself.
   const isTrial = isInTrial(data) && !data.isUpcoming;
   const willRenew =
     isServiceMaintained && !data.cancelAtPeriodEnd && !data.isReplaced;
-  const renewalBehavior = getRenewalBehavior(data);
+  const renewalBehavior = t(getRenewalBehavior(data));
   const nextRenewalLabel = willRenew
     ? currentPeriodEndLabel
-    : "No renewal scheduled";
+    : t("No renewal scheduled");
   const renewalSummary = getRenewalSummary();
   const confirmations = {
     period_end: {
-      message: `Cancel at period end keeps access until ${currentPeriodEndLabel}.`,
-      title: "Cancel at period end",
+      message: t(
+        "Cancel at period end keeps access until {currentPeriodEndLabel}.",
+        { currentPeriodEndLabel },
+      ),
+      title: t("Cancel at period end"),
       variant: "danger",
     },
     immediate: {
-      message: "Cancel immediately ends the subscription now.",
-      title: "Cancel subscription immediately",
+      message: t("Cancel immediately ends the subscription now."),
+      title: t("Cancel subscription immediately"),
       variant: "danger",
     },
     undo: {
-      message: `The subscription continues after ${currentPeriodEndLabel}, and its next periods are billed.`,
-      title: "Undo the scheduled cancellation",
+      message: t(
+        "The subscription continues after {currentPeriodEndLabel}, and its next periods are billed.",
+        { currentPeriodEndLabel },
+      ),
+      title: t("Undo the scheduled cancellation"),
       variant: "warning",
     },
     keep: {
-      message:
+      message: t(
         "The subscription is billed again, periods already started included. If the other one is to the same product, cancel it first.",
-      title: "Keep this subscription",
+      ),
+      title: t("Keep this subscription"),
       variant: "warning",
     },
   } as const;
 
   function getRenewalSummary(): string {
     if (data?.isReplaced) {
-      return "The customer has another subscription. This one is no longer billed until you decide, and its unpaid invoices stay due.";
+      return t(
+        "The customer has another subscription. This one is no longer billed until you decide, and its unpaid invoices stay due.",
+      );
     }
 
     if (data?.isUpcoming && !isEnded) {
-      return `Starts on ${startDateLabel}. Nothing is billed before.`;
+      return t("Starts on {startDateLabel}. Nothing is billed before.", {
+        startDateLabel,
+      });
     }
 
     switch (data?.status) {
       case "SUSPENDED":
-        return "The service is suspended: no new period is billed.";
+        return t("The service is suspended: no new period is billed.");
       case "PAST_DUE":
-        return "A payment is late. The service is maintained and billing continues.";
+        return t(
+          "A payment is late. The service is maintained and billing continues.",
+        );
       case "CANCELED":
       case "EXPIRED":
-        return "This subscription has ended.";
+        return t("This subscription has ended.");
       default:
         if (!willRenew) {
-          return `Access remains active until ${currentPeriodEndLabel}.`;
+          return t("Access remains active until {currentPeriodEndLabel}.", {
+            currentPeriodEndLabel,
+          });
         }
 
         return isTrial
-          ? `Free trial until ${currentPeriodEndLabel}, then the first invoice is issued.`
-          : `Next renewal is scheduled for ${currentPeriodEndLabel}.`;
+          ? t(
+              "Free trial until {currentPeriodEndLabel}, then the first invoice is issued.",
+              { currentPeriodEndLabel },
+            )
+          : t("Next renewal is scheduled for {currentPeriodEndLabel}.", {
+              currentPeriodEndLabel,
+            });
     }
   }
 
   function getActionsDescription(): string {
     if (isEnded) {
-      return "This subscription has ended.";
+      return t("This subscription has ended.");
     }
 
     if (data?.isReplaced) {
-      return "Another subscription of the customer replaced this one. Cancel it, or keep it if the service still runs.";
+      return t(
+        "Another subscription of the customer replaced this one. Cancel it, or keep it if the service still runs.",
+      );
     }
 
     return isSuspended
-      ? "Confirm the resumption once the service is back, or end the subscription for good."
-      : `Cancel at period end keeps access until ${currentPeriodEndLabel}. Cancel immediately ends the subscription now.`;
+      ? t(
+          "Confirm the resumption once the service is back, or end the subscription for good.",
+        )
+      : t(
+          "Cancel at period end keeps access until {currentPeriodEndLabel}. Cancel immediately ends the subscription now.",
+          { currentPeriodEndLabel },
+        );
   }
 
   return (
@@ -252,33 +272,33 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
       <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <div className="space-y-3">
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
-            Subscriptions
+            {t("Subscriptions")}
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
-              Subscription #{data.id}
+              {t("Subscription #{id}", { id: data.id })}
             </h2>
             <span className={statusClassNameMap[data.status]}>
-              {data.status}
+              {t(data.status)}
             </span>
             {data.isUpcoming && !isEnded ? (
               <span className="inline-flex rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">
-                Not started yet
+                {t("Not started yet")}
               </span>
             ) : null}
             {isTrial ? (
               <span className="inline-flex rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">
-                Trial
+                {t("Trial")}
               </span>
             ) : null}
             {data.isReplaced ? (
               <span className="inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-sm font-medium text-slate-600">
-                Replaced
+                {t("Replaced")}
               </span>
             ) : null}
             {data.cancelAtPeriodEnd ? (
               <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">
-                Scheduled cancellation
+                {t("Scheduled cancellation")}
               </span>
             ) : null}
           </div>
@@ -287,35 +307,48 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
           </p>
         </div>
 
-        <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.75fr)]">
+        <div className="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.75fr)]">
           <div className="space-y-6">
             <DetailSection
-              description="Customer, plan, and pricing snapshot attached to this subscription."
-              title="Subscription overview"
+              description={t(
+                "Customer, plan, and pricing snapshot attached to this subscription.",
+              )}
+              title={t("Subscription overview")}
             >
-              <DetailItem label="Customer" value={customerLabel} />
-              <DetailItem label="Plan" value={planLabel} />
+              <DetailItem label={t("Customer")} value={customerLabel} />
+              <DetailItem label={t("Plan")} value={planLabel} />
               <DetailItem
-                label="Pricing snapshot"
+                label={t("Pricing snapshot")}
                 value={pricingSnapshotLabel}
               />
               <DetailItem
-                label="Billing cadence"
-                value={`Every ${formatInterval(
-                  data.intervalSnapshot,
-                  data.intervalCountSnapshot,
-                )}`}
+                label={t("Billing cadence")}
+                value={t("Every {interval}", {
+                  interval: formatInterval(
+                    data.intervalSnapshot,
+                    data.intervalCountSnapshot,
+                    i18n,
+                  ),
+                })}
               />
             </DetailSection>
 
             <DetailSection
-              description="The active billing window and what happens when it ends."
-              title="Billing period"
+              description={t(
+                "The active billing window and what happens when it ends.",
+              )}
+              title={t("Billing period")}
             >
-              <DetailItem label="Current period" value={currentPeriodLabel} />
-              <DetailItem label="Next renewal" value={nextRenewalLabel} />
-              <DetailItem label="Renewal behavior" value={renewalBehavior} />
-              <DetailItem label="Start date" value={startDateLabel} />
+              <DetailItem
+                label={t("Current period")}
+                value={currentPeriodLabel}
+              />
+              <DetailItem label={t("Next renewal")} value={nextRenewalLabel} />
+              <DetailItem
+                label={t("Renewal behavior")}
+                value={renewalBehavior}
+              />
+              <DetailItem label={t("Start date")} value={startDateLabel} />
             </DetailSection>
 
             <SubscriptionHistory id={data.id} />
@@ -323,25 +356,27 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
 
           <aside className="space-y-6">
             <DetailSection
-              description="Current operating state, renewal outcome, and audit dates."
-              title="Status & lifecycle"
+              description={t(
+                "Current operating state, renewal outcome, and audit dates.",
+              )}
+              title={t("Status & lifecycle")}
             >
               <DetailItem
-                label="Current status"
+                label={t("Current status")}
                 value={
                   <span className={statusClassNameMap[data.status]}>
-                    {data.status}
+                    {t(data.status)}
                   </span>
                 }
               />
-              <DetailItem label="Renewal summary" value={renewalSummary} />
+              <DetailItem label={t("Renewal summary")} value={renewalSummary} />
               <DetailItem
-                label="Created"
-                value={dateFormatter.format(new Date(data.createdAt))}
+                label={t("Created")}
+                value={formatDate(data.createdAt)}
               />
               <DetailItem
-                label="Updated"
-                value={dateFormatter.format(new Date(data.updatedAt))}
+                label={t("Updated")}
+                value={formatDate(data.updatedAt)}
               />
             </DetailSection>
 
@@ -349,7 +384,7 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
               <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
                 <div className="space-y-2">
                   <h3 className="text-xl font-semibold tracking-tight text-slate-950">
-                    Subscription actions
+                    {t("Subscription actions")}
                   </h3>
                   <p className="text-sm leading-6 text-slate-600">
                     {getActionsDescription()}
@@ -374,7 +409,7 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
                   <div className="mt-5">
                     <ConfirmActionPanel
                       {...confirmations[cancelMode]}
-                      confirmLabel="Confirm"
+                      confirmLabel={t("Confirm")}
                       isLoading={isCanceling || isUndoing || isKeeping}
                       onCancel={() => setCancelMode(null)}
                       onConfirm={handleConfirm}
@@ -391,7 +426,7 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
                         }
                         type="button"
                       >
-                        {isSuspended ? "Resume" : "Suspend"}
+                        {isSuspended ? t("Resume") : t("Suspend")}
                       </button>
                     )}
 
@@ -402,7 +437,7 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
                         onClick={() => setCancelMode("period_end")}
                         type="button"
                       >
-                        Cancel at period end
+                        {t("Cancel at period end")}
                       </button>
                     ) : null}
 
@@ -412,7 +447,7 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
                         onClick={() => setCancelMode("undo")}
                         type="button"
                       >
-                        Undo cancellation
+                        {t("Undo cancellation")}
                       </button>
                     ) : null}
 
@@ -422,7 +457,7 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
                         onClick={() => setCancelMode("keep")}
                         type="button"
                       >
-                        Keep
+                        {t("Keep")}
                       </button>
                     ) : null}
 
@@ -433,14 +468,15 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
                         onClick={() => setCancelMode("immediate")}
                         type="button"
                       >
-                        Cancel immediately
+                        {t("Cancel immediately")}
                       </button>
                     ) : null}
                   </div>
                 ) : (
                   <p className="mt-5 text-sm leading-6 text-slate-600">
-                    No subscription actions are currently available for this
-                    status.
+                    {t(
+                      "No subscription actions are currently available for this status.",
+                    )}
                   </p>
                 )}
               </section>
@@ -483,8 +519,8 @@ type DetailItemProps = {
 function DetailItem({ label, value }: DetailItemProps) {
   return (
     <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-      <dt className="text-sm font-medium text-slate-500">{label}</dt>
-      <dd className="text-sm font-semibold text-slate-950 sm:text-right">
+      <dt className="text-sm font-medium text-slate-600">{label}</dt>
+      <dd className="break-words text-sm font-semibold text-slate-950 sm:text-right">
         {value}
       </dd>
     </div>
@@ -497,12 +533,13 @@ type StatePanelProps = {
 };
 
 function StatePanel({ title, message }: StatePanelProps) {
+  const { t } = useI18n();
   return (
     <main className="pb-8 pt-2">
       <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <div className="space-y-3">
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
-            Subscriptions
+            {t("Subscriptions")}
           </p>
           <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
             {title}

@@ -1,6 +1,6 @@
 import type { AuthRole } from "@/features/auth/types";
 
-export type Locale = "fr" | "en";
+import type { Locale } from "@/i18n/locale";
 
 export type Account = {
   id: number;

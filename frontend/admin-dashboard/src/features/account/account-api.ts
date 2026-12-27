@@ -1,4 +1,5 @@
-import type { Account, Locale, UserSession } from "@/features/account/types";
+import type { Account, UserSession } from "@/features/account/types";
+import type { Locale } from "@/i18n/locale";
 import type { LoginResponse } from "@/features/auth/types";
 import { baseApi } from "@/store/api/base-api";
 

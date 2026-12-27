@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import {
   SearchSelect,
   type SearchSelectProps,
@@ -20,6 +21,7 @@ export function PlanSelect({
   productId,
   ...props
 }: PlanSelectProps) {
+  const i18n = useI18n();
   const [search, setSearch] = useState<string | null>(null);
   const { data, isError, isFetching } = useGetPlansQuery(
     {
@@ -37,7 +39,9 @@ export function PlanSelect({
   return (
     <SearchSelect
       {...props}
-      getLabel={(plan) => `${plan.name} · ${plan.code} · ${formatPricing(plan)}`}
+      getLabel={(plan) =>
+        `${plan.name} · ${plan.code} · ${formatPricing(plan, i18n)}`
+      }
       hasError={isError}
       isFetching={isFetching}
       onSearch={setSearch}

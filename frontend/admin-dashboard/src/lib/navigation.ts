@@ -1,8 +1,9 @@
 import type { AuthRole } from "@/features/auth/types";
+import type { MessageKey } from "@/i18n/create-i18n";
 
 export type AdminNavigationItem = {
   id: string;
-  label: string;
+  label: MessageKey;
   path: string;
   roles?: AuthRole[];
 };

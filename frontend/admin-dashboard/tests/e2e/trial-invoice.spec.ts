@@ -12,7 +12,7 @@ test("the invoice form does not offer to bill a free trial", async ({
   const suffix = Date.now();
   const email = `trial_${suffix}@example.com`;
   const signup = await request.post(`${apiUrl}/auth/signup`, {
-    data: { companyName: "Trial workspace", email, password },
+    data: { companyName: "Trial workspace", email, locale: "en", password },
   });
   const { accessToken } = await signup.json();
 

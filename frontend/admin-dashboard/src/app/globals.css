@@ -15,7 +15,7 @@
   --accent-secondary: #0891b2;
   --accent-secondary-soft: #ecfeff;
   --text-muted: #475569;
-  --text-subtle: #64748b;
+  --text-subtle: #475569;
   --success: #059669;
   --warning: #d97706;
   --danger: #dc2626;
@@ -59,7 +59,11 @@ html {
 body {
   min-height: 100%;
   background:
-    radial-gradient(circle at top left, rgba(79, 70, 229, 0.1), transparent 32%),
+    radial-gradient(
+      circle at top left,
+      rgba(79, 70, 229, 0.1),
+      transparent 32%
+    ),
     linear-gradient(180deg, #ffffff 0%, var(--background) 46%, #eef2f7 100%);
   color: var(--foreground);
   font-family: var(--font-geist-sans), sans-serif;

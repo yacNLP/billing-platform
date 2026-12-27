@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
 import { selectCanMutateBilling } from "@/features/auth/selectors";
@@ -16,17 +17,13 @@ import { formatInterval, formatPricing } from "@/features/plans/pricing";
 import { useGetSubscriptionsQuery } from "@/features/subscriptions/subscriptions-api";
 import { useAppSelector } from "@/store/hooks";
 
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-});
-
 type PlanDetailsProps = {
   id: number;
 };
 
 export function PlanDetails({ id }: PlanDetailsProps) {
+  const i18n = useI18n();
+  const { formatDate, t } = i18n;
   const router = useRouter();
   const canMutateBilling = useAppSelector(selectCanMutateBilling);
   const { showToast } = useToast();
@@ -48,32 +45,43 @@ export function PlanDetails({ id }: PlanDetailsProps) {
 
     try {
       await deletePlan(id).unwrap();
-      showToast("Plan deleted.");
+      showToast(t("Plan deleted."));
       router.push("/plans");
     } catch {
-      setErrorMessage("Unable to delete plan.");
+      setErrorMessage(t("Unable to delete plan."));
     }
   }
 
   if (isLoading) {
-    return <StatePanel title="Plan details" message="Loading plan..." />;
+    return (
+      <StatePanel title={t("Plan details")} message={t("Loading plan...")} />
+    );
   }
 
   if (error) {
-    return <StatePanel title="Plan details" message="Unable to load plan." />;
+    return (
+      <StatePanel
+        title={t("Plan details")}
+        message={t("Unable to load plan.")}
+      />
+    );
   }
 
   if (!data) {
-    return <StatePanel title="Plan details" message="Plan not found." />;
+    return (
+      <StatePanel title={t("Plan details")} message={t("Plan not found.")} />
+    );
   }
 
-  const descriptionLabel = data.description || "No description provided.";
-  const pricingLabel = formatPricing(data);
-  const billingCadenceLabel = `Every ${formatInterval(data.interval, data.intervalCount)}`;
+  const descriptionLabel = data.description || t("No description provided.");
+  const pricingLabel = formatPricing(data, i18n);
+  const billingCadenceLabel = t("Every {interval}", {
+    interval: formatInterval(data.interval, data.intervalCount, i18n),
+  });
   const trialLabel =
     data.trialDays > 0
-      ? `${data.trialDays} day${data.trialDays === 1 ? "" : "s"}`
-      : "No trial";
+      ? t("{count} day|{count} days", { count: data.trialDays })
+      : t("No trial");
   const statusClassName = data.active
     ? "inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700"
     : "inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-sm font-medium text-slate-600";
@@ -84,7 +92,7 @@ export function PlanDetails({ id }: PlanDetailsProps) {
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-3">
             <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
-              Plans
+              {t("Plans")}
             </p>
             <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
               {data.name}
@@ -94,69 +102,76 @@ export function PlanDetails({ id }: PlanDetailsProps) {
                 {data.code} · {pricingLabel}
               </p>
               <span className={statusClassName}>
-                {data.active ? "Active plan" : "Inactive plan"}
+                {data.active ? t("Active plan") : t("Inactive plan")}
               </span>
             </div>
           </div>
         </div>
 
-        <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.75fr)]">
+        <div className="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.75fr)]">
           <div className="space-y-6">
             <DetailSection
-              description="Catalog plan identity and commercial pricing."
-              title="Plan overview"
+              description={t("Catalog plan identity and commercial pricing.")}
+              title={t("Plan overview")}
             >
-              <DetailItem label="Code" value={data.code} />
-              <DetailItem label="Description" value={descriptionLabel} />
-              <DetailItem label="Product" value={data.product.name} />
+              <DetailItem label={t("Code")} value={data.code} />
+              <DetailItem label={t("Description")} value={descriptionLabel} />
+              <DetailItem label={t("Product")} value={data.product.name} />
             </DetailSection>
 
             <DetailSection
-              description="Current catalog pricing used for new subscriptions."
-              title="Pricing"
+              description={t(
+                "Current catalog pricing used for new subscriptions.",
+              )}
+              title={t("Pricing")}
               footer={
                 <div className="mt-5 rounded-[1.25rem] border border-amber-200 bg-amber-50 p-4">
                   <p className="text-sm font-semibold text-amber-900">
-                    Existing subscriptions keep their original price and billing
-                    interval.
+                    {t(
+                      "Existing subscriptions keep their original price and billing interval.",
+                    )}
                   </p>
                   <p className="mt-2 text-sm leading-6 text-amber-800">
-                    Changes affect future subscriptions only, not existing
-                    subscription snapshots.
+                    {t(
+                      "Changes affect future subscriptions only, not existing subscription snapshots.",
+                    )}
                   </p>
                 </div>
               }
             >
-              <DetailItem label="Price" value={pricingLabel} />
-              <DetailItem label="Billing cadence" value={billingCadenceLabel} />
-              <DetailItem label="Trial" value={trialLabel} />
+              <DetailItem label={t("Price")} value={pricingLabel} />
+              <DetailItem
+                label={t("Billing cadence")}
+                value={billingCadenceLabel}
+              />
+              <DetailItem label={t("Trial")} value={trialLabel} />
             </DetailSection>
           </div>
 
           <aside className="space-y-6">
             <DetailSection
-              description="Plan status and usage signals."
-              title="Catalog status"
+              description={t("Plan status and usage signals.")}
+              title={t("Catalog status")}
             >
               <DetailItem
-                label="Status"
+                label={t("Status")}
                 value={
                   <span className={statusClassName}>
-                    {data.active ? "Active" : "Inactive"}
+                    {data.active ? t("Active") : t("Inactive")}
                   </span>
                 }
               />
               <DetailItem
-                label="Active subscriptions"
-                value={activeSubscriptions?.total ?? "Loading..."}
+                label={t("Active subscriptions")}
+                value={activeSubscriptions?.total ?? t("Loading...")}
               />
               <DetailItem
-                label="Created"
-                value={dateFormatter.format(new Date(data.createdAt))}
+                label={t("Created")}
+                value={formatDate(data.createdAt)}
               />
               <DetailItem
-                label="Updated"
-                value={dateFormatter.format(new Date(data.updatedAt))}
+                label={t("Updated")}
+                value={formatDate(data.updatedAt)}
               />
             </DetailSection>
 
@@ -164,10 +179,12 @@ export function PlanDetails({ id }: PlanDetailsProps) {
               <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
                 <div className="space-y-2">
                   <h3 className="text-xl font-semibold tracking-tight text-slate-950">
-                    Plan actions
+                    {t("Plan actions")}
                   </h3>
                   <p className="text-sm leading-6 text-slate-600">
-                    Manage this plan catalog entry and destructive actions.
+                    {t(
+                      "Manage this plan catalog entry and destructive actions.",
+                    )}
                   </p>
                 </div>
 
@@ -183,7 +200,7 @@ export function PlanDetails({ id }: PlanDetailsProps) {
                     onClick={() => setIsEditDrawerOpen(true)}
                     type="button"
                   >
-                    Edit plan
+                    {t("Edit plan")}
                   </button>
 
                   {!isDeleteConfirmationOpen ? (
@@ -193,7 +210,7 @@ export function PlanDetails({ id }: PlanDetailsProps) {
                       onClick={() => setIsDeleteConfirmationOpen(true)}
                       type="button"
                     >
-                      Delete plan
+                      {t("Delete plan")}
                     </button>
                   ) : null}
                 </div>
@@ -202,11 +219,12 @@ export function PlanDetails({ id }: PlanDetailsProps) {
                   <div className="mt-5 rounded-[1.25rem] border border-red-200 bg-red-50 p-4">
                     <div className="space-y-2">
                       <h4 className="text-base font-semibold tracking-tight text-red-900">
-                        Delete plan
+                        {t("Delete plan")}
                       </h4>
                       <p className="text-sm leading-6 text-red-800">
-                        This action will deactivate and remove this plan from
-                        active listings. This cannot be undone from the UI.
+                        {t(
+                          "This action will deactivate and remove this plan from active listings. This cannot be undone from the UI.",
+                        )}
                       </p>
                     </div>
 
@@ -217,7 +235,7 @@ export function PlanDetails({ id }: PlanDetailsProps) {
                         onClick={handleDeletePlan}
                         type="button"
                       >
-                        {isDeleting ? "Deleting..." : "Confirm delete"}
+                        {isDeleting ? t("Deleting...") : t("Confirm delete")}
                       </button>
 
                       <button
@@ -226,7 +244,7 @@ export function PlanDetails({ id }: PlanDetailsProps) {
                         onClick={() => setIsDeleteConfirmationOpen(false)}
                         type="button"
                       >
-                        Cancel
+                        {t("Cancel")}
                       </button>
                     </div>
                   </div>
@@ -239,16 +257,18 @@ export function PlanDetails({ id }: PlanDetailsProps) {
 
       {canMutateBilling ? (
         <AdminDrawer
-          description="Update the current plan pricing, billing interval, and metadata."
+          description={t(
+            "Update the current plan pricing, billing interval, and metadata.",
+          )}
           isOpen={isEditDrawerOpen}
           onClose={() => setIsEditDrawerOpen(false)}
-          title="Edit plan"
+          title={t("Edit plan")}
         >
           <EditPlanForm
             isEmbedded
             onUpdated={() => {
               setIsEditDrawerOpen(false);
-              showToast("Plan updated.");
+              showToast(t("Plan updated."));
             }}
             plan={data}
           />
@@ -297,8 +317,8 @@ type DetailItemProps = {
 function DetailItem({ label, value }: DetailItemProps) {
   return (
     <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-      <dt className="text-sm font-medium text-slate-500">{label}</dt>
-      <dd className="text-sm font-semibold text-slate-950 sm:text-right">
+      <dt className="text-sm font-medium text-slate-600">{label}</dt>
+      <dd className="break-words text-sm font-semibold text-slate-950 sm:text-right">
         {value}
       </dd>
     </div>
@@ -311,12 +331,13 @@ type StatePanelProps = {
 };
 
 function StatePanel({ title, message }: StatePanelProps) {
+  const { t } = useI18n();
   return (
     <main className="pb-8 pt-2">
       <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <div className="space-y-3">
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-[var(--color-accent)]">
-            Plans
+            {t("Plans")}
           </p>
           <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-950">
             {title}

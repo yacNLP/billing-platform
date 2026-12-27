@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import { useToast } from "@/components/admin/toast-provider";
 import {
   useGetInvitationsQuery,
@@ -9,19 +10,20 @@ import {
   useRevokeInvitationMutation,
 } from "@/features/team/team-api";
 import type { Invitation, SentInvitation } from "@/features/team/types";
-import { getErrorMessage } from "@/lib/api-error";
-import { formatDate } from "@/lib/formatters";
 
 type InvitationsListProps = {
   onSent: (invitation: SentInvitation) => void;
 };
 
 export function InvitationsList({ onSent }: InvitationsListProps) {
+  const { t } = useI18n();
   const { data: invitations = [], isError } = useGetInvitationsQuery();
 
   if (isError) {
     return (
-      <p className="text-sm text-red-700">Unable to load the invitations.</p>
+      <p className="text-sm text-red-700">
+        {t("Unable to load the invitations.")}
+      </p>
     );
   }
 
@@ -38,7 +40,7 @@ export function InvitationsList({ onSent }: InvitationsListProps) {
         className="text-lg font-semibold text-slate-950"
         id="invitations-title"
       >
-        Pending invitations
+        {t("Pending invitations")}
       </h3>
       <ul className="mt-2 divide-y divide-[var(--color-border)]">
         {invitations.map((invitation) => (
@@ -57,6 +59,7 @@ function InvitationRow({
   invitation,
   onSent,
 }: InvitationsListProps & { invitation: Invitation }) {
+  const { formatDate, getErrorMessage, t } = useI18n();
   const { email, expiresAt, id, isExpired, role } = invitation;
   const { showToast } = useToast();
   const [isConfirming, setIsConfirming] = useState(false);
@@ -69,7 +72,7 @@ function InvitationRow({
       onSent(await resend(id).unwrap());
     } catch (error) {
       showToast(
-        getErrorMessage(error, "Unable to send the invitation again."),
+        getErrorMessage(error, t("Unable to send the invitation again.")),
         "error",
       );
     }
@@ -78,10 +81,10 @@ function InvitationRow({
   async function handleRevoke() {
     try {
       await revoke(id).unwrap();
-      showToast("Invitation revoked.");
+      showToast(t("Invitation revoked."));
     } catch (error) {
       showToast(
-        getErrorMessage(error, "Unable to revoke the invitation."),
+        getErrorMessage(error, t("Unable to revoke the invitation.")),
         "error",
       );
     }
@@ -91,29 +94,31 @@ function InvitationRow({
     <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold text-slate-950">{email}</p>
-        <p className={`text-sm ${isExpired ? "text-red-700" : "text-slate-600"}`}>
-          {role} · {isExpired ? "Expired on" : "Valid until"}{" "}
+        <p
+          className={`text-sm ${isExpired ? "text-red-700" : "text-slate-600"}`}
+        >
+          {role} · {isExpired ? t("Expired on") : t("Valid until")}{" "}
           {formatDate(expiresAt)}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {isConfirming ? (
           <>
-            <span className="text-sm text-slate-700">Revoke it?</span>
+            <span className="text-sm text-slate-700">{t("Revoke it?")}</span>
             <button
               className="rounded-xl bg-red-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-800 disabled:opacity-60"
               disabled={isBusy}
               onClick={handleRevoke}
               type="button"
             >
-              Confirm
+              {t("Confirm")}
             </button>
             <button
               className="rounded-xl border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
               onClick={() => setIsConfirming(false)}
               type="button"
             >
-              Cancel
+              {t("Cancel")}
             </button>
           </>
         ) : (
@@ -124,7 +129,7 @@ function InvitationRow({
               onClick={handleResend}
               type="button"
             >
-              {isResending ? "Sending..." : "Send again"}
+              {isResending ? t("Sending...") : t("Send again")}
             </button>
             <button
               className="rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-60"
@@ -132,7 +137,7 @@ function InvitationRow({
               onClick={() => setIsConfirming(true)}
               type="button"
             >
-              Revoke
+              {t("Revoke")}
             </button>
           </>
         )}

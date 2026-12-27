@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { StatePanel } from "@/components/admin/state-panel";
 import { useToast } from "@/components/admin/toast-provider";
@@ -14,6 +15,7 @@ import type { SentInvitation } from "@/features/team/types";
 import { useAppSelector } from "@/store/hooks";
 
 export default function TeamPage() {
+  const { t } = useI18n();
   const [drawer, setDrawer] = useState<"invite" | SentInvitation | null>(null);
   const { showToast } = useToast();
   const isAdmin = useAppSelector(selectIsAdmin);
@@ -21,9 +23,9 @@ export default function TeamPage() {
   if (!isAdmin) {
     return (
       <StatePanel
-        eyebrow="Workspace"
-        title="Admin access required"
-        message="Team management is available to workspace admins only."
+        eyebrow={t("Workspace")}
+        title={t("Admin access required")}
+        message={t("Team management is available to workspace admins only.")}
       />
     );
   }
@@ -35,7 +37,7 @@ export default function TeamPage() {
     }
 
     setDrawer(null);
-    showToast(`Invitation sent to ${invitation.email}.`);
+    showToast(t("Invitation sent to {email}.", { email: invitation.email }));
   }
 
   return (
@@ -47,17 +49,19 @@ export default function TeamPage() {
             onClick={() => setDrawer("invite")}
             type="button"
           >
-            Invite a member
+            {t("Invite a member")}
           </button>
         }
       />
       <InvitationsList onSent={handleSent} />
 
       <AdminDrawer
-        description="They choose their own password. The invitation is valid for 7 days."
+        description={t(
+          "They choose their own password. The invitation is valid for 7 days.",
+        )}
         isOpen={drawer !== null}
         onClose={() => setDrawer(null)}
-        title="Invite a member"
+        title={t("Invite a member")}
       >
         {drawer === "invite" ? (
           <InviteMemberForm onInvited={handleSent} />

@@ -2,12 +2,14 @@
 
 import { useRouter } from "next/navigation";
 
+import { useI18n } from "@/i18n/i18n";
 import { useToast } from "@/components/admin/toast-provider";
 import { endSession } from "@/features/auth/auth-actions";
 import { useLogoutMutation } from "@/features/auth/auth-api";
 import { useAppDispatch } from "@/store/hooks";
 
 export function LogoutButton() {
+  const { t } = useI18n();
   const dispatch = useAppDispatch();
   const router = useRouter();
   const { showToast } = useToast();
@@ -19,7 +21,7 @@ export function LogoutButton() {
     } catch {
       // The session is still open on the server: pretending otherwise would
       // leave it to the next person on this computer.
-      showToast("Unable to sign out. Check your connection.", "error");
+      showToast(t("Unable to sign out. Check your connection."), "error");
       return;
     }
 
@@ -34,7 +36,7 @@ export function LogoutButton() {
       onClick={handleLogout}
       type="button"
     >
-      Logout
+      {t("Logout")}
     </button>
   );
 }

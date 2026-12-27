@@ -2,10 +2,10 @@
 
 import { useId, useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import { FormError } from "@/components/admin/form-field";
 import { useImportCustomersMutation } from "@/features/customers/customers-api";
 import type { CustomersImportReport } from "@/features/customers/types";
-import { getErrorMessage } from "@/lib/api-error";
 
 const EXAMPLE = `Nom;Email;SIREN;N° TVA;Adresse;Code postal;Ville;Pays
 Boulangerie Martin;contact@boulangerie-martin.example;;;12 rue des Lilas;69003;Lyon;FR`;
@@ -16,6 +16,7 @@ export function ImportCustomers({
 }: {
   onImported: (message: string) => void;
 }) {
+  const { getErrorMessage, t, tApi } = useI18n();
   const inputId = useId();
   const [file, setFile] = useState<File | null>(null);
   const [report, setReport] = useState<CustomersImportReport | null>(null);
@@ -28,7 +29,7 @@ export function ImportCustomers({
     try {
       return await importCustomers({ file: selected, isDryRun }).unwrap();
     } catch (error) {
-      setErrorMessage(getErrorMessage(error, "Unable to read this file."));
+      setErrorMessage(getErrorMessage(error, t("Unable to read this file.")));
       return null;
     }
   }
@@ -37,28 +38,32 @@ export function ImportCustomers({
     const result = file ? await send(file, false) : null;
 
     if (result) {
-      onImported(`${result.created} customer(s) imported.`);
+      onImported(
+        t("{count} customer imported.|{count} customers imported.", {
+          count: result.created,
+        }),
+      );
     }
   }
 
   return (
     <div className="space-y-5 text-sm leading-6 text-slate-700">
       <p>
-        The first line names the columns, in French or in English. Only the name
-        and the email are required. A customer whose email is already there is
-        not changed.
+        {t(
+          "The first line names the columns, in French or in English. Only the name and the email are required. A customer whose email is already there is not changed.",
+        )}
       </p>
       <a
         className="font-medium text-[var(--color-accent)] underline"
         download="clients.csv"
         href={`data:text/csv;charset=utf-8,${encodeURIComponent(`\uFEFF${EXAMPLE}`)}`}
       >
-        Download an example
+        {t("Download an example")}
       </a>
 
       <div className="space-y-2">
         <label className="font-medium" htmlFor={inputId}>
-          CSV file, 1 MB at most
+          {t("CSV file, 1 MB at most")}
         </label>
         <input
           accept=".csv,text/csv"
@@ -75,24 +80,31 @@ export function ImportCustomers({
         />
       </div>
 
-      {isLoading ? <p role="status">Reading the file...</p> : null}
+      {isLoading ? <p role="status">{t("Reading the file...")}</p> : null}
       <FormError message={errorMessage} />
 
       {report ? (
         <div className="space-y-4" role="status">
           <dl className="grid grid-cols-3 gap-3 rounded-[1.25rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-            <Count label="To add" value={report.created} />
-            <Count label="Already there" value={report.existing} />
-            <Count label="With an error" value={report.invalid} />
+            <Count label={t("To add")} value={report.created} />
+            <Count label={t("Already there")} value={report.existing} />
+            <Count label={t("With an error")} value={report.invalid} />
           </dl>
           {report.ignoredColumns.length > 0 ? (
-            <p>Ignored columns: {report.ignoredColumns.join(", ")}</p>
+            <p>
+              {t("Ignored columns: {columns}", {
+                columns: report.ignoredColumns.join(", "),
+              })}
+            </p>
           ) : null}
           {report.problems.length > 0 ? (
             <ul className="max-h-60 space-y-1 overflow-y-auto rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
               {report.problems.map(({ line, message }) => (
                 <li key={line}>
-                  Line {line}: {message}
+                  {t("Line {line}: {message}", {
+                    line,
+                    message: tApi(message),
+                  })}
                 </li>
               ))}
             </ul>
@@ -104,8 +116,10 @@ export function ImportCustomers({
             type="button"
           >
             {report.created === 0
-              ? "Nothing to import"
-              : `Import ${report.created} customer(s)`}
+              ? t("Nothing to import")
+              : t("Import {count} customer|Import {count} customers", {
+                  count: report.created,
+                })}
           </button>
         </div>
       ) : null}
@@ -117,7 +131,7 @@ function Count({ label, value }: { label: string; value: number }) {
   return (
     <div>
       <dt className="text-xs font-medium text-slate-600">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">
+      <dd className="break-words mt-1 text-2xl font-semibold tracking-tight text-slate-950">
         {value}
       </dd>
     </div>

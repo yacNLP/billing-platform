@@ -17,9 +17,7 @@ test("an admin suspends and resumes a subscription", async ({
   await signIn(page, email, `/subscriptions/${id}`);
 
   await page.getByRole("button", { exact: true, name: "Suspend" }).click();
-  await page
-    .getByLabel("Service suspended on")
-    .fill(inputValue(daysAgo(3)));
+  await page.getByLabel("Service suspended on").fill(inputValue(daysAgo(3)));
   await page.getByRole("button", { name: "Preview consequences" }).click();
   const consequences = page.getByRole("group", { name: "Consequences" });
   await expect(consequences).toContainText("Kept, due in full");
@@ -28,7 +26,9 @@ test("an admin suspends and resumes a subscription", async ({
   await page.getByRole("button", { name: "Confirm suspension" }).click();
 
   await expect(page.getByText("Suspension recorded.")).toBeVisible();
-  await expect(page.getByText("SUSPENDED", { exact: true }).first()).toBeVisible();
+  await expect(
+    page.getByText("SUSPENDED", { exact: true }).first(),
+  ).toBeVisible();
   await expect(page.getByLabel("Suspensions")).toContainText(
     "Customer asked for a break",
   );
@@ -56,21 +56,17 @@ test("an invoice of a suspended period needs a decision", async ({
   await page.getByRole("button", { name: "Start with a dry run" }).click();
   const dryRun = page.getByRole("group", { name: "Dry run" });
   await expect(dryRun).toContainText(`Subscription #${id}`);
-  await expect(dryRun).toContainText("1 invoice(s) for a total of 10.00 EUR");
+  await expect(dryRun).toContainText("1 invoice for a total of 10.00 EUR");
   await dryRun.getByRole("button", { name: "Confirm run" }).click();
-  await expect(
-    page.getByText("Job completed."),
-  ).toBeVisible();
+  await expect(page.getByText("Job completed.")).toBeVisible();
 
   await page.goto(`/subscriptions/${id}`);
   await page.getByRole("button", { exact: true, name: "Suspend" }).click();
-  await page
-    .getByLabel("Service suspended on")
-    .fill(inputValue(daysAgo(6)));
+  await page.getByLabel("Service suspended on").fill(inputValue(daysAgo(6)));
   await page.getByRole("button", { name: "Preview consequences" }).click();
-  await expect(
-    page.getByRole("group", { name: "Consequences" }),
-  ).toContainText("To regularize");
+  await expect(page.getByRole("group", { name: "Consequences" })).toContainText(
+    "To regularize",
+  );
   await page.getByRole("button", { name: "Confirm suspension" }).click();
   await expect(page.getByText("Suspension recorded.")).toBeVisible();
 
@@ -110,7 +106,10 @@ test("replacing a suspended subscription has to be confirmed", async ({
   await expect(page.getByText("Suspension recorded.")).toBeVisible();
 
   await page.goto("/subscriptions");
-  await page.getByRole("button", { name: "Create subscription" }).first().click();
+  await page
+    .getByRole("button", { name: "Create subscription" })
+    .first()
+    .click();
   await pick(page, "Customer *", customer.email);
   await pick(page, "Product *", product.name);
   await pick(page, "Plan *", plan.code);

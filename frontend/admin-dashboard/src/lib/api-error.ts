@@ -1,7 +1,7 @@
-/** The message sent by the API, or the fallback when there is none to show. */
-export function getErrorMessage(error: unknown, fallback: string): string {
+/** The messages sent by the API, or none when there is nothing to show. */
+export function getApiMessages(error: unknown): string[] {
   if (typeof error !== "object" || error === null) {
-    return fallback;
+    return [];
   }
 
   if (
@@ -13,20 +13,16 @@ export function getErrorMessage(error: unknown, fallback: string): string {
     const { message } = error.data;
 
     // One message for each invalid field.
-    if (Array.isArray(message) && message.length > 0) {
-      return message.join(". ");
+    if (Array.isArray(message)) {
+      return message.map(String);
     }
 
     if (typeof message === "string") {
-      return message;
+      return [message];
     }
   }
 
-  if ("error" in error && typeof error.error === "string") {
-    return error.error;
-  }
-
-  return fallback;
+  return [];
 }
 
 /** True when what was confirmed changed in the meantime, or is not possible. */

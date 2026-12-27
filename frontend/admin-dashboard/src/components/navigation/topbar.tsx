@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { useI18n } from "@/i18n/i18n";
 import { useGetAccountQuery } from "@/features/account/account-api";
 import { LogoutButton } from "@/features/auth/components/logout-button";
 import { getNavigationItemByPath } from "@/lib/navigation";
@@ -10,9 +11,10 @@ import { selectAuthSession } from "@/features/auth/selectors";
 import { useAppSelector } from "@/store/hooks";
 
 export function Topbar() {
+  const { t } = useI18n();
   const pathname = usePathname();
   const currentItem = getNavigationItemByPath(pathname);
-  const sectionTitle = currentItem?.label ?? "Admin";
+  const sectionTitle = t(currentItem?.label ?? "Admin");
   const session = useAppSelector(selectAuthSession);
   const { data: account } = useGetAccountQuery();
 
@@ -21,7 +23,7 @@ export function Topbar() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--color-accent)]">
-            Current section
+            {t("Current section")}
           </p>
           {/* Derive the title from navigation config so the shell stays consistent. */}
           <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
@@ -32,15 +34,15 @@ export function Topbar() {
         <div className="flex flex-wrap items-center gap-3">
           {session ? (
             <Link
-              aria-label="My account"
+              aria-label={t("My account")}
               className="max-w-72 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 transition hover:border-slate-300"
               href="/account"
             >
               <p className="truncate text-xs font-medium text-[var(--color-text-subtle)]">
-                {account?.workspace.name ?? "Workspace"} · {session.role}
+                {account?.workspace.name ?? t("Workspace")} · {t(session.role)}
               </p>
               <p className="truncate text-sm font-semibold text-slate-950">
-                {account?.name ?? account?.email ?? "My account"}
+                {account?.name ?? account?.email ?? t("My account")}
               </p>
             </Link>
           ) : null}

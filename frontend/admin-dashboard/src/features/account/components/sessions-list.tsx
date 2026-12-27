@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import { useToast } from "@/components/admin/toast-provider";
 import {
   useGetSessionsQuery,
@@ -9,13 +10,13 @@ import {
   useRevokeSessionMutation,
 } from "@/features/account/account-api";
 import { describeBrowser } from "@/features/account/browser-name";
-import { getErrorMessage } from "@/lib/api-error";
-import { formatDateTime } from "@/lib/formatters";
 
 const BUTTON_CLASS_NAME =
   "w-fit rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-60";
 
 export function SessionsList() {
+  const i18n = useI18n();
+  const { formatDateTime, getErrorMessage, t } = i18n;
   const { data: sessions, isError } = useGetSessionsQuery();
   const [revoke, { isLoading: isRevoking }] = useRevokeSessionMutation();
   const [revokeOthers, { isLoading: isRevokingOthers }] =
@@ -29,7 +30,10 @@ export function SessionsList() {
       await action();
       showToast(message);
     } catch (error) {
-      showToast(getErrorMessage(error, "Unable to close the session."), "error");
+      showToast(
+        getErrorMessage(error, t("Unable to close the session.")),
+        "error",
+      );
     } finally {
       setIsConfirming(false);
     }
@@ -37,12 +41,14 @@ export function SessionsList() {
 
   if (isError) {
     return (
-      <p className="text-sm text-red-700">Unable to load the sessions.</p>
+      <p className="text-sm text-red-700">
+        {t("Unable to load the sessions.")}
+      </p>
     );
   }
 
   if (!sessions) {
-    return <p className="text-sm text-slate-600">Loading sessions...</p>;
+    return <p className="text-sm text-slate-600">{t("Loading sessions...")}</p>;
   }
 
   return (
@@ -55,12 +61,14 @@ export function SessionsList() {
           >
             <div>
               <p className="text-sm font-semibold text-slate-950">
-                {describeBrowser(userAgent)}
+                {describeBrowser(userAgent, i18n)}
               </p>
               <p className="text-sm text-slate-600">
                 {isCurrent
-                  ? "This browser"
-                  : `Last used ${formatDateTime(lastUsedAt)}`}
+                  ? t("This browser")
+                  : t("Last used {lastUsedAt}", {
+                      lastUsedAt: formatDateTime(lastUsedAt),
+                    })}
               </p>
             </div>
             {isCurrent ? null : (
@@ -68,11 +76,11 @@ export function SessionsList() {
                 className={BUTTON_CLASS_NAME}
                 disabled={isBusy}
                 onClick={() =>
-                  run(() => revoke(id).unwrap(), "Session closed.")
+                  run(() => revoke(id).unwrap(), t("Session closed."))
                 }
                 type="button"
               >
-                Close
+                {t("Close")}
               </button>
             )}
           </li>
@@ -82,24 +90,24 @@ export function SessionsList() {
       {sessions.length < 2 ? null : isConfirming ? (
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm text-slate-700">
-            Sign out everywhere except on this browser?
+            {t("Sign out everywhere except on this browser?")}
           </p>
           <button
             className={BUTTON_CLASS_NAME}
             disabled={isBusy}
             onClick={() =>
-              run(() => revokeOthers().unwrap(), "Other sessions closed.")
+              run(() => revokeOthers().unwrap(), t("Other sessions closed."))
             }
             type="button"
           >
-            Confirm
+            {t("Confirm")}
           </button>
           <button
             className="rounded-xl border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
             onClick={() => setIsConfirming(false)}
             type="button"
           >
-            Cancel
+            {t("Cancel")}
           </button>
         </div>
       ) : (
@@ -108,7 +116,7 @@ export function SessionsList() {
           onClick={() => setIsConfirming(true)}
           type="button"
         >
-          Close all other sessions
+          {t("Close all other sessions")}
         </button>
       )}
     </div>

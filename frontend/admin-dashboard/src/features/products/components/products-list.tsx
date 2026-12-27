@@ -2,18 +2,14 @@
 
 import Link from "next/link";
 import { FormEvent, ReactNode, useState } from "react";
-import {
-  usePathname,
-  useRouter,
-  useSearchParams,
-} from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { useI18n } from "@/i18n/i18n";
 import { PageHeader } from "@/components/admin/page-header";
 import { PaginationControls } from "@/components/admin/pagination-controls";
 import { StatePanel } from "@/components/admin/state-panel";
 import { useGetProductsQuery } from "@/features/products/products-api";
 import type { ProductsQueryParams } from "@/features/products/types";
-import { formatDate } from "@/lib/formatters";
 import { pageSizeOptions } from "@/lib/pagination";
 import { parsePositiveInteger } from "@/lib/query-params";
 
@@ -48,6 +44,7 @@ function hasActiveFilters(queryParams: ProductsQueryParams): boolean {
 }
 
 export function ProductsList({ action }: ProductsListProps) {
+  const { formatDate, t } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -125,9 +122,9 @@ export function ProductsList({ action }: ProductsListProps) {
   if (isLoading) {
     return (
       <StatePanel
-        eyebrow="Products"
-        title="Products"
-        message="Loading products..."
+        eyebrow={t("Products")}
+        title={t("Products")}
+        message={t("Loading products...")}
       />
     );
   }
@@ -135,9 +132,9 @@ export function ProductsList({ action }: ProductsListProps) {
   if (error) {
     return (
       <StatePanel
-        eyebrow="Products"
-        title="Products"
-        message="Unable to load products."
+        eyebrow={t("Products")}
+        title={t("Products")}
+        message={t("Unable to load products.")}
       />
     );
   }
@@ -154,28 +151,28 @@ export function ProductsList({ action }: ProductsListProps) {
   ].filter(Boolean).length;
   const filterSummaryItems = [
     {
-      label: "Search",
-      value: queryParams.q || "Any product",
+      label: t("Search"),
+      value: queryParams.q || t("Any product"),
     },
     {
-      label: "Status",
+      label: t("Status"),
       value:
         queryParams.isActive === "true"
-          ? "Active"
+          ? t("Active")
           : queryParams.isActive === "false"
-            ? "Inactive"
-            : "All statuses",
+            ? t("Inactive")
+            : t("All statuses"),
     },
     {
-      label: "Sort",
-      value: queryParams.sortBy ?? "Default",
+      label: t("Sort"),
+      value: queryParams.sortBy ?? t("Default"),
     },
     {
-      label: "Order",
-      value: queryParams.order ?? "Default",
+      label: t("Order"),
+      value: queryParams.order ?? t("Default"),
     },
     {
-      label: "Page size",
+      label: t("Page size"),
       value: `${queryParams.pageSize ?? 20} / page`,
     },
   ];
@@ -184,9 +181,9 @@ export function ProductsList({ action }: ProductsListProps) {
     return (
       <StatePanel
         action={action}
-        eyebrow="Products"
-        title="Products"
-        message="No products found yet."
+        eyebrow={t("Products")}
+        title={t("Products")}
+        message={t("No products found yet.")}
       />
     );
   }
@@ -196,13 +193,17 @@ export function ProductsList({ action }: ProductsListProps) {
       <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <PageHeader
           action={action}
-          eyebrow="Products"
-          title="Listing"
-          description="Paginated product listing with backend search, status filters, and URL state."
+          eyebrow={t("Products")}
+          title={t("Listing")}
+          description={t(
+            "Paginated product listing with backend search, status filters, and URL state.",
+          )}
         />
 
         {isFetching ? (
-          <p className="mt-6 text-sm text-slate-500">Refreshing products...</p>
+          <p className="mt-6 text-sm text-slate-600">
+            {t("Refreshing products...")}
+          </p>
         ) : null}
 
         <section className="mt-6 overflow-hidden rounded-[1.25rem] border border-[var(--color-border)] bg-white shadow-[0_14px_38px_rgba(15,23,42,0.04)]">
@@ -210,17 +211,17 @@ export function ProductsList({ action }: ProductsListProps) {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <p className="text-sm font-semibold text-slate-950">
-                  Product filters
+                  {t("Product filters")}
                 </p>
                 <span className="hidden h-4 w-px bg-[var(--color-border)] sm:inline-block" />
                 {activeFilterCount > 0 ? (
                   <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-accent)]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-accent)]" />
-                    {activeFilterCount} active
+                    {t("{activeFilterCount} active", { activeFilterCount })}
                   </span>
                 ) : (
-                  <span className="text-xs font-medium text-slate-500">
-                    No active filters
+                  <span className="text-xs font-medium text-slate-600">
+                    {t("No active filters")}
                   </span>
                 )}
               </div>
@@ -236,7 +237,7 @@ export function ProductsList({ action }: ProductsListProps) {
                     ) : null}
                     <span>
                       <span className="font-medium text-slate-800">
-                        {item.label}:
+                        {t("{label}:", { label: item.label })}
                       </span>{" "}
                       {item.value}
                     </span>
@@ -250,131 +251,134 @@ export function ProductsList({ action }: ProductsListProps) {
               onClick={() => setAreFiltersOpen((value) => !value)}
               type="button"
             >
-              {areFiltersOpen ? "Hide filters" : "Adjust filters"}
+              {areFiltersOpen ? t("Hide filters") : t("Adjust filters")}
             </button>
           </div>
 
           {areFiltersOpen ? (
             <form
               key={searchParams.toString()}
-              className="grid gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-3"
+              className="grid grid-cols-1 gap-3 border-t border-[var(--color-border)] bg-[var(--color-surface-subtle)] px-5 py-4 md:grid-cols-2 xl:grid-cols-3"
               onSubmit={handleFiltersSubmit}
             >
-          <div className="space-y-2 xl:col-span-2">
-            <label
-              className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="filter-product-search"
-            >
-              Search
-            </label>
-            <input
-              className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-              defaultValue={queryParams.q ?? ""}
-              id="filter-product-search"
-              name="q"
-              placeholder="Product name"
-              type="search"
-            />
-          </div>
+              <div className="space-y-2 xl:col-span-2">
+                <label
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
+                  htmlFor="filter-product-search"
+                >
+                  {t("Search")}
+                </label>
+                <input
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
+                  defaultValue={queryParams.q ?? ""}
+                  id="filter-product-search"
+                  name="q"
+                  placeholder={t("Product name")}
+                  type="search"
+                />
+              </div>
 
-          <div className="space-y-2">
-            <label
-              className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="filter-product-status"
-            >
-              Status
-            </label>
-            <select
-              className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-              defaultValue={queryParams.isActive ?? ""}
-              id="filter-product-status"
-              name="isActive"
-            >
-              <option value="">All statuses</option>
-              <option value="true">Active</option>
-              <option value="false">Inactive</option>
-            </select>
-          </div>
+              <div className="space-y-2">
+                <label
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
+                  htmlFor="filter-product-status"
+                >
+                  {t("Status")}
+                </label>
+                <select
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
+                  defaultValue={queryParams.isActive ?? ""}
+                  id="filter-product-status"
+                  name="isActive"
+                >
+                  <option value="">{t("All statuses")}</option>
+                  <option value="true">{t("Active")}</option>
+                  <option value="false">{t("Inactive")}</option>
+                </select>
+              </div>
 
-          <div className="space-y-2">
-            <label
-              className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="filter-product-sort-by"
-            >
-              Sort by
-            </label>
-            <select
-              className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-              defaultValue={queryParams.sortBy ?? ""}
-              id="filter-product-sort-by"
-              name="sortBy"
-            >
-              <option value="">Default</option>
-              <option value="name">Name</option>
-              <option value="createdAt">Created date</option>
-              <option value="updatedAt">Updated date</option>
-            </select>
-          </div>
+              <div className="space-y-2">
+                <label
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
+                  htmlFor="filter-product-sort-by"
+                >
+                  {t("Sort by")}
+                </label>
+                <select
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
+                  defaultValue={queryParams.sortBy ?? ""}
+                  id="filter-product-sort-by"
+                  name="sortBy"
+                >
+                  <option value="">{t("Default")}</option>
+                  <option value="name">{t("Name")}</option>
+                  <option value="createdAt">{t("Created date")}</option>
+                  <option value="updatedAt">{t("Updated date")}</option>
+                </select>
+              </div>
 
-          <div className="space-y-2">
-            <label
-              className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="filter-product-order"
-            >
-              Order
-            </label>
-            <select
-              className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-              defaultValue={queryParams.order ?? ""}
-              id="filter-product-order"
-              name="order"
-            >
-              <option value="">Default</option>
-              <option value="asc">Ascending</option>
-              <option value="desc">Descending</option>
-            </select>
-          </div>
+              <div className="space-y-2">
+                <label
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
+                  htmlFor="filter-product-order"
+                >
+                  {t("Order")}
+                </label>
+                <select
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
+                  defaultValue={queryParams.order ?? ""}
+                  id="filter-product-order"
+                  name="order"
+                >
+                  <option value="">{t("Default")}</option>
+                  <option value="asc">{t("Ascending")}</option>
+                  <option value="desc">{t("Descending")}</option>
+                </select>
+              </div>
 
-          <div className="space-y-2">
-            <label
-              className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500"
-              htmlFor="filter-product-page-size"
-            >
-              Page size
-            </label>
-            <select
-              className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
-              defaultValue={String(queryParams.pageSize ?? 20)}
-              id="filter-product-page-size"
-              name="pageSize"
-            >
-              {pageSizeOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option} / page
-                </option>
-              ))}
-            </select>
-          </div>
+              <div className="space-y-2">
+                <label
+                  className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600"
+                  htmlFor="filter-product-page-size"
+                >
+                  {t("Page size")}
+                </label>
+                <select
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-white px-3 py-2.5 text-sm text-slate-950 outline-none transition focus:border-[var(--color-accent)]"
+                  defaultValue={String(queryParams.pageSize ?? 20)}
+                  id="filter-product-page-size"
+                  name="pageSize"
+                >
+                  {pageSizeOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {t("{count} / page", { count: option })}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          <div className="flex flex-wrap items-center gap-3 md:col-span-2 xl:col-span-3">
-            <button
-              className="rounded-xl bg-[var(--color-accent)] px-3.5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_rgba(79,70,229,0.18)] transition hover:bg-[var(--color-accent-hover)]"
-              type="submit"
-            >
-              Apply filters
-            </button>
-            <button
-              className="rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
-              onClick={handleResetFilters}
-              type="button"
-            >
-              Reset
-            </button>
-            <p className="text-sm text-slate-500">
-              {data?.total ?? 0} products found. Page {data?.page ?? 1} of{" "}
-              {data?.totalPages || 1}.
-            </p>
-          </div>
+              <div className="flex flex-wrap items-center gap-3 md:col-span-2 xl:col-span-3">
+                <button
+                  className="rounded-xl bg-[var(--color-accent)] px-3.5 py-2.5 text-sm font-semibold text-white shadow-[0_10px_22px_rgba(79,70,229,0.18)] transition hover:bg-[var(--color-accent-hover)]"
+                  type="submit"
+                >
+                  {t("Apply filters")}
+                </button>
+                <button
+                  className="rounded-xl border border-[var(--color-border)] bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+                  onClick={handleResetFilters}
+                  type="button"
+                >
+                  {t("Reset")}
+                </button>
+                <p className="text-sm text-slate-600">
+                  {t("{total} products found. Page {page} of {totalPages}.", {
+                    total: data?.total ?? 0,
+                    page: data?.page ?? 1,
+                    totalPages: data?.totalPages || 1,
+                  })}
+                </p>
+              </div>
             </form>
           ) : null}
         </section>
@@ -382,86 +386,86 @@ export function ProductsList({ action }: ProductsListProps) {
         {isEmptyCurrentPage ? (
           <p className="mt-8 rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4 text-sm text-slate-600">
             {hasFilters
-              ? "No products match the current filters."
-              : "No products on this page."}
+              ? t("No products match the current filters.")
+              : t("No products on this page.")}
           </p>
         ) : null}
 
         <div className="mt-8 overflow-hidden rounded-[1.5rem] border border-[var(--color-border)] bg-white">
-          <div className="hidden gap-4 grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.7fr)_minmax(0,0.8fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 xl:grid">
-            <span>Product</span>
-            <span>Description</span>
-            <span>Status</span>
-            <span>Plans</span>
-            <span>Created</span>
-            <span className="text-right">Action</span>
+          <div className="hidden gap-4 grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.7fr)_minmax(0,0.8fr)_110px] border-b border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-slate-600 xl:grid">
+            <span>{t("Product")}</span>
+            <span>{t("Description")}</span>
+            <span>{t("Status")}</span>
+            <span>{t("Plans")}</span>
+            <span>{t("Created")}</span>
+            <span className="text-right">{t("Action")}</span>
           </div>
 
           <ul className="divide-y divide-[var(--color-border)]">
-          {products.map((product) => {
-            const linkedPlansCount = product._count.plans;
-            const descriptionLabel =
-              product.description || "No description provided.";
+            {products.map((product) => {
+              const linkedPlansCount = product._count.plans;
+              const descriptionLabel =
+                product.description || t("No description provided.");
 
-            return (
-            <li
-              className="bg-white px-5 py-4 transition hover:bg-slate-50/80"
-              key={product.id}
-            >
-              <div className="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.7fr)_minmax(0,0.8fr)_110px] xl:items-center">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-950">
-                    {product.name}
-                  </p>
-                  <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">
-                    Product #{product.id}
-                  </p>
-                </div>
+              return (
+                <li
+                  className="bg-white px-5 py-4 transition hover:bg-slate-50/80"
+                  key={product.id}
+                >
+                  <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.7fr)_minmax(0,0.8fr)_110px] xl:items-center">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-950">
+                        {product.name}
+                      </p>
+                      <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-600">
+                        {t("Product #{id}", { id: product.id })}
+                      </p>
+                    </div>
 
-                <div className="min-w-0">
-                  <p className="line-clamp-2 text-sm leading-6 text-slate-600">
-                    {descriptionLabel}
-                  </p>
-                </div>
+                    <div className="min-w-0">
+                      <p className="line-clamp-2 text-sm leading-6 text-slate-600">
+                        {descriptionLabel}
+                      </p>
+                    </div>
 
-                <div>
-                  <span
-                    className={
-                      product.isActive
-                        ? "inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700"
-                        : "inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-sm font-medium text-slate-600"
-                    }
-                  >
-                    {product.isActive ? "Active" : "Inactive"}
-                  </span>
-                </div>
+                    <div>
+                      <span
+                        className={
+                          product.isActive
+                            ? "inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700"
+                            : "inline-flex rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-sm font-medium text-slate-600"
+                        }
+                      >
+                        {product.isActive ? t("Active") : t("Inactive")}
+                      </span>
+                    </div>
 
-                <div>
-                  <p className="text-sm font-medium text-slate-700">
-                    {linkedPlansCount !== undefined
-                      ? linkedPlansCount
-                      : "Loading..."}
-                  </p>
-                </div>
+                    <div>
+                      <p className="text-sm font-medium text-slate-700">
+                        {linkedPlansCount !== undefined
+                          ? linkedPlansCount
+                          : t("Loading...")}
+                      </p>
+                    </div>
 
-                <div>
-                  <p className="text-sm font-medium text-slate-700">
-                    {formatDate(product.createdAt)}
-                  </p>
-                </div>
+                    <div>
+                      <p className="text-sm font-medium text-slate-700">
+                        {formatDate(product.createdAt)}
+                      </p>
+                    </div>
 
-                <div className="flex xl:justify-end">
-                  <Link
-                    className="rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                    href={`/products/${product.id}`}
-                  >
-                    Details
-                  </Link>
-                </div>
-              </div>
-            </li>
-            );
-          })}
+                    <div className="flex xl:justify-end">
+                      <Link
+                        className="rounded-xl border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                        href={`/products/${product.id}`}
+                      >
+                        {t("Details")}
+                      </Link>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </div>
 

@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { FormField, SubmitButton } from "@/components/admin/form-field";
 import { useExport } from "@/features/data-export/use-export";
@@ -15,6 +16,7 @@ type ExportButtonProps = {
 
 /** Asks for the period, then saves the filtered list as a CSV file. */
 export function ExportButton({ filters, table }: ExportButtonProps) {
+  const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -24,13 +26,17 @@ export function ExportButton({ filters, table }: ExportButtonProps) {
         onClick={() => setIsOpen(true)}
         type="button"
       >
-        Export
+        {t("Export")}
       </button>
       <AdminDrawer
-        description="A CSV file for a spreadsheet, with the filters of the list."
+        description={t(
+          "A CSV file for a spreadsheet, with the filters of the list.",
+        )}
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
-        title={table === "invoices" ? "Export invoices" : "Export payments"}
+        title={
+          table === "invoices" ? t("Export invoices") : t("Export payments")
+        }
       >
         <ExportForm
           filters={filters}
@@ -47,6 +53,7 @@ function ExportForm({
   onSaved,
   table,
 }: ExportButtonProps & { onSaved: () => void }) {
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const { isLoading, save } = useExport();
   const [from, setFrom] = useState("");
@@ -73,24 +80,28 @@ function ExportForm({
       <FormField
         hint={
           table === "invoices"
-            ? "First day of issue. Leave empty to start from the first invoice."
-            : "First day of payment. Leave empty to start from the first payment."
+            ? t(
+                "First day of issue. Leave empty to start from the first invoice.",
+              )
+            : t(
+                "First day of payment. Leave empty to start from the first payment.",
+              )
         }
-        label="From"
+        label={t("From")}
         max={to || undefined}
         onChange={setFrom}
         type="date"
         value={from}
       />
       <FormField
-        label="To"
+        label={t("To")}
         min={from || undefined}
         onChange={setTo}
         type="date"
         value={to}
       />
-      <SubmitButton isLoading={isLoading} loadingLabel="Exporting...">
-        Download the CSV file
+      <SubmitButton isLoading={isLoading} loadingLabel={t("Exporting...")}>
+        {t("Download the CSV file")}
       </SubmitButton>
     </form>
   );

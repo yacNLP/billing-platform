@@ -4,10 +4,12 @@ import type { PropsWithChildren } from "react";
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
+import { useI18n } from "@/i18n/i18n";
 import { selectAuthStatus } from "@/features/auth/selectors";
 import { useAppSelector } from "@/store/hooks";
 
 export function ProtectedRoute({ children }: PropsWithChildren) {
+  const { t } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const status = useAppSelector(selectAuthStatus);
@@ -20,11 +22,11 @@ export function ProtectedRoute({ children }: PropsWithChildren) {
   }, [pathname, router, status]);
 
   if (status === "loading") {
-    return <FullScreenMessage message="Checking session..." />;
+    return <FullScreenMessage message={t("Checking session...")} />;
   }
 
   if (status === "anonymous") {
-    return <FullScreenMessage message="Redirecting to login..." />;
+    return <FullScreenMessage message={t("Redirecting to login...")} />;
   }
 
   return <>{children}</>;

@@ -1,3 +1,7 @@
+"use client";
+
+import { useI18n } from "@/i18n/i18n";
+
 type ConfirmActionPanelProps = {
   title: string;
   message: string;
@@ -27,19 +31,24 @@ const variantClassNames = {
 export function ConfirmActionPanel({
   title,
   message,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   isLoading = false,
   variant = "warning",
   onConfirm,
   onCancel,
 }: ConfirmActionPanelProps) {
+  const { t } = useI18n();
   const classNames = variantClassNames[variant];
 
   return (
-    <section className={`rounded-[1.5rem] border p-4 sm:p-6 ${classNames.panel}`}>
+    <section
+      className={`rounded-[1.5rem] border p-4 sm:p-6 ${classNames.panel}`}
+    >
       <div className="space-y-2">
-        <h3 className={`text-xl font-semibold tracking-tight ${classNames.title}`}>
+        <h3
+          className={`text-xl font-semibold tracking-tight ${classNames.title}`}
+        >
           {title}
         </h3>
         <p className={`text-sm leading-6 ${classNames.message}`}>{message}</p>
@@ -52,7 +61,7 @@ export function ConfirmActionPanel({
           onClick={onConfirm}
           type="button"
         >
-          {isLoading ? "Working..." : confirmLabel}
+          {isLoading ? t("Working...") : confirmLabel}
         </button>
 
         <button
@@ -61,7 +70,7 @@ export function ConfirmActionPanel({
           onClick={onCancel}
           type="button"
         >
-          {cancelLabel}
+          {cancelLabel ?? t("Cancel")}
         </button>
       </div>
     </section>

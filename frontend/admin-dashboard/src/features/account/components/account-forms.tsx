@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import {
   FormError,
   FormField,
@@ -13,7 +14,8 @@ import {
   useChangePasswordMutation,
   useUpdateAccountMutation,
 } from "@/features/account/account-api";
-import type { Account, Locale } from "@/features/account/types";
+import type { Account } from "@/features/account/types";
+import type { Locale } from "@/i18n/locale";
 import { setSession } from "@/features/auth/auth-slice";
 import { buildSessionFromToken } from "@/features/auth/session";
 import { useAppDispatch } from "@/store/hooks";
@@ -24,27 +26,31 @@ type AccountFormProps = {
 };
 
 export function ProfileForm({ account, onSaved }: AccountFormProps) {
+  const { t } = useI18n();
   const [name, setName] = useState(account.name ?? "");
   const [locale, setLocale] = useState<Locale>(account.locale);
   const [updateAccount, { isLoading }] = useUpdateAccountMutation();
   const { errorMessage, handleSubmit } = useFormSubmit(async () => {
     await updateAccount({ name, locale }).unwrap();
-    return "Profile updated.";
+    return t("Profile updated.");
   }, onSaved);
 
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
       <FormField
         autoComplete="name"
-        label="Name"
+        label={t("Name")}
         maxLength={100}
         onChange={setName}
         required
         value={name}
       />
       <div className="space-y-2">
-        <label className="text-sm font-medium text-slate-700" htmlFor="account-locale">
-          Language of the emails you receive
+        <label
+          className="text-sm font-medium text-slate-700"
+          htmlFor="account-locale"
+        >
+          {t("Language of the emails you receive")}
         </label>
         <select
           className="w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-slate-950"
@@ -52,17 +58,18 @@ export function ProfileForm({ account, onSaved }: AccountFormProps) {
           onChange={(event) => setLocale(event.target.value as Locale)}
           value={locale}
         >
-          <option value="fr">Français</option>
-          <option value="en">English</option>
+          <option value="fr">{t("Français")}</option>
+          <option value="en">{t("English")}</option>
         </select>
       </div>
       <FormError message={errorMessage} />
-      <SubmitButton isLoading={isLoading}>Save</SubmitButton>
+      <SubmitButton isLoading={isLoading}>{t("Save")}</SubmitButton>
     </form>
   );
 }
 
 export function PasswordForm({ account, onSaved }: AccountFormProps) {
+  const { t } = useI18n();
   const dispatch = useAppDispatch();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -78,7 +85,7 @@ export function PasswordForm({ account, onSaved }: AccountFormProps) {
       dispatch(setSession(session));
     }
 
-    return "Password changed. Your other sessions are closed.";
+    return t("Password changed. Your other sessions are closed.");
   }, onSaved);
 
   return (
@@ -93,7 +100,7 @@ export function PasswordForm({ account, onSaved }: AccountFormProps) {
       />
       <FormField
         autoComplete="current-password"
-        label="Current password"
+        label={t("Current password")}
         onChange={setCurrentPassword}
         required
         type="password"
@@ -101,8 +108,8 @@ export function PasswordForm({ account, onSaved }: AccountFormProps) {
       />
       <FormField
         autoComplete="new-password"
-        hint="At least 8 characters. Your other sessions will be closed."
-        label="New password"
+        hint={t("At least 8 characters. Your other sessions will be closed.")}
+        label={t("New password")}
         minLength={8}
         onChange={setNewPassword}
         required
@@ -110,26 +117,32 @@ export function PasswordForm({ account, onSaved }: AccountFormProps) {
         value={newPassword}
       />
       <FormError message={errorMessage} />
-      <SubmitButton isLoading={isLoading}>Change password</SubmitButton>
+      <SubmitButton isLoading={isLoading}>{t("Change password")}</SubmitButton>
     </form>
   );
 }
 
 export function EmailForm({ account, onSaved }: AccountFormProps) {
+  const { t } = useI18n();
   const [email, setEmail] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [changeEmail, { isLoading }] = useChangeEmailMutation();
   const { errorMessage, handleSubmit } = useFormSubmit(async () => {
     await changeEmail({ email, currentPassword }).unwrap();
-    return `Open the link sent to ${email.trim()} to finish.`;
+    return t("Open the link sent to {email} to finish.", {
+      email: email.trim(),
+    });
   }, onSaved);
 
   return (
     <form className="space-y-5" onSubmit={handleSubmit}>
       <FormField
         autoComplete="email"
-        hint={`${account.email} is used until you open the link sent to the new address.`}
-        label="New email"
+        hint={t(
+          "{email} is used until you open the link sent to the new address.",
+          { email: account.email },
+        )}
+        label={t("New email")}
         onChange={setEmail}
         required
         type="email"
@@ -137,14 +150,14 @@ export function EmailForm({ account, onSaved }: AccountFormProps) {
       />
       <FormField
         autoComplete="current-password"
-        label="Current password"
+        label={t("Current password")}
         onChange={setCurrentPassword}
         required
         type="password"
         value={currentPassword}
       />
       <FormError message={errorMessage} />
-      <SubmitButton isLoading={isLoading}>Change email</SubmitButton>
+      <SubmitButton isLoading={isLoading}>{t("Change email")}</SubmitButton>
     </form>
   );
 }

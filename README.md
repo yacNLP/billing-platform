@@ -239,6 +239,10 @@ Current protected admin pages:
 - `/admin-jobs`
 - `/team`
 - `/audit-logs`
+- `/settings`
+- `/account`
+
+The dashboard is in French by default, with English available.
 
 ## Explicit Non-Goals For The Current Version
 
@@ -246,7 +250,6 @@ The current version does not include:
 
 - Real Stripe integration
 - Webhooks
-- Email reminders (dunning)
 - Coupons or discounts
 - Electronic invoicing (Factur-X, approved platforms)
 - Automatic refunds: a refund is recorded, the money is given back outside

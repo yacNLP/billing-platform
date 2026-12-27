@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import { AdminDrawer } from "@/components/admin/admin-drawer";
 import { useToast } from "@/components/admin/toast-provider";
 import { selectCanMutateBilling } from "@/features/auth/selectors";
@@ -10,6 +11,7 @@ import { ProductsList } from "@/features/products/components/products-list";
 import { useAppSelector } from "@/store/hooks";
 
 export default function ProductsPage() {
+  const { t } = useI18n();
   const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
   const canMutateBilling = useAppSelector(selectCanMutateBilling);
   const { showToast } = useToast();
@@ -24,7 +26,7 @@ export default function ProductsPage() {
               onClick={() => setIsCreateDrawerOpen(true)}
               type="button"
             >
-              Create product
+              {t("Create product")}
             </button>
           ) : undefined
         }
@@ -32,16 +34,18 @@ export default function ProductsPage() {
 
       {canMutateBilling ? (
         <AdminDrawer
-          description="Add a product with a name, optional description, and active status."
+          description={t(
+            "Add a product with a name, optional description, and active status.",
+          )}
           isOpen={isCreateDrawerOpen}
           onClose={() => setIsCreateDrawerOpen(false)}
-          title="Create product"
+          title={t("Create product")}
         >
           <CreateProductForm
             isEmbedded
             onCreated={() => {
               setIsCreateDrawerOpen(false);
-              showToast("Product created.");
+              showToast(t("Product created."));
             }}
           />
         </AdminDrawer>

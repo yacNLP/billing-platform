@@ -1,6 +1,7 @@
+import type { MessageKey } from "@/i18n/create-i18n";
 import type { RevenueActionType } from "@/features/revenue-actions/types";
 
-export const revenueActionTypeLabels: Record<RevenueActionType, string> = {
+export const revenueActionTypeLabels: Record<RevenueActionType, MessageKey> = {
   OVERDUE_INVOICE: "Overdue invoice",
   INVOICE_REGULARIZATION: "Invoice to regularize",
   SUSPENSION_DECISION: "Suspension decision",

@@ -7,11 +7,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
 
 /** A brand new tenant, so that tests do not depend on shared data. */
-export async function createWorkspace(request: APIRequestContext) {
+export async function createWorkspace(
+  request: APIRequestContext,
+  locale: "en" | "fr" = "en",
+) {
   const suffix = `${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
   const email = `suspension_${suffix}@example.com`;
   const signup = await request.post(`${apiUrl}/auth/signup`, {
-    data: { companyName: "Suspension workspace", email, password },
+    data: { companyName: "Suspension workspace", email, locale, password },
   });
   const { accessToken } = await signup.json();
   const headers = { authorization: `Bearer ${accessToken}` };
@@ -64,14 +67,27 @@ export async function createWorkspace(request: APIRequestContext) {
   return { create, customer, email, get, patch, plan, product, put, subscribe };
 }
 
+/** The accounts of the development data are in French. */
+export async function chooseEnglish(
+  request: APIRequestContext,
+  credentials: { email: string; password: string },
+) {
+  const login = await request.post(`${apiUrl}/auth/login`, {
+    data: credentials,
+  });
+  const { accessToken } = await login.json();
+  const response = await request.patch(`${apiUrl}/account`, {
+    data: { locale: "en" },
+    headers: { authorization: `Bearer ${accessToken}` },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+}
+
 /** Searches in a field that looks the records up on the server, and picks one. */
 export async function pick(page: Page, label: string, text: string) {
   const field = page.getByRole("combobox", { name: label });
   await field.fill(text);
-  await page
-    .getByRole("listbox")
-    .getByRole("option", { name: text })
-    .click();
+  await page.getByRole("listbox").getByRole("option", { name: text }).click();
   await expect(page.getByRole("listbox")).toHaveCount(0);
   expect(await field.inputValue()).toContain(text);
 }

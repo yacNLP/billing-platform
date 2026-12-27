@@ -1,6 +1,7 @@
+import type { MessageKey } from "@/i18n/create-i18n";
 import type { AuditLogAction } from "@/features/audit-logs/types";
 
-export const auditLogActionLabels: Record<AuditLogAction, string> = {
+export const auditLogActionLabels: Record<AuditLogAction, MessageKey> = {
   "customer.created": "Customer created",
   "customer.updated": "Customer updated",
   "customer.deleted": "Customer deleted",

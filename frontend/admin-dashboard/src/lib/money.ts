@@ -4,7 +4,7 @@ const WITHOUT_SUBUNIT = new Set(
 );
 const WITH_THREE_DIGITS = new Set("BHD IQD JOD KWD LYD OMR TND".split(" "));
 
-function minorUnitDigits(currency: string): number {
+export function minorUnitDigits(currency: string): number {
   if (WITHOUT_SUBUNIT.has(currency)) {
     return 0;
   }
@@ -17,10 +17,6 @@ export function toAmountInput(minorUnits: number, currency: string): string {
   const digits = minorUnitDigits(currency);
 
   return (minorUnits / 10 ** digits).toFixed(digits);
-}
-
-export function formatMoney(minorUnits: number, currency: string): string {
-  return `${toAmountInput(minorUnits, currency)} ${currency}`;
 }
 
 /** Null when it is not a positive amount that the currency can represent. */

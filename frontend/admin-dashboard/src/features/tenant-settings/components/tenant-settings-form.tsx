@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import { CheckboxField } from "@/components/admin/form-field";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatePanel } from "@/components/admin/state-panel";
@@ -23,7 +24,6 @@ import type {
   UpdateTenantSettingsRequest,
 } from "@/features/tenant-settings/types";
 import { useAppSelector } from "@/store/hooks";
-import { getErrorMessage } from "@/lib/api-error";
 
 function optionalValue(value: string): string | undefined {
   const trimmed = value.trim();
@@ -93,6 +93,7 @@ function toPayload(formState: UpdateTenantSettingsRequest) {
 }
 
 export function TenantSettingsForm() {
+  const { getErrorMessage, t } = useI18n();
   const session = useAppSelector(selectAuthSession);
   const { showToast } = useToast();
   const { data, error, isLoading } = useGetTenantSettingsQuery();
@@ -101,9 +102,8 @@ export function TenantSettingsForm() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
-  const [formState, setFormState] = useState<UpdateTenantSettingsRequest | null>(
-    null,
-  );
+  const [formState, setFormState] =
+    useState<UpdateTenantSettingsRequest | null>(null);
 
   const isReadOnly = session?.role !== "ADMIN";
   const canEdit = !isReadOnly;
@@ -137,17 +137,17 @@ export function TenantSettingsForm() {
     const payload = toPayload(settings);
 
     if (!payload.companyName) {
-      setErrorMessage("Company name is required.");
+      setErrorMessage(t("Company name is required."));
       return;
     }
 
     if (!payload.billingEmail) {
-      setErrorMessage("Billing email is required.");
+      setErrorMessage(t("Billing email is required."));
       return;
     }
 
     if (!/^[A-Z]{3}$/.test(payload.defaultCurrency)) {
-      setErrorMessage("Default currency must use exactly 3 letters.");
+      setErrorMessage(t("Default currency must use exactly 3 letters."));
       return;
     }
 
@@ -156,7 +156,7 @@ export function TenantSettingsForm() {
       payload.paymentTerms < 0 ||
       payload.paymentTerms > 120
     ) {
-      setErrorMessage("Payment terms must be between 0 and 120 days.");
+      setErrorMessage(t("Payment terms must be between 0 and 120 days."));
       return;
     }
 
@@ -166,7 +166,9 @@ export function TenantSettingsForm() {
       payload.suspensionDecisionDays > 365
     ) {
       setErrorMessage(
-        "The delay before a suspension decision must be between 1 and 365 days.",
+        t(
+          "The delay before a suspension decision must be between 1 and 365 days.",
+        ),
       );
       return;
     }
@@ -175,14 +177,14 @@ export function TenantSettingsForm() {
       const updated = await updateTenantSettings(payload).unwrap();
       setFormState(toFormState(updated));
       setIsEditing(false);
-      setSuccessMessage("Settings saved.");
-      showToast("Settings saved.");
+      setSuccessMessage(t("Settings saved."));
+      showToast(t("Settings saved."));
     } catch (error) {
       setSuccessMessage(null);
       setErrorMessage(
-        getErrorMessage(error, "Unable to save tenant settings."),
+        getErrorMessage(error, t("Unable to save tenant settings.")),
       );
-      showToast("Unable to save tenant settings.", "error");
+      showToast(t("Unable to save tenant settings."), "error");
     }
   }
 
@@ -203,9 +205,9 @@ export function TenantSettingsForm() {
   if (isLoading) {
     return (
       <StatePanel
-        eyebrow="Settings"
-        title="Tenant settings"
-        message="Loading tenant billing settings..."
+        eyebrow={t("Settings")}
+        title={t("Tenant settings")}
+        message={t("Loading tenant billing settings...")}
       />
     );
   }
@@ -213,9 +215,9 @@ export function TenantSettingsForm() {
   if (error) {
     return (
       <StatePanel
-        eyebrow="Settings"
-        title="Tenant settings"
-        message="Unable to load tenant billing settings."
+        eyebrow={t("Settings")}
+        title={t("Tenant settings")}
+        message={t("Unable to load tenant billing settings.")}
       />
     );
   }
@@ -223,9 +225,9 @@ export function TenantSettingsForm() {
   if (!settings) {
     return (
       <StatePanel
-        eyebrow="Settings"
-        title="Tenant settings"
-        message="No tenant billing settings found."
+        eyebrow={t("Settings")}
+        title={t("Tenant settings")}
+        message={t("No tenant billing settings found.")}
       />
     );
   }
@@ -234,15 +236,18 @@ export function TenantSettingsForm() {
     <main className="space-y-6 pb-8 pt-2">
       <section className="w-full rounded-[2rem] border border-[var(--color-border)] bg-white/90 p-5 sm:p-8 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur">
         <PageHeader
-          eyebrow="Settings"
-          title="Tenant settings"
-          description="Manage the company information used for billing documents and invoice defaults."
+          eyebrow={t("Settings")}
+          title={t("Tenant settings")}
+          description={t(
+            "Manage the company information used for billing documents and invoice defaults.",
+          )}
         />
 
         {isReadOnly ? (
           <p className="mt-6 rounded-[1.25rem] border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
-            Your role is read-only. You can review billing settings, but only an
-            admin can save changes.
+            {t(
+              "Your role is read-only. You can review billing settings, but only an admin can save changes.",
+            )}
           </p>
         ) : null}
 
@@ -250,8 +255,8 @@ export function TenantSettingsForm() {
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-[1.25rem] border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-4 py-3">
             <p className="text-sm text-slate-600">
               {isEditing
-                ? "You are editing tenant billing settings."
-                : "Settings are read-only until you choose Edit settings."}
+                ? t("You are editing tenant billing settings.")
+                : t("Settings are read-only until you choose Edit settings.")}
             </p>
             {!isEditing ? (
               <button
@@ -259,7 +264,7 @@ export function TenantSettingsForm() {
                 onClick={handleEdit}
                 type="button"
               >
-                Edit settings
+                {t("Edit settings")}
               </button>
             ) : null}
           </div>
@@ -267,20 +272,24 @@ export function TenantSettingsForm() {
 
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           <SettingsSection
-            description="Public company identity shown on billing documents."
-            title="Company identity"
+            description={t(
+              "Public company identity shown on billing documents.",
+            )}
+            title={t("Company identity")}
           >
-            <Field label="Company name" required>
+            <Field label={t("Company name")} required>
               <input
                 className={inputClassName}
                 disabled={isFormDisabled}
-                onChange={(event) => updateField("companyName", event.target.value)}
+                onChange={(event) =>
+                  updateField("companyName", event.target.value)
+                }
                 required
                 type="text"
                 value={settings.companyName}
               />
             </Field>
-            <Field label="Logo URL">
+            <Field label={t("Logo URL")}>
               <input
                 className={inputClassName}
                 disabled={isFormDisabled}
@@ -290,18 +299,20 @@ export function TenantSettingsForm() {
                 value={settings.logoUrl ?? ""}
               />
             </Field>
-            <Field label="Legal form">
+            <Field label={t("Legal form")}>
               <input
                 className={inputClassName}
                 disabled={isFormDisabled}
                 maxLength={100}
-                onChange={(event) => updateField("legalForm", event.target.value)}
-                placeholder="SAS, SARL, EI..."
+                onChange={(event) =>
+                  updateField("legalForm", event.target.value)
+                }
+                placeholder={t("SAS, SARL, EI...")}
                 type="text"
                 value={settings.legalForm ?? ""}
               />
             </Field>
-            <Field label="Share capital">
+            <Field label={t("Share capital")}>
               <input
                 className={inputClassName}
                 disabled={isFormDisabled}
@@ -324,7 +335,7 @@ export function TenantSettingsForm() {
                 value={settings.siren ?? ""}
               />
             </Field>
-            <Field label="Trade register (RCS)">
+            <Field label={t("Trade register (RCS)")}>
               <input
                 className={inputClassName}
                 disabled={isFormDisabled}
@@ -339,20 +350,22 @@ export function TenantSettingsForm() {
           </SettingsSection>
 
           <SettingsSection
-            description="Contact details used for billing communication."
-            title="Billing contact"
+            description={t("Contact details used for billing communication.")}
+            title={t("Billing contact")}
           >
-            <Field label="Billing email" required>
+            <Field label={t("Billing email")} required>
               <input
                 className={inputClassName}
                 disabled={isFormDisabled}
-                onChange={(event) => updateField("billingEmail", event.target.value)}
+                onChange={(event) =>
+                  updateField("billingEmail", event.target.value)
+                }
                 required
                 type="email"
                 value={settings.billingEmail}
               />
             </Field>
-            <Field label="Phone">
+            <Field label={t("Phone")}>
               <input
                 className={inputClassName}
                 disabled={isFormDisabled}
@@ -364,28 +377,34 @@ export function TenantSettingsForm() {
           </SettingsSection>
 
           <SettingsSection
-            description="Company billing address printed on future invoice PDFs."
-            title="Address"
+            description={t(
+              "Company billing address printed on future invoice PDFs.",
+            )}
+            title={t("Address")}
           >
-            <Field label="Address line 1">
+            <Field label={t("Address line 1")}>
               <input
                 className={inputClassName}
                 disabled={isFormDisabled}
-                onChange={(event) => updateField("addressLine1", event.target.value)}
+                onChange={(event) =>
+                  updateField("addressLine1", event.target.value)
+                }
                 type="text"
                 value={settings.addressLine1}
               />
             </Field>
-            <Field label="Address line 2">
+            <Field label={t("Address line 2")}>
               <input
                 className={inputClassName}
                 disabled={isFormDisabled}
-                onChange={(event) => updateField("addressLine2", event.target.value)}
+                onChange={(event) =>
+                  updateField("addressLine2", event.target.value)
+                }
                 type="text"
                 value={settings.addressLine2 ?? ""}
               />
             </Field>
-            <Field label="City">
+            <Field label={t("City")}>
               <input
                 className={inputClassName}
                 disabled={isFormDisabled}
@@ -394,16 +413,18 @@ export function TenantSettingsForm() {
                 value={settings.city}
               />
             </Field>
-            <Field label="Postal code">
+            <Field label={t("Postal code")}>
               <input
                 className={inputClassName}
                 disabled={isFormDisabled}
-                onChange={(event) => updateField("postalCode", event.target.value)}
+                onChange={(event) =>
+                  updateField("postalCode", event.target.value)
+                }
                 type="text"
                 value={settings.postalCode}
               />
             </Field>
-            <Field label="Country">
+            <Field label={t("Country")}>
               <input
                 className={inputClassName}
                 disabled={isFormDisabled}
@@ -415,10 +436,12 @@ export function TenantSettingsForm() {
           </SettingsSection>
 
           <SettingsSection
-            description="How your invoices mention the VAT. The invoices already issued do not change."
-            title="Tax information"
+            description={t(
+              "How your invoices mention the VAT. The invoices already issued do not change.",
+            )}
+            title={t("Tax information")}
           >
-            <Field label="VAT">
+            <Field label={t("VAT")}>
               <select
                 className={inputClassName}
                 disabled={isFormDisabled}
@@ -431,26 +454,33 @@ export function TenantSettingsForm() {
                 value={settings.vatRegime ?? ""}
               >
                 {data?.vatRegime ? null : (
-                  <option value="">Not chosen: not mentioned</option>
+                  <option value="">{t("Not chosen: not mentioned")}</option>
                 )}
-                <option value="STANDARD">The company bills VAT</option>
+                <option value="STANDARD">{t("The company bills VAT")}</option>
                 <option value="EXEMPT">
-                  Small business exemption (art. 293 B)
+                  {t("Small business exemption (art. 293 B)")}
                 </option>
               </select>
               {isEditing && settings.vatRegime !== data?.vatRegime ? (
-                <span className="block text-sm leading-6 text-amber-900" role="status">
+                <span
+                  className="block text-sm leading-6 text-amber-900"
+                  role="status"
+                >
                   {settings.vatRegime === "STANDARD"
-                    ? "The prices of your plans become amounts excluding VAT: from the next invoice, the VAT is added to them."
+                    ? t(
+                        "The prices of your plans become amounts excluding VAT: from the next invoice, the VAT is added to them.",
+                      )
                     : settings.vatRegime === "EXEMPT"
-                      ? "From the next invoice, no VAT is billed, and the exemption is mentioned."
+                      ? t(
+                          "From the next invoice, no VAT is billed, and the exemption is mentioned.",
+                        )
                       : null}
                 </span>
               ) : null}
             </Field>
             {settings.vatRegime === "STANDARD" ? (
               <>
-                <Field label="Usual VAT rate (%)" required>
+                <Field label={t("Usual VAT rate (%)")} required>
                   <input
                     className={inputClassName}
                     disabled={isFormDisabled}
@@ -477,12 +507,12 @@ export function TenantSettingsForm() {
                     }
                     type="checkbox"
                   />
-                  VAT paid on debits
+                  {t("VAT paid on debits")}
                 </label>
               </>
             ) : null}
             {settings.vatRegime ? (
-              <Field label="What the company sells">
+              <Field label={t("What the company sells")}>
                 <select
                   className={inputClassName}
                   disabled={isFormDisabled}
@@ -494,13 +524,13 @@ export function TenantSettingsForm() {
                   }
                   value={settings.operationCategory}
                 >
-                  <option value="SERVICES">Services</option>
-                  <option value="GOODS">Goods</option>
-                  <option value="MIXED">Goods and services</option>
+                  <option value="SERVICES">{t("Services")}</option>
+                  <option value="GOODS">{t("Goods")}</option>
+                  <option value="MIXED">{t("Goods and services")}</option>
                 </select>
               </Field>
             ) : null}
-            <Field label="Tax ID / SIRET">
+            <Field label={t("Tax ID / SIRET")}>
               <input
                 className={inputClassName}
                 disabled={isFormDisabled}
@@ -509,11 +539,13 @@ export function TenantSettingsForm() {
                 value={settings.taxId ?? ""}
               />
             </Field>
-            <Field label="VAT number">
+            <Field label={t("VAT number")}>
               <input
                 className={inputClassName}
                 disabled={isFormDisabled}
-                onChange={(event) => updateField("vatNumber", event.target.value)}
+                onChange={(event) =>
+                  updateField("vatNumber", event.target.value)
+                }
                 type="text"
                 value={settings.vatNumber ?? ""}
               />
@@ -521,23 +553,28 @@ export function TenantSettingsForm() {
           </SettingsSection>
 
           <SettingsSection
-            description="Default values used when generating billing documents."
-            title="Invoice defaults"
+            description={t(
+              "Default values used when generating billing documents.",
+            )}
+            title={t("Invoice defaults")}
           >
-            <Field label="Default currency" required>
+            <Field label={t("Default currency")} required>
               <input
                 className={`${inputClassName} uppercase`}
                 disabled={isFormDisabled}
                 maxLength={3}
                 onChange={(event) =>
-                  updateField("defaultCurrency", event.target.value.toUpperCase())
+                  updateField(
+                    "defaultCurrency",
+                    event.target.value.toUpperCase(),
+                  )
                 }
                 required
                 type="text"
                 value={settings.defaultCurrency}
               />
             </Field>
-            <Field label="Payment terms" required>
+            <Field label={t("Payment terms")} required>
               <input
                 className={inputClassName}
                 disabled={isFormDisabled}
@@ -551,7 +588,7 @@ export function TenantSettingsForm() {
                 value={settings.paymentTerms}
               />
             </Field>
-            <Field label="Days late before a suspension decision" required>
+            <Field label={t("Days late before a suspension decision")} required>
               <input
                 className={inputClassName}
                 disabled={isFormDisabled}
@@ -567,12 +604,13 @@ export function TenantSettingsForm() {
                 type="number"
                 value={settings.suspensionDecisionDays}
               />
-              <span className="block text-sm leading-6 text-slate-500">
-                The action center then asks you to decide. Nothing is suspended
-                automatically.
+              <span className="block text-sm leading-6 text-slate-600">
+                {t(
+                  "The action center then asks you to decide. Nothing is suspended automatically.",
+                )}
               </span>
             </Field>
-            <Field label="Late payment terms">
+            <Field label={t("Late payment terms")}>
               <textarea
                 className={`${inputClassName} min-h-28`}
                 disabled={isFormDisabled}
@@ -582,24 +620,29 @@ export function TenantSettingsForm() {
                 }
                 value={settings.latePaymentTerms ?? ""}
               />
-              <span className="block text-sm leading-6 text-slate-500">
-                Leave empty for the usual text: late payment interest, and the
-                40 € recovery fee.
+              <span className="block text-sm leading-6 text-slate-600">
+                {t(
+                  "Leave empty for the usual text: late payment interest, and the 40 € recovery fee.",
+                )}
               </span>
             </Field>
-            <Field label="Invoice footer">
+            <Field label={t("Invoice footer")}>
               <textarea
                 className={`${inputClassName} min-h-28`}
                 disabled={isFormDisabled}
-                onChange={(event) => updateField("invoiceFooter", event.target.value)}
+                onChange={(event) =>
+                  updateField("invoiceFooter", event.target.value)
+                }
                 value={settings.invoiceFooter ?? ""}
               />
             </Field>
           </SettingsSection>
 
           <SettingsSection
-            description="What RevenueOps does without a click. Off until you turn it on."
-            title="Automatic emails"
+            description={t(
+              "What RevenueOps does without a click. Off until you turn it on.",
+            )}
+            title={t("Automatic emails")}
           >
             {settings.isAutoSendEnabled || settings.reminderDays.length > 0 ? (
               <AutomationWarning
@@ -610,8 +653,10 @@ export function TenantSettingsForm() {
             <CheckboxField
               checked={settings.isAutoSendEnabled}
               disabled={isFormDisabled}
-              hint="Each invoice created from now on, once. The older ones are not sent."
-              label="Email the new invoices to the customers"
+              hint={t(
+                "Each invoice created from now on, once. The older ones are not sent.",
+              )}
+              label={t("Email the new invoices to the customers")}
               onChange={(value) => updateField("isAutoSendEnabled", value)}
             />
             <ReminderDays
@@ -640,7 +685,7 @@ export function TenantSettingsForm() {
                 disabled={isSaving}
                 type="submit"
               >
-                {isSaving ? "Saving..." : "Save settings"}
+                {isSaving ? t("Saving...") : t("Save settings")}
               </button>
               <button
                 className="rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
@@ -648,13 +693,15 @@ export function TenantSettingsForm() {
                 onClick={handleCancel}
                 type="button"
               >
-                Cancel
+                {t("Cancel")}
               </button>
             </div>
           ) : null}
         </form>
       </section>
-      {canEdit && data ? <WorkspaceData companyName={data.companyName} /> : null}
+      {canEdit && data ? (
+        <WorkspaceData companyName={data.companyName} />
+      ) : null}
     </main>
   );
 }
@@ -668,7 +715,11 @@ type SettingsSectionProps = {
   title: string;
 };
 
-function SettingsSection({ children, description, title }: SettingsSectionProps) {
+function SettingsSection({
+  children,
+  description,
+  title,
+}: SettingsSectionProps) {
   return (
     <section className="rounded-[1.5rem] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-6">
       <div className="space-y-2">
@@ -677,7 +728,9 @@ function SettingsSection({ children, description, title }: SettingsSectionProps)
         </h3>
         <p className="text-sm leading-6 text-slate-600">{description}</p>
       </div>
-      <div className="mt-5 grid gap-4 md:grid-cols-2">{children}</div>
+      <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+        {children}
+      </div>
     </section>
   );
 }

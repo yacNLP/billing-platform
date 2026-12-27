@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { useI18n } from "@/i18n/i18n";
 import {
   FormError,
   FormField,
@@ -15,10 +16,10 @@ import {
 } from "@/features/auth/auth-api";
 import { AuthCard } from "@/features/auth/components/auth-card";
 import { buildSessionFromToken } from "@/features/auth/session";
-import { getErrorMessage } from "@/lib/api-error";
 import { useAppDispatch } from "@/store/hooks";
 
 export function AcceptInvitation() {
+  const { getErrorMessage, locale, t } = useI18n();
   const token = useSearchParams().get("token") ?? "";
   const dispatch = useAppDispatch();
   const router = useRouter();
@@ -37,7 +38,12 @@ export function AcceptInvitation() {
     setErrorMessage(null);
 
     try {
-      const { accessToken } = await accept({ token, name, password }).unwrap();
+      const { accessToken } = await accept({
+        token,
+        name,
+        password,
+        locale,
+      }).unwrap();
       const session = buildSessionFromToken(accessToken);
 
       if (session) {
@@ -47,14 +53,14 @@ export function AcceptInvitation() {
       }
     } catch (error) {
       setErrorMessage(
-        getErrorMessage(error, "Unable to accept the invitation."),
+        getErrorMessage(error, t("Unable to accept the invitation.")),
       );
     }
   }
 
   if (isLoading || isAccepted) {
     return (
-      <AuthCard description="Loading..." title="Your invitation">
+      <AuthCard description={t("Loading...")} title={t("Your invitation")}>
         {null}
       </AuthCard>
     );
@@ -63,11 +69,13 @@ export function AcceptInvitation() {
   if (error || !data) {
     return (
       <AuthCard
-        description="Ask the person who invited you to send the invitation again."
-        title="Invitation unavailable"
+        description={t(
+          "Ask the person who invited you to send the invitation again.",
+        )}
+        title={t("Invitation unavailable")}
       >
         <FormError
-          message={getErrorMessage(error, "Unable to load the invitation.")}
+          message={getErrorMessage(error, t("Unable to load the invitation."))}
         />
       </AuthCard>
     );
@@ -77,15 +85,15 @@ export function AcceptInvitation() {
     <AuthCard
       description={
         data.role === "ADMIN"
-          ? "You are invited as an administrator."
-          : "You are invited with read-only access."
+          ? t("You are invited as an administrator.")
+          : t("You are invited with read-only access.")
       }
-      title={`Join ${data.companyName}`}
+      title={t("Join {companyName}", { companyName: data.companyName })}
     >
       <form className="space-y-5" onSubmit={handleSubmit}>
         <FormField
           autoComplete="username"
-          label="Email"
+          label={t("Email")}
           onChange={() => undefined}
           readOnly
           type="email"
@@ -93,7 +101,7 @@ export function AcceptInvitation() {
         />
         <FormField
           autoComplete="name"
-          label="Your name"
+          label={t("Your name")}
           maxLength={100}
           onChange={setName}
           required
@@ -101,8 +109,8 @@ export function AcceptInvitation() {
         />
         <FormField
           autoComplete="new-password"
-          hint="At least 8 characters."
-          label="Password"
+          hint={t("At least 8 characters.")}
+          label={t("Password")}
           minLength={8}
           onChange={setPassword}
           required
@@ -110,7 +118,9 @@ export function AcceptInvitation() {
           value={password}
         />
         <FormError message={errorMessage} />
-        <SubmitButton isLoading={isAccepting}>Join the workspace</SubmitButton>
+        <SubmitButton isLoading={isAccepting}>
+          {t("Join the workspace")}
+        </SubmitButton>
       </form>
     </AuthCard>
   );

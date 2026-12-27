@@ -1,17 +1,26 @@
 import type { OutstandingDebt } from "@/features/subscriptions/types";
-import { formatMoney } from "@/lib/money";
+import type { I18n } from "@/i18n/create-i18n";
 
-export function formatDebts(debts: OutstandingDebt[]): string {
+export function formatDebts(
+  debts: OutstandingDebt[],
+  { formatMoney, t }: I18n,
+): string {
   if (debts.length === 0) {
-    return "Nothing left to pay";
+    return t("Nothing left to pay");
   }
 
   return debts
     .map(({ amount, currency, invoices, overdueAmount }) => {
-      const total = `${formatMoney(amount, currency)} on ${invoices} invoice${invoices > 1 ? "s" : ""}`;
+      const total = t(
+        "{amount} on {count} invoice|{amount} on {count} invoices",
+        { amount: formatMoney(amount, currency), count: invoices },
+      );
 
       return overdueAmount > 0
-        ? `${total}, including ${formatMoney(overdueAmount, currency)} overdue`
+        ? t("{total}, including {overdue} overdue", {
+            overdue: formatMoney(overdueAmount, currency),
+            total,
+          })
         : total;
     })
     .join(" · ");

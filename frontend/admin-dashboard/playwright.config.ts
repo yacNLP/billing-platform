@@ -12,6 +12,8 @@ export default defineConfig({
   reporter: isCI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: `http://localhost:${port}`,
+    // The language of the dashboard is French, and of these tests English.
+    storageState: "./tests/e2e/english.json",
     trace: isCI ? "retain-on-failure" : "off",
   },
   // In CI, the build that was checked rather than the development server, and
