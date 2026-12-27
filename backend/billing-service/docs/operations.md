@@ -75,6 +75,8 @@ STRIPE_LIVE_MODE_ENABLED=false
 
 For the electronic invoices, see [e-invoicing.md](e-invoicing.md): `EINVOICING_API_URL`, `EINVOICING_TOKEN_URL`, `EINVOICING_PLATFORM_NAME`, `EINVOICING_SECRET_KEY` and `EINVOICING_LIVE_MODE_ENABLED`. Keep a copy of the secret key out of the server: without it, every company has to give its credentials again.
 
+For two-factor authentication, see [access-and-security.md](access-and-security.md): `TWO_FACTOR_SECRET_KEY`, 32 bytes in base64 (`openssl rand -base64 32`). Without it, it is not offered. Keep a copy of this key too, and never change it: the codes of every phone would be refused.
+
 Production startup fails if:
 
 - `DATABASE_URL` is missing

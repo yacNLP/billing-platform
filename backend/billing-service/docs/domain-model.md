@@ -42,19 +42,27 @@ Owns:
 
 ### User
 
-Represents an authenticated user.
+Represents a person who signs in. They can belong to several companies.
 
 Important fields:
 
 - `email`
 - `password`
-- `role`
-- `tenantId`
+- `tenantId`: the company that they used last
 
-Supported roles:
+### Membership
 
-- `ADMIN`
-- `USER`
+Links a user to a company, once at most.
+
+- `role`: `ADMIN`, `BILLING`, `ACCOUNTANT`, `SUPPORT` or `USER`
+- `extraPermissions`: what is added to the role
+- `isOwner`: one owner at most for a company, enforced by an index
+
+`User.role` and `User.isOwner` are what the version before the memberships used. They are kept in the database for a rollback, and no longer read.
+
+### TwoFactor, RecoveryCode
+
+The encrypted secret of the phone of a user, and the hashes of their recovery codes. See [access-and-security.md](access-and-security.md).
 
 ### Customer
 

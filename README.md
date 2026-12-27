@@ -10,7 +10,7 @@ The project is built as a modular monolith: one backend application with clear d
 
 Implemented modules:
 
-- Revocable sessions, email verification, invitations, and ADMIN / USER roles
+- Revocable sessions, email verification, invitations, five roles with granular permissions, two-factor authentication, several companies for one account
 - Tenant-based data isolation
 - Customers
 - Products
@@ -28,7 +28,7 @@ Implemented modules:
 - Admin frontend dashboard
 - Offers, free trials and subscriptions to RevenueOps itself, with an internal administration
 
-`ADMIN` users manage the workspace. `USER` accounts have read-only access. The customers of a company have their own portal: invoices, payments, subscriptions.
+Each member has a role: administrator, billing, accountant, customer support, or read-only. See [access and security](backend/billing-service/docs/access-and-security.md). The customers of a company have their own portal: invoices, payments, subscriptions.
 
 Main business flows:
 

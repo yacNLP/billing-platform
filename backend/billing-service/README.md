@@ -10,8 +10,8 @@ The service is built as a **modular monolith** with **NestJS**, **Prisma**, and 
 
 Implemented backend domains:
 
-- **auth** — sign in, revocable sessions, email verification, invitations, ADMIN / USER roles
-- **account** — profile, password, email and sessions of the signed in user
+- **auth** — sign in, revocable sessions, email verification, invitations, roles and permissions, two-factor authentication
+- **account** — profile, password, email, sessions, second factor and companies of the signed in user
 - **email** — templates, and an outbox that retries
 - **tenant** — request-scoped tenant resolution and data isolation
 - **customers** — customer CRUD, search, pagination
@@ -26,7 +26,7 @@ Implemented backend domains:
 
 ## Main Business Rules
 
-- Each authenticated user belongs to one tenant.
+- A user belongs to one or several tenants, and each session works in one of them.
 - All business data is scoped by `tenantId`.
 - A customer can have only one live subscription (`ACTIVE`, `PAST_DUE`, or `SUSPENDED`) to each product.
 - Creating a subscription creates the initial invoice for the current period.
@@ -272,13 +272,12 @@ Security is enforced through global guards:
 
 - `JwtAuthGuard`
 - `TenantGuard`
-- `RolesGuard`
+- `PermissionsGuard` and `AccessGuard`
 
 Role policy:
 
-- `ADMIN` represents a tenant administrator or billing operator. Admin users can create, update, delete, and run billing operations such as admin jobs.
-- `USER` represents tenant staff with read-only access. User accounts can view tenant data, but cannot create, update, delete, or run jobs.
-- Customer-facing accounts and a customer portal are not implemented yet. The current `USER` role is not a customer portal role.
+- `ADMIN`, `BILLING`, `ACCOUNTANT`, `SUPPORT` and `USER` (read-only) each give a set of permissions, to which an admin can add some: see [docs/access-and-security.md](docs/access-and-security.md)
+- the customers of a company have no account here, but a portal: see [docs/customer-portal.md](docs/customer-portal.md)
 
 Tenant isolation is handled by:
 

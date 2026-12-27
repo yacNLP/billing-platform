@@ -85,6 +85,8 @@ Stop and go back if the migrations fail, if `/readyz` fails for 5 minutes, if a 
 
 ## Rollback
 
+The version with the memberships has its own limits: see [access-and-security.md](access-and-security.md), "Deployment".
+
 Take the first line that fits. A rollback of the code never needs to undo the migrations: they only add columns, tables, and a status, and an older version starts on the migrated database.
 
 | Situation | Action |

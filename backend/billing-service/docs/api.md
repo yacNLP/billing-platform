@@ -15,7 +15,7 @@ Swagger / OpenAPI is available at:
 - monetary amounts in minor units
 - Bearer JWT authentication
 - tenantId derived from the authenticated user
-- ADMIN-only write operations for core billing management
+- each operation needs a permission, which the role of the user gives: see [access-and-security.md](access-and-security.md)
 
 Authorization header:
 
@@ -54,7 +54,7 @@ The API uses standard HTTP semantics:
 
 - `400` — validation or invalid business request
 - `401` — unauthenticated
-- `403` — forbidden by role or tenant guard
+- `403` — the role does not allow it, or a second factor has to be turned on first
 - `409` — conflict with existing data or with a concurrent operation
 - `404` — resource not found
 
@@ -356,7 +356,7 @@ See `docs/data-portability.md`.
 GET /audit-logs
 ```
 
-Audit logs are ADMIN-only and tenant-scoped.
+Audit logs need the `audit.read` permission and are tenant-scoped.
 
 Supported query parameters:
 
@@ -365,6 +365,8 @@ Supported query parameters:
 - `action`
 - `entityType`
 - `entityId`
+- `actor`, a part of the name or the email of the author
+- `from` and `to`, two instants. The second one is not included
 
 Results are returned newest first by `createdAt`.
 
@@ -405,7 +407,7 @@ Every parameter is optional. See the definitions in [billing-lifecycle.md](billi
 
 ## Accounting
 
-For the admins only, and hidden from the support. See [accounting.md](accounting.md).
+Needs the `accounting.manage` permission, and hidden from the support. See [accounting.md](accounting.md).
 
 ```text
 GET  /accounting/settings
@@ -467,6 +469,10 @@ See `docs/e-invoicing.md`. The changes are for admins, and stay possible when th
 | `GET /e-invoicing/invoices/:id/xml`, `.../credit-notes/:id/xml` | the file, as it was sent or as it would be |
 | `POST /e-invoicing/invoices/:id/send`, `.../credit-notes/:id/send` | sends the document, once |
 | `POST /e-invoicing/invoices/:id/payments/retry` | sends again the payments that the platform refused |
+
+## Accounts, Roles And Security
+
+See [access-and-security.md](access-and-security.md).
 
 ## Selling RevenueOps
 

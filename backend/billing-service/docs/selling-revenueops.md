@@ -53,7 +53,7 @@ STAFF_EMAIL=someone@example.com STAFF=false npm run db:set-staff
 
 The staff sees the companies, their owner, their plan, their number of customers and members, and what fails. **Not their customers nor their invoices.** It can grant a pilot or a trial, read a subscription again at Stripe, and open a closed workspace again. Each action is in a journal that is only added to, and the company sees in its audit logs what concerns it.
 
-Two-factor authentication of the staff is not there yet. Until then, give this right to few accounts, with a unique password.
+These routes refuse an account without two-factor authentication, once `TWO_FACTOR_SECRET_KEY` is set. **Set it before giving this right in production**: without the key, a password alone opens the administration. See [access-and-security.md](access-and-security.md).
 
 ## Support visits
 

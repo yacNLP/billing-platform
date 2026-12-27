@@ -10,7 +10,7 @@ Core platform:
 - Prisma + PostgreSQL
 - Docker Compose local environment
 - JWT authentication
-- ADMIN / USER roles
+- five roles with granular permissions, several companies for one account, and two-factor authentication: see [access-and-security.md](access-and-security.md)
 - tenant-scoped data isolation
 - global validation
 - Swagger / OpenAPI at `/docs`
@@ -65,7 +65,7 @@ It supports:
 
 Online payments and the subscriptions to RevenueOps use Stripe. They were only tested against a simulator: see [online-payments.md](online-payments.md) and [selling-revenueops.md](selling-revenueops.md).
 
-The `USER` role exists for a read-only, tenant-scoped access. The customers of a company have their own pages: see [customer-portal.md](customer-portal.md).
+The roles and what each one can do are in [access-and-security.md](access-and-security.md). The customers of a company have their own pages: see [customer-portal.md](customer-portal.md).
 
 ## Short-Term Engineering Improvements
 

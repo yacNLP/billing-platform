@@ -96,15 +96,16 @@ Authentication:
 
 Authorization:
 
-- `ADMIN`
-- `USER`
-- global `RolesGuard`
-- write/admin operations restricted through `@Roles(Role.ADMIN)`
+- a membership links a user to a company, with a role and added permissions
+- global `PermissionsGuard`: a route says what it needs with `@Requires('invoices.manage')`. A route without it is open to every member
+- global `AccessGuard`: owner, staff, support visit, read-only workspace, second factor
+- see [access-and-security.md](access-and-security.md)
 
 Tenant resolution:
 
 - global `TenantGuard`
 - request-scoped tenant context
+- the session is bound to one company: the token of another one is refused, and the membership is read again at each request
 
 ## Validation
 

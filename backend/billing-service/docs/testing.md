@@ -36,7 +36,8 @@ The suites are in `test/e2e`, one file per module, plus:
 The e2e suite validates:
 
 - JWT authentication
-- ADMIN / USER authorization
+- what each role and each added permission opens, route by route
+- two-factor authentication, several companies for one account
 - tenant isolation
 - DTO validation
 - pagination and filtering
