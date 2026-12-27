@@ -43,6 +43,7 @@ export type Invoice = {
     | "id"
     | "status"
     | "amountSnapshot"
+    | "quantity"
     | "currencySnapshot"
     | "intervalSnapshot"
     | "intervalCountSnapshot"
@@ -74,6 +75,8 @@ export type InvoiceLine = {
   description: string;
   quantity: number;
   unitAmount: number;
+  /** Already taken off the amount. */
+  discountAmount: number;
   amount: number;
   /** In basis points: 2000 is 20%. */
   vatRate: number | null;
@@ -143,7 +146,7 @@ export type InvoiceDetails = Invoice & {
 export type NewInvoiceLine = Pick<
   InvoiceLine,
   "description" | "quantity" | "unitAmount"
-> & { vatRate?: number };
+> & { discountAmount?: number; vatRate?: number };
 
 export type CreditNoteRequest = {
   lines?: { invoiceLineId: number; amount: number }[];

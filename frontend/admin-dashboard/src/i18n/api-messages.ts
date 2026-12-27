@@ -3,6 +3,28 @@
  * shown in English: a test reads the sources of the API to find those.
  */
 const messages: Record<string, string> = {
+  "The discount must be lower than the price of the line":
+    "La remise doit être inférieure au prix de la ligne",
+  "No change is waiting on this subscription":
+    "Aucun changement n'est en attente sur cet abonnement",
+  "The new plan must belong to the same product":
+    "La nouvelle offre doit appartenir au même produit",
+  "The subscription already has this plan, this price and this quantity":
+    "L'abonnement a déjà cette offre, ce prix et cette quantité",
+  "A plan with another billing interval can only start at the next period":
+    "Une offre avec une autre période de facturation ne peut commencer qu'à la prochaine période",
+  "The current period is not billed: generate the due invoices first":
+    "La période en cours n'est pas facturée\u00a0: générez d'abord les factures dues",
+  "The current period is over: run the renewals first":
+    "La période en cours est terminée\u00a0: lancez d'abord les renouvellements",
+  "This subscription is set not to renew: it has no next period":
+    "Cet abonnement ne sera pas renouvelé\u00a0: il n'a pas de prochaine période",
+  "This subscription has no discount on its next periods":
+    "Cet abonnement n'a pas de remise sur ses prochaines périodes",
+  "The price of a period is too large": "Le prix d'une période est trop élevé",
+  "The discount must be lower than the price of a period":
+    "La remise doit être inférieure au prix d'une période",
+  "Send either a rate or an amount": "Indiquez soit un taux, soit un montant",
   "Electronic invoicing is not available":
     "La facturation électronique n'est pas disponible",
   "Add the SIREN of the company to its settings first":
@@ -291,6 +313,18 @@ const messages: Record<string, string> = {
 
 /** $1 and $2 are the parts that vary. */
 const patterns: [RegExp, string][] = [
+  [
+    /^A subscription with status (\w+) cannot be changed$/,
+    "Cet abonnement ne peut pas être modifié (état\u00a0: $1)",
+  ],
+  [
+    /^The invoices of this subscription are in (\w+)$/,
+    "Les factures de cet abonnement sont en $1",
+  ],
+  [
+    /^Invoice (.+) covers an unusual period: choose the next period, or correct it by hand$/,
+    "La facture $1 couvre une période inhabituelle\u00a0: choisissez la prochaine période, ou corrigez-la à la main",
+  ],
   [/^Electronic document (.+)$/, "Document $1"],
   [
     /^(\w+) must start with a SIREN of 9 digits$/,

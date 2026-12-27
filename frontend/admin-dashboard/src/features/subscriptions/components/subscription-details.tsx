@@ -11,6 +11,7 @@ import { selectCanMutateBilling } from "@/features/auth/selectors";
 import { formatInterval } from "@/features/plans/pricing";
 import { ServiceChangePanel } from "@/features/subscriptions/components/service-change-panel";
 import { SubscriptionHistory } from "@/features/subscriptions/components/subscription-history";
+import { SubscriptionPriceSection } from "@/features/subscriptions/components/subscription-price-section";
 import { formatSubscriptionPricing } from "@/features/subscriptions/pricing";
 import type {
   Subscription,
@@ -350,6 +351,8 @@ export function SubscriptionDetails({ id }: SubscriptionDetailsProps) {
               />
               <DetailItem label={t("Start date")} value={startDateLabel} />
             </DetailSection>
+
+            <SubscriptionPriceSection subscription={data} />
 
             <SubscriptionHistory id={data.id} />
           </div>

@@ -1,12 +1,16 @@
 import { baseApi, BILLING_TAGS } from "@/store/api/base-api";
 
 import type {
+  ChangeParams,
+  ChangePreview,
   ConfirmServiceChangeParams,
+  NewDiscount,
   ReplacementParams,
   ReplacementPreview,
   ResumptionPreview,
   ServiceChangeParams,
   Subscription,
+  SubscriptionChange,
   SubscriptionHistory,
   SubscriptionsListResponse,
   SubscriptionsQueryParams,
@@ -41,16 +45,15 @@ export const subscriptionsApi = baseApi
         }),
         providesTags: (_result, _error, id) => [{ type: "Subscriptions", id }],
       }),
-      getReplacementPreview: build.query<
-        ReplacementPreview,
-        ReplacementParams
-      >({
-        query: (params) => ({
-          url: "/subscriptions/replacement-preview",
-          params,
-        }),
-        providesTags: ["Subscriptions"],
-      }),
+      getReplacementPreview: build.query<ReplacementPreview, ReplacementParams>(
+        {
+          query: (params) => ({
+            url: "/subscriptions/replacement-preview",
+            params,
+          }),
+          providesTags: ["Subscriptions"],
+        },
+      ),
       // The previews are not tagged: once confirmed, they no longer apply.
       getSuspensionPreview: build.query<SuspensionPreview, ServiceChangeParams>(
         {
@@ -90,11 +93,56 @@ export const subscriptionsApi = baseApi
         }),
         invalidatesTags: BILLING_TAGS,
       }),
+      getSubscriptionChanges: build.query<SubscriptionChange[], number>({
+        query: (id) => ({ url: `/subscriptions/${id}/changes` }),
+        providesTags: (_result, _error, id) => [{ type: "Subscriptions", id }],
+      }),
+      getChangePreview: build.query<ChangePreview, ChangeParams>({
+        query: ({ id, ...params }) => ({
+          url: `/subscriptions/${id}/changes/preview`,
+          params,
+        }),
+      }),
+      changeSubscription: build.mutation<
+        Subscription,
+        ChangeParams & { confirmation: string }
+      >({
+        query: ({ id, ...body }) => ({
+          url: `/subscriptions/${id}/changes`,
+          method: "POST",
+          body,
+        }),
+        invalidatesTags: BILLING_TAGS,
+      }),
+      cancelWaitingChange: build.mutation<Subscription, number>({
+        query: (id) => ({
+          url: `/subscriptions/${id}/changes/waiting`,
+          method: "DELETE",
+        }),
+        invalidatesTags: BILLING_TAGS,
+      }),
+      setDiscount: build.mutation<Subscription, { id: number } & NewDiscount>({
+        query: ({ id, ...body }) => ({
+          url: `/subscriptions/${id}/discount`,
+          method: "PUT",
+          body,
+        }),
+        invalidatesTags: BILLING_TAGS,
+      }),
+      endDiscount: build.mutation<Subscription, number>({
+        query: (id) => ({
+          url: `/subscriptions/${id}/discount`,
+          method: "DELETE",
+        }),
+        invalidatesTags: BILLING_TAGS,
+      }),
       createSubscription: build.mutation<
         Subscription,
         {
           customerId: number;
           planId: number;
+          quantity?: number;
+          discount?: NewDiscount;
           startDate?: string;
           cancelAtPeriodEnd?: boolean;
           replacementConfirmation?: string;
@@ -137,15 +185,21 @@ export const subscriptionsApi = baseApi
 
 export const {
   useCancelSubscriptionMutation,
+  useCancelWaitingChangeMutation,
+  useChangeSubscriptionMutation,
   useCreateSubscriptionMutation,
+  useEndDiscountMutation,
   useGetReplacementPreviewQuery,
   useGetSubscriptionByIdQuery,
+  useGetSubscriptionChangesQuery,
   useGetSubscriptionHistoryQuery,
   useGetSubscriptionsQuery,
   useKeepSubscriptionMutation,
+  useLazyGetChangePreviewQuery,
   useLazyGetResumptionPreviewQuery,
   useLazyGetSuspensionPreviewQuery,
   useResumeSubscriptionMutation,
+  useSetDiscountMutation,
   useSuspendSubscriptionMutation,
   useUndoCancellationMutation,
 } = subscriptionsApi;

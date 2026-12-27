@@ -78,7 +78,7 @@ export function CreateInvoiceForm({ onCreated }: CreateInvoiceFormProps) {
     if (validLines.length < newLines.length) {
       throw new Error(
         t(
-          "Each line needs a description, a whole quantity, a valid price and a VAT rate above 0.",
+          "Each line needs a description, a whole quantity, a valid price, a discount lower than this price and a VAT rate above 0.",
         ),
       );
     }
@@ -118,8 +118,11 @@ export function CreateInvoiceForm({ onCreated }: CreateInvoiceFormProps) {
       {
         key: 1,
         description: next.plan.name,
-        quantity: "1",
-        unitAmount: toAmountInput(next.amountSnapshot, next.currencySnapshot),
+        quantity: String(next.price.quantity),
+        unitAmount: toAmountInput(next.price.unitAmount, next.currencySnapshot),
+        discount: next.price.discountAmount
+          ? toAmountInput(next.price.discountAmount, next.currencySnapshot)
+          : "",
         vatRate: String((settings?.vatRate ?? 2000) / 100),
       },
     ]);

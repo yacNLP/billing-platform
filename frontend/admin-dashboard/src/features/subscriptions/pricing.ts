@@ -7,13 +7,14 @@ export function formatSubscriptionPricing(
   subscription: Pick<
     Subscription,
     | "amountSnapshot"
+    | "quantity"
     | "currencySnapshot"
     | "intervalSnapshot"
     | "intervalCountSnapshot"
   >,
   i18n: I18n,
 ): string {
-  return formatPricing(
+  const price = formatPricing(
     {
       amount: subscription.amountSnapshot,
       currency: subscription.currencySnapshot,
@@ -22,4 +23,8 @@ export function formatSubscriptionPricing(
     },
     i18n,
   );
+
+  return subscription.quantity > 1
+    ? `${subscription.quantity} × ${price}`
+    : price;
 }

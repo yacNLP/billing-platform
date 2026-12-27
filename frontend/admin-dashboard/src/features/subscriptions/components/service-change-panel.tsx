@@ -15,7 +15,7 @@ import {
   useSuspendSubscriptionMutation,
 } from "@/features/subscriptions/subscriptions-api";
 import type {
-  BillingPeriod,
+  BilledPeriod,
   InvoiceSummary,
   ResumptionPreview,
   SuspensionPreview,
@@ -231,8 +231,7 @@ export function ServiceChangePanel({
 function SuspensionConsequences({ preview }: { preview: SuspensionPreview }) {
   const i18n = useI18n();
   const { formatDateTime, t } = i18n;
-  const { amount, currency, invoicesKept, invoicesToReview, periodsToBill } =
-    preview;
+  const { currency, invoicesKept, invoicesToReview, periodsToBill } = preview;
 
   return (
     <>
@@ -254,11 +253,7 @@ function SuspensionConsequences({ preview }: { preview: SuspensionPreview }) {
             "These periods started before the suspension and are not billed yet. Each invoice is due {count} day after its issue:|These periods started before the suspension and are not billed yet. Each invoice is due {count} days after its issue:",
             { count: preview.paymentTermsDays ?? 0 },
           )}
-          <PeriodList
-            amount={amount}
-            currency={currency}
-            periods={periodsToBill}
-          />
+          <PeriodList currency={currency} periods={periodsToBill} />
         </Consequence>
       ) : null}
       {invoicesKept.length > 0 ? (
@@ -302,7 +297,10 @@ function ResumptionConsequences({ preview }: { preview: ResumptionPreview }) {
           {t(
             "An invoice of {amount} is issued on confirmation, from {periodStart} to {periodEnd}. It is due {count} day later.|An invoice of {amount} is issued on confirmation, from {periodStart} to {periodEnd}. It is due {count} days later.",
             {
-              amount: formatMoney(preview.amount, preview.currency),
+              amount: formatMoney(
+                preview.periodToBill.amount,
+                preview.currency,
+              ),
               periodStart: formatDate(currentPeriod.periodStart),
               periodEnd,
               count: preview.paymentTermsDays ?? 0,
@@ -351,18 +349,16 @@ function Consequence({
 }
 
 function PeriodList({
-  amount,
   currency,
   periods,
 }: {
-  amount: number;
   currency: string;
-  periods: BillingPeriod[];
+  periods: BilledPeriod[];
 }) {
   const { formatDate, formatMoney } = useI18n();
   return (
     <ul className="list-disc pl-5">
-      {periods.map(({ periodEnd, periodStart }) => (
+      {periods.map(({ amount, periodEnd, periodStart }) => (
         <li key={periodStart}>
           {formatDate(periodStart)} → {formatDate(periodEnd)} ·{" "}
           {formatMoney(amount, currency)}

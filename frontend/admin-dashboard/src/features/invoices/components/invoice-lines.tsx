@@ -45,7 +45,16 @@ export function InvoiceLines({ invoice }: { invoice: InvoiceDetails }) {
           <tbody className="divide-y divide-[var(--color-border)]">
             {lines.map((line) => (
               <tr key={line.id}>
-                <td className="px-4 py-3 text-slate-950">{line.description}</td>
+                <td className="px-4 py-3 text-slate-950">
+                  {line.description}
+                  {line.discountAmount > 0 ? (
+                    <span className="block text-slate-600">
+                      {t("Discount: −{amount}", {
+                        amount: formatMoney(line.discountAmount, currency),
+                      })}
+                    </span>
+                  ) : null}
+                </td>
                 <td className="px-4 py-3 text-right">{line.quantity}</td>
                 <td className="whitespace-nowrap px-4 py-3 text-right">
                   {formatMoney(line.unitAmount, currency)}

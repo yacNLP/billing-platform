@@ -12,6 +12,8 @@ export type LineDraft = {
   description: string;
   quantity: string;
   unitAmount: string;
+  /** Taken off the whole line. Empty: none. */
+  discount: string;
   /** In percent. */
   vatRate: string;
 };
@@ -32,8 +34,17 @@ export function toInvoiceLine(
   const unitAmount = toMinorUnits(draft.unitAmount, currency);
   const vatRate = vatMode === "TYPED" ? toVatRate(draft.vatRate) : undefined;
 
-  return description && quantity > 0 && unitAmount !== null && vatRate !== null
-    ? { description, quantity, unitAmount, vatRate }
+  const discountAmount = draft.discount.trim()
+    ? toMinorUnits(draft.discount, currency)
+    : 0;
+
+  return description &&
+    quantity > 0 &&
+    unitAmount !== null &&
+    discountAmount !== null &&
+    discountAmount < quantity * unitAmount &&
+    vatRate !== null
+    ? { description, quantity, unitAmount, discountAmount, vatRate }
     : null;
 }
 
@@ -63,7 +74,8 @@ export function InvoiceLinesEditor({
       return line
         ? [
             {
-              amount: line.quantity * line.unitAmount,
+              amount:
+                line.quantity * line.unitAmount - (line.discountAmount ?? 0),
               vatRate: vatMode === "NONE" ? null : (line.vatRate ?? 0),
             },
           ]
@@ -95,7 +107,7 @@ export function InvoiceLinesEditor({
             value={line.description}
           />
           <div
-            className={`grid gap-4 ${vatMode === "TYPED" ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}
+            className={`grid gap-4 ${vatMode === "TYPED" ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}
           >
             <FormField
               inputMode="numeric"
@@ -114,6 +126,12 @@ export function InvoiceLinesEditor({
               onChange={(unitAmount) => update(line.key, { unitAmount })}
               required
               value={line.unitAmount}
+            />
+            <FormField
+              inputMode="decimal"
+              label={t("Discount on the line")}
+              onChange={(discount) => update(line.key, { discount })}
+              value={line.discount}
             />
             {vatMode === "TYPED" ? (
               <FormField
@@ -150,6 +168,7 @@ export function InvoiceLinesEditor({
               description: "",
               quantity: "1",
               unitAmount: "",
+              discount: "",
               vatRate: lines[0].vatRate,
             },
           ])

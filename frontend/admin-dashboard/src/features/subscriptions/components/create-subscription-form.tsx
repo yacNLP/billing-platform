@@ -10,6 +10,9 @@ import { formatPricing } from "@/features/plans/pricing";
 import type { Plan } from "@/features/plans/types";
 import { ProductSelect } from "@/features/products/components/product-select";
 import type { Product } from "@/features/products/types";
+import { FormField } from "@/components/admin/form-field";
+import { DiscountFields } from "@/features/subscriptions/components/discount-fields";
+import { NO_DISCOUNT, toDiscount } from "@/features/subscriptions/discounts";
 import { ReplacementNotice } from "@/features/subscriptions/components/replacement-notice";
 import {
   useCreateSubscriptionMutation,
@@ -38,6 +41,8 @@ export function CreateSubscriptionForm({
   const [customer, setCustomer] = useState<CustomerSummary | null>(null);
   const [product, setProduct] = useState<Product | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
+  const [quantity, setQuantity] = useState("1");
+  const [discount, setDiscount] = useState(NO_DISCOUNT);
   const [startDate, setStartDate] = useState("");
   const [cancelAtPeriodEnd, setCancelAtPeriodEnd] = useState(false);
   // The confirmation that was accepted: any change has to be accepted again.
@@ -75,6 +80,25 @@ export function CreateSubscriptionForm({
       return;
     }
 
+    if (!/^\d+$/.test(quantity.trim()) || Number(quantity) < 1) {
+      setErrorMessage(t("The quantity must be a whole number, 1 or more."));
+      return;
+    }
+
+    const newDiscount =
+      discount.kind === "NONE"
+        ? undefined
+        : toDiscount(discount, plan.currency);
+
+    if (newDiscount === null) {
+      setErrorMessage(
+        t(
+          "Enter a percentage between 0 and 100 or an amount, and at most 120 periods.",
+        ),
+      );
+      return;
+    }
+
     if (needsConfirmation) {
       setErrorMessage(t("Please confirm the replacement first."));
       return;
@@ -84,6 +108,8 @@ export function CreateSubscriptionForm({
       await createSubscription({
         customerId: customer.id,
         planId: plan.id,
+        quantity: Number(quantity),
+        discount: newDiscount,
         startDate: toIsoDateString(startDate),
         cancelAtPeriodEnd,
         ...(replacementConfirmation ? { replacementConfirmation } : {}),
@@ -92,6 +118,8 @@ export function CreateSubscriptionForm({
       setCustomer(null);
       setProduct(null);
       setPlan(null);
+      setQuantity("1");
+      setDiscount(NO_DISCOUNT);
       setStartDate("");
       setCancelAtPeriodEnd(false);
       onCreated?.();
@@ -163,6 +191,21 @@ export function CreateSubscriptionForm({
           />
         </div>
 
+        <FormField
+          disabled={isLoading}
+          inputMode="numeric"
+          label={t("Quantity *")}
+          onChange={setQuantity}
+          required
+          value={quantity}
+        />
+        <DiscountFields
+          currency={plan?.currency ?? null}
+          disabled={isLoading}
+          onChange={setDiscount}
+          value={discount}
+        />
+
         <div className="space-y-2">
           <label
             className="text-sm font-medium text-slate-700"
@@ -207,7 +250,7 @@ export function CreateSubscriptionForm({
               <p className="text-sm leading-6 text-slate-600">
                 {t("Plan: {name} · {price}", {
                   name: plan.name,
-                  price: formatPricing(plan, i18n),
+                  price: `${Number(quantity) > 1 ? `${quantity} × ` : ""}${formatPricing(plan, i18n)}`,
                 })}
               </p>
             </div>
