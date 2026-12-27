@@ -57,6 +57,19 @@ model Customer {
   name      String
   email     String
 
+  // The legal identity printed on the invoices. An issued one keeps its own copy.
+  siren        String? @db.VarChar(9)
+  vatNumber    String? @db.VarChar(20)
+  addressLine1 String?
+  addressLine2 String?
+  postalCode   String?
+  city         String?
+  // ISO 3166-1 alpha-2.
+  country      String? @db.VarChar(2)
+  vatTreatment VatTreatment @default(DOMESTIC)
+  // Language of the documents: "fr" or "en".
+  locale       String  @default("fr") @db.VarChar(5)
+
   tenantId  Int
   tenant    Tenant   @relation(fields: [tenantId], references: [id])
 
@@ -196,8 +209,16 @@ model Invoice {
   invoiceNumber  String
   status         InvoiceStatus @default(ISSUED)
   currency       String        @db.VarChar(3)
+  // The total, VAT included. It never changes: a credit note reduces what remains.
   amountDue      Int
+  // Null when the VAT is not specified, as on the invoices older than it.
+  amountExclTax  Int?
+  amountTax      Int?
+  // Payments received, less the ones canceled and the refunds.
   amountPaid     Int           @default(0)
+  amountCredited Int           @default(0)
+  // Seller, buyer and legal terms, as they were on the day of the issue.
+  snapshot       Json?
   periodStart    DateTime
   periodEnd      DateTime
   issuedAt       DateTime
@@ -208,12 +229,18 @@ model Invoice {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
+  lines          InvoiceLine[]
+  creditNotes    CreditNote[]
   payments       Payment[]
+  refunds        Refund[]
+  document       StoredDocument?
   regularizations InvoiceRegularization[]
   emails         EmailMessage[]
 
   @@unique([tenantId, invoiceNumber])
-  @@unique([tenantId, subscriptionId, periodStart, periodEnd])
+  // And a partial unique index on (tenantId, subscriptionId, periodStart,
+  // periodEnd) for the invoices that are not void or credited in full.
+  @@index([tenantId, subscriptionId, periodStart])
   @@index([tenantId, id])
   @@index([subscriptionId])
   @@index([customerId])
@@ -281,6 +308,150 @@ model InvoiceRegularization {
   @@index([invoiceId])
 }
 
+enum VatRegime {
+  STANDARD
+  // Franchise en base de TVA, article 293 B of the CGI.
+  EXEMPT
+}
+
+enum VatTreatment {
+  DOMESTIC
+  // Business of another EU country: it declares the VAT itself.
+  REVERSE_CHARGE
+  OUTSIDE_EU
+}
+
+enum OperationCategory {
+  SERVICES
+  GOODS
+  MIXED
+}
+
+model InvoiceLine {
+  id            Int      @id @default(autoincrement())
+
+  tenantId      Int
+  tenant        Tenant   @relation(fields: [tenantId], references: [id])
+
+  invoiceId     Int
+  invoice       Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  position      Int
+  description   String   @db.Text
+  quantity      Int
+  unitAmount    Int
+  // quantity * unitAmount, without VAT.
+  amount        Int
+  // In basis points. Null when the VAT is not specified.
+  vatRate       Int?
+
+  creditLines   CreditNoteLine[]
+
+  @@unique([invoiceId, position])
+  @@index([tenantId])
+}
+
+model CreditNote {
+  id               Int      @id @default(autoincrement())
+
+  tenantId         Int
+  tenant           Tenant   @relation(fields: [tenantId], references: [id])
+
+  invoiceId        Int
+  invoice          Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  creditNoteNumber String
+  reason           String   @db.Text
+  currency         String   @db.VarChar(3)
+  // The total, VAT included.
+  amount           Int
+  amountExclTax    Int?
+  amountTax        Int?
+  issuedAt         DateTime
+  snapshot         Json
+
+  createdAt        DateTime @default(now())
+
+  lines            CreditNoteLine[]
+  document         StoredDocument?
+
+  @@unique([tenantId, creditNoteNumber])
+  @@index([invoiceId])
+}
+
+model CreditNoteLine {
+  id            Int         @id @default(autoincrement())
+
+  tenantId      Int
+  tenant        Tenant      @relation(fields: [tenantId], references: [id])
+
+  creditNoteId  Int
+  creditNote    CreditNote  @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
+
+  // Null for an invoice older than the lines.
+  invoiceLineId Int?
+  invoiceLine   InvoiceLine? @relation(fields: [invoiceLineId], references: [id], onDelete: Cascade)
+
+  position      Int
+  description   String      @db.Text
+  amount        Int
+  vatRate       Int?
+
+  @@unique([creditNoteId, position])
+  @@index([tenantId])
+  @@index([invoiceLineId])
+}
+
+/// Money given back to a customer.
+model Refund {
+  id           Int       @id @default(autoincrement())
+
+  tenantId     Int
+  tenant       Tenant    @relation(fields: [tenantId], references: [id])
+
+  invoiceId    Int
+  invoice      Invoice   @relation(fields: [invoiceId], references: [id])
+
+  paymentId    Int?
+  payment      Payment?  @relation(fields: [paymentId], references: [id])
+
+  amount       Int
+  currency     String    @db.VarChar(3)
+  reason       String    @db.Text
+  reference    String?
+  refundedAt   DateTime
+  canceledAt   DateTime?
+  cancelReason String?   @db.Text
+
+  createdAt    DateTime  @default(now())
+
+  @@index([tenantId])
+  @@index([invoiceId])
+  @@index([paymentId])
+}
+
+/// The PDF of an invoice or of a credit note, served unchanged once generated.
+model StoredDocument {
+  id           Int         @id @default(autoincrement())
+
+  tenantId     Int
+  tenant       Tenant      @relation(fields: [tenantId], references: [id])
+
+  invoiceId    Int?        @unique
+  invoice      Invoice?    @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  creditNoteId Int?        @unique
+  creditNote   CreditNote? @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
+
+  filename     String
+  content      Bytes
+  sha256       String      @db.VarChar(64)
+
+  createdAt    DateTime    @default(now())
+
+  @@index([tenantId])
+}
+
 model Payment {
   id                Int           @id @default(autoincrement())
 
@@ -297,6 +468,10 @@ model Payment {
   failureReason     String?       @db.Text
   provider          String?
   providerReference String?
+  // Recorded by mistake, or returned by the bank.
+  canceledAt        DateTime?
+  cancelReason      String?       @db.Text
+  refunds           Refund[]
 
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
@@ -312,6 +487,7 @@ model Tenant {
   name      String
   // Of the last invoice. Changed only by nextInvoiceNumber.
   lastInvoiceNumber Int @default(0)
+  lastCreditNoteNumber Int @default(0)
   createdAt DateTime @default(now())
 
   settings      TenantSettings?
@@ -328,6 +504,11 @@ model Tenant {
   mrrSnapshots  MrrSnapshot[]
   invitations   Invitation[]
   emails        EmailMessage[]
+  invoiceLines    InvoiceLine[]
+  creditNotes     CreditNote[]
+  creditNoteLines CreditNoteLine[]
+  refunds         Refund[]
+  documents       StoredDocument[]
 }
 
 /// The MRR on a day, by currency: it cannot be computed afterwards.
@@ -368,6 +549,19 @@ model TenantSettings {
 
   taxId           String?
   vatNumber       String?
+  siren           String?  @db.VarChar(9)
+  legalForm       String?
+  shareCapital    String?
+  // City of the trade register.
+  registerCity    String?
+
+  // Null until the company chooses: its invoices then do not mention VAT.
+  vatRegime       VatRegime?
+  // In basis points, so 20% is 2000. The prices of the plans exclude VAT.
+  vatRate         Int      @default(2000)
+  isVatOnDebits   Boolean  @default(false)
+  operationCategory OperationCategory @default(SERVICES)
+  latePaymentTerms String? @db.Text
 
   defaultCurrency String   @db.VarChar(3)
   paymentTerms    Int      @default(30)

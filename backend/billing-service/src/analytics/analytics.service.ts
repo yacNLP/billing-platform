@@ -41,7 +41,6 @@ export class AnalyticsService {
       paidInvoices,
       overdueInvoices,
       collectedAmounts,
-      paidInvoiceAmountsThisMonth,
       dueInvoiceAmounts,
       overdueInvoiceAmounts,
       failedPayments,
@@ -96,19 +95,6 @@ export class AnalyticsService {
       this.prisma.invoice.aggregate({
         where: {
           tenantId,
-          status: InvoiceStatus.PAID,
-          paidAt: {
-            gte: monthStart,
-            lt: nextMonthStart,
-          },
-        },
-        _sum: {
-          amountPaid: true,
-        },
-      }),
-      this.prisma.invoice.aggregate({
-        where: {
-          tenantId,
           status: {
             in: [InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE],
           },
@@ -116,6 +102,7 @@ export class AnalyticsService {
         _sum: {
           amountDue: true,
           amountPaid: true,
+          amountCredited: true,
         },
       }),
       this.prisma.invoice.aggregate({
@@ -126,6 +113,7 @@ export class AnalyticsService {
         _sum: {
           amountDue: true,
           amountPaid: true,
+          amountCredited: true,
         },
       }),
       this.prisma.payment.count({
@@ -138,6 +126,7 @@ export class AnalyticsService {
         where: {
           tenantId,
           status: PaymentStatus.SUCCESS,
+          canceledAt: null,
         },
       }),
       this.prisma.subscription.count({
@@ -171,15 +160,21 @@ export class AnalyticsService {
     ]);
 
     const totalRevenuePaid = collectedAmounts._sum.amountPaid ?? 0;
-    const revenueThisMonth = paidInvoiceAmountsThisMonth._sum.amountPaid ?? 0;
+    const revenueThisMonth = await this.getCollected(
+      tenantId,
+      monthStart,
+      nextMonthStart,
+    );
     const totalAmountDue = Math.max(
       0,
       (dueInvoiceAmounts._sum.amountDue ?? 0) -
+        (dueInvoiceAmounts._sum.amountCredited ?? 0) -
         (dueInvoiceAmounts._sum.amountPaid ?? 0),
     );
     const overdueAmount = Math.max(
       0,
       (overdueInvoiceAmounts._sum.amountDue ?? 0) -
+        (overdueInvoiceAmounts._sum.amountCredited ?? 0) -
         (overdueInvoiceAmounts._sum.amountPaid ?? 0),
     );
     const totalPayments = successfulPayments + failedPayments;
@@ -280,5 +275,49 @@ export class AnalyticsService {
     }
 
     return [...currencies].sort();
+  }
+
+  /** Payments received in a period, less the money given back. */
+  private async getCollected(
+    tenantId: number,
+    from: Date,
+    to: Date,
+  ): Promise<number> {
+    const [payments, refunds, invoicesWithoutPayment] = await Promise.all([
+      this.prisma.payment.aggregate({
+        where: {
+          tenantId,
+          status: PaymentStatus.SUCCESS,
+          canceledAt: null,
+          paidAt: { gte: from, lt: to },
+        },
+        _sum: { amount: true },
+      }),
+      this.prisma.refund.aggregate({
+        where: {
+          tenantId,
+          canceledAt: null,
+          refundedAt: { gte: from, lt: to },
+        },
+        _sum: { amount: true },
+      }),
+      // Marking an invoice as paid did not always record a payment.
+      this.prisma.invoice.aggregate({
+        where: {
+          tenantId,
+          status: InvoiceStatus.PAID,
+          paidAt: { gte: from, lt: to },
+          payments: { none: { status: PaymentStatus.SUCCESS } },
+          refunds: { none: {} },
+        },
+        _sum: { amountPaid: true },
+      }),
+    ]);
+
+    return (
+      (payments._sum.amount ?? 0) -
+      (refunds._sum.amount ?? 0) +
+      (invoicesWithoutPayment._sum.amountPaid ?? 0)
+    );
   }
 }

@@ -180,6 +180,14 @@ describe('Route permissions e2e', () => {
         resolution: 'KEPT_DUE',
         note: 'Note',
       },
+      'POST /invoices/:id/credit-notes': { reason: 'Reason' },
+      'POST /invoices/:id/refunds': {
+        amount: 1,
+        refundedAt: effectiveAt,
+        reason: 'Reason',
+      },
+      'PATCH /invoices/:id/refunds/:refundId/cancel': { reason: 'Reason' },
+      'PATCH /payments/:id/cancel': { reason: 'Reason' },
       'PATCH /customers/:id': { name: 'Stolen' },
       'PATCH /products/:id': { name: 'Stolen' },
       'PATCH /plans/:id': { name: 'Stolen' },
@@ -197,7 +205,8 @@ describe('Route permissions e2e', () => {
       const query = path.endsWith('-preview')
         ? `?effectiveAt=${effectiveAt}`
         : '';
-      const url = path.replace(/:\w+/, String(ids[prefix])) + query;
+      const url =
+        path.replace(/:\w+/, String(ids[prefix])).replace(/:\w+/, '1') + query;
       results[name] = await statusOf(stranger.admin, method, url, bodies[name]);
     }
 

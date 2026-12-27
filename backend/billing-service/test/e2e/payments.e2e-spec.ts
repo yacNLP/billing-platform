@@ -463,7 +463,7 @@ describe('Payments e2e', () => {
       await adminClient
         .post('/payments', {
           invoiceId: invoice.id,
-          amount: invoice.amountDue - 100,
+          amount: invoice.amountDue + 100,
           currency: invoice.currency,
           status: 'FAILED',
           failureReason: 'bad_amount',
@@ -471,6 +471,19 @@ describe('Payments e2e', () => {
           providerReference: `pay_amount_${uniqueSuffix()}`,
         })
         .expect(400);
+
+      // A successful one can be partial, but only when it says so.
+      for (const difference of [-100, 100]) {
+        await adminClient
+          .post('/payments', {
+            invoiceId: invoice.id,
+            amount: invoice.amountDue + difference,
+            currency: invoice.currency,
+            status: 'SUCCESS',
+            paidAt: new Date().toISOString(),
+          })
+          .expect(400);
+      }
 
       const invoiceRes = await adminClient
         .get(`/invoices/${invoice.id}`)

@@ -9,7 +9,7 @@ import { EmailVerificationService } from '../auth/email-verification.service';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { getEmailMode } from '../config/env';
 import { EmailOutboxService } from '../email/email-outbox.service';
-import { renderEmail } from '../email/email-template';
+import { renderEmail, toLocale } from '../email/email-template';
 import { EmailProvider } from '../email/email.types';
 import { PrismaService } from '../prisma.service';
 import { TenantSettingsService } from '../tenant-settings/tenant-settings.service';
@@ -70,6 +70,25 @@ export class InvoiceEmailService {
       this.tenantSettingsService.getCurrentTenantSettingsEntity(),
     ]);
     const { invoiceNumber, customer } = invoice;
+    const locale = toLocale(customer.locale);
+    const text =
+      locale === 'en'
+        ? {
+            title: `Invoice ${invoiceNumber}`,
+            paragraphs: [
+              'Hello,',
+              `Please find invoice ${invoiceNumber} from ${settings.companyName} attached.`,
+              'Thank you.',
+            ],
+          }
+        : {
+            title: `Facture ${invoiceNumber}`,
+            paragraphs: [
+              'Bonjour,',
+              `Vous trouverez ci-jointe la facture ${invoiceNumber} de ${settings.companyName}.`,
+              'Merci.',
+            ],
+          };
     const emailId = await this.outbox.queue(this.prisma, {
       tenantId,
       kind: 'invoice',
@@ -79,17 +98,8 @@ export class InvoiceEmailService {
       // The tenant chooses this address freely, so it must never be the sender:
       // any workspace could then send mail as someone else.
       replyTo: settings.billingEmail,
-      subject: `Invoice ${invoiceNumber}`,
-      ...renderEmail({
-        locale: 'en',
-        sender: settings.companyName,
-        title: `Invoice ${invoiceNumber}`,
-        paragraphs: [
-          'Hello,',
-          `Please find invoice ${invoiceNumber} from ${settings.companyName} attached.`,
-          'Thank you.',
-        ],
-      }),
+      subject: text.title,
+      ...renderEmail({ locale, sender: settings.companyName, ...text }),
       attachments: [
         {
           filename: pdf.filename,

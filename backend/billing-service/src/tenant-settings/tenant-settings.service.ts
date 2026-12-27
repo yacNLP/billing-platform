@@ -1,11 +1,17 @@
-import { ConflictException, Injectable } from '@nestjs/common';
-import { Prisma, TenantSettings } from '@prisma/client';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
+import { Prisma, TenantSettings, VatRegime } from '@prisma/client';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
+import { isVatNumber } from '../common/validation/legal-identity.decorator';
+import { PLACEHOLDER_BILLING_EMAIL } from './default-settings';
 import { DEFAULT_PAYMENT_TERMS_DAYS } from './payment-terms';
 import { DEFAULT_CURRENCY, getTenantCurrency } from './tenant-currency';
 import { TenantSettingsResponseDto } from './dto/tenant-settings-response.dto';
@@ -47,6 +53,7 @@ export class TenantSettingsService {
         },
         update: dto,
       });
+      assertLegalIdentity(settings);
       await this.auditLogs.recordIn(tx, [
         {
           action: AuditLogAction.TenantSettingsUpdated,
@@ -105,7 +112,7 @@ export class TenantSettingsService {
       data: {
         tenantId,
         companyName: tenant.name,
-        billingEmail: 'billing@example.com',
+        billingEmail: PLACEHOLDER_BILLING_EMAIL,
         addressLine1: '',
         city: '',
         postalCode: '',
@@ -130,6 +137,15 @@ export class TenantSettingsService {
       country: settings.country,
       taxId: settings.taxId,
       vatNumber: settings.vatNumber,
+      siren: settings.siren,
+      legalForm: settings.legalForm,
+      shareCapital: settings.shareCapital,
+      registerCity: settings.registerCity,
+      vatRegime: settings.vatRegime,
+      vatRate: settings.vatRate,
+      isVatOnDebits: settings.isVatOnDebits,
+      operationCategory: settings.operationCategory,
+      latePaymentTerms: settings.latePaymentTerms,
       defaultCurrency: settings.defaultCurrency,
       paymentTerms: settings.paymentTerms,
       suspensionDecisionDays: settings.suspensionDecisionDays,
@@ -137,5 +153,31 @@ export class TenantSettingsService {
       createdAt: settings.createdAt,
       updatedAt: settings.updatedAt,
     };
+  }
+}
+
+/** An invoice that mentions the VAT must also say who issues it. */
+function assertLegalIdentity(settings: TenantSettings): void {
+  if (!settings.vatRegime) {
+    return;
+  }
+
+  const missing = (
+    ['siren', 'addressLine1', 'postalCode', 'city', 'country'] as const
+  ).filter((field) => !settings[field]?.trim());
+
+  if (missing.length > 0) {
+    throw new BadRequestException(
+      `Needed to choose a VAT regime: ${missing.join(', ')}`,
+    );
+  }
+
+  if (
+    settings.vatRegime === VatRegime.STANDARD &&
+    !isVatNumber((settings.vatNumber ?? '').replace(/[\s.-]/g, ''))
+  ) {
+    throw new BadRequestException(
+      'A valid vatNumber is needed to bill the VAT, like FR40303265045',
+    );
   }
 }

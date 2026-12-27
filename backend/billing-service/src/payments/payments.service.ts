@@ -5,7 +5,13 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { InvoiceStatus, Payment, PaymentStatus, Prisma } from '@prisma/client';
+import {
+  Invoice,
+  InvoiceStatus,
+  Payment,
+  PaymentStatus,
+  Prisma,
+} from '@prisma/client';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
@@ -14,8 +20,16 @@ import { CUSTOMER_SUMMARY, customerMatches } from '../common/linked-entities';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
 import { SubscriptionRecoveryService } from '../subscriptions/subscription-recovery.service';
+import {
+  assertRemainingAfter,
+  lockInvoice,
+  remainingAmount,
+  settleInvoice,
+} from '../invoices/invoice-settlement';
+import { CancelMoneyDto } from './dto/cancel-money.dto';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { PaymentsQueryDto } from './dto/payments-query.dto';
+import { recordPayment } from './record-payment';
 
 const PAYMENT_LINKS = {
   invoice: {
@@ -50,32 +64,145 @@ export class PaymentsService {
       `create payment tenantId=${tenantId} invoiceId=${dto.invoiceId} status=${dto.status}`,
     );
 
-    const invoice = await this.prisma.invoice.findFirst({
-      where: {
-        id: dto.invoiceId,
-        tenantId,
-      },
+    const { payment, invoice } = await this.prisma.$transaction(async (tx) => {
+      const invoice = await lockInvoice(tx, tenantId, dto.invoiceId);
+      this.assertPayable(invoice, dto);
+
+      const recorded =
+        dto.status === PaymentStatus.SUCCESS
+          ? await recordPayment(tx, invoice, {
+              amount: dto.amount,
+              paidAt: new Date(dto.paidAt!),
+              provider: dto.provider,
+              providerReference: dto.providerReference,
+            })
+          : {
+              invoice,
+              payment: await tx.payment.create({
+                data: {
+                  tenantId,
+                  invoiceId: invoice.id,
+                  status: dto.status,
+                  amount: dto.amount,
+                  currency: dto.currency,
+                  failureReason: dto.failureReason,
+                  provider: dto.provider,
+                  providerReference: dto.providerReference,
+                },
+              }),
+            };
+      const { payment } = recorded;
+      await this.auditLogs.recordIn(tx, [
+        {
+          action: AuditLogAction.PaymentCreated,
+          entityType: AuditLogEntityType.Payment,
+          entityId: payment.id,
+          metadata: {
+            invoiceId: payment.invoiceId,
+            invoiceNumber: invoice.invoiceNumber,
+            status: payment.status,
+            amount: payment.amount,
+            currency: payment.currency,
+            provider: payment.provider,
+            remainingAfter: remainingAmount(recorded.invoice),
+          },
+        },
+      ]);
+
+      return recorded;
     });
 
-    if (!invoice) {
-      throw new NotFoundException(`Invoice with id=${dto.invoiceId} not found`);
+    this.logger.log(
+      `created payment id=${payment.id} status=${payment.status} invoiceId=${invoice.id} tenantId=${tenantId}`,
+    );
+
+    if (payment.status === PaymentStatus.SUCCESS) {
+      await this.subscriptionRecovery.recoverIfSettled(invoice.subscriptionId);
     }
 
+    return payment;
+  }
+
+  /**
+   * For a payment recorded by mistake, or returned by the bank: the invoice is
+   * due again. The payment stays visible. To correct one, cancel it and record
+   * the right one.
+   */
+  async cancel(id: number, { reason }: CancelMoneyDto): Promise<Payment> {
+    const tenantId = this.tenantContext.getTenantId();
+
+    return this.prisma.$transaction(async (tx) => {
+      const { invoiceId } = await this.findOne(id, tx);
+      const invoice = await lockInvoice(tx, tenantId, invoiceId);
+      const { count } = await tx.payment.updateMany({
+        where: {
+          id,
+          tenantId,
+          status: PaymentStatus.SUCCESS,
+          canceledAt: null,
+        },
+        data: { canceledAt: new Date(), cancelReason: reason },
+      });
+
+      if (count === 0) {
+        throw new ConflictException(
+          'Only a successful payment that is not canceled yet can be canceled',
+        );
+      }
+
+      const refunds = await tx.refund.count({
+        where: { tenantId, paymentId: id, canceledAt: null },
+      });
+
+      if (refunds > 0) {
+        throw new ConflictException(
+          'This money was already given back: cancel the refund first',
+        );
+      }
+
+      const payment = await tx.payment.findUniqueOrThrow({ where: { id } });
+      const updated = await settleInvoice(
+        tx,
+        invoice,
+        { paid: -payment.amount },
+        new Date(),
+      );
+      await this.auditLogs.recordIn(tx, [
+        {
+          action: AuditLogAction.PaymentCanceled,
+          entityType: AuditLogEntityType.Payment,
+          entityId: id,
+          metadata: {
+            invoiceId,
+            invoiceNumber: invoice.invoiceNumber,
+            statusBefore: invoice.status,
+            statusAfter: updated.status,
+            amount: payment.amount,
+            currency: payment.currency,
+            remainingAfter: remainingAmount(updated),
+            reason,
+          },
+        },
+      ]);
+
+      return payment;
+    });
+  }
+
+  private assertPayable(invoice: Invoice, dto: CreatePaymentDto): void {
     if (invoice.status === InvoiceStatus.VOID) {
       throw new BadRequestException(
         'Cannot create a payment for a void invoice',
       );
     }
 
-    if (invoice.status === InvoiceStatus.PAID) {
+    // Unless it is an overpayment that the caller states.
+    if (
+      invoice.status === InvoiceStatus.PAID &&
+      (dto.remainingAfter === undefined || dto.status !== PaymentStatus.SUCCESS)
+    ) {
       throw new BadRequestException(
         'Cannot create a payment for an already paid invoice',
-      );
-    }
-
-    if (dto.amount !== invoice.amountDue) {
-      throw new BadRequestException(
-        'Payment amount must equal invoice amount due',
       );
     }
 
@@ -86,106 +213,12 @@ export class PaymentsService {
     }
 
     if (dto.status === PaymentStatus.SUCCESS) {
-      const paidAt = new Date(dto.paidAt!);
-
-      const payment = await this.prisma.$transaction(async (tx) => {
-        // Settle the invoice first, and only while it is still payable: of two
-        // concurrent payments, the second one matches no row.
-        const settled = await tx.invoice.updateMany({
-          where: {
-            id: invoice.id,
-            tenantId,
-            status: { in: [InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE] },
-          },
-          data: {
-            status: InvoiceStatus.PAID,
-            amountPaid: invoice.amountDue,
-            paidAt,
-          },
-        });
-
-        if (settled.count === 0) {
-          throw new ConflictException(
-            'Invoice was updated by another operation. Reload it and try again.',
-          );
-        }
-
-        const payment = await tx.payment.create({
-          data: {
-            tenantId,
-            invoiceId: invoice.id,
-            status: dto.status,
-            amount: dto.amount,
-            currency: dto.currency,
-            paidAt,
-            provider: dto.provider,
-            providerReference: dto.providerReference,
-          },
-        });
-        await this.auditLogs.recordIn(tx, [
-          {
-            action: AuditLogAction.PaymentCreated,
-            entityType: AuditLogEntityType.Payment,
-            entityId: payment.id,
-            metadata: {
-              invoiceId: payment.invoiceId,
-              invoiceNumber: invoice.invoiceNumber,
-              status: payment.status,
-              amount: payment.amount,
-              currency: payment.currency,
-              provider: payment.provider,
-            },
-          },
-        ]);
-
-        return payment;
-      });
-
-      this.logger.log(
-        `created successful payment id=${payment.id} invoiceId=${invoice.id} tenantId=${tenantId}`,
+      assertRemainingAfter(invoice, { paid: dto.amount }, dto.remainingAfter);
+    } else if (dto.amount > remainingAmount(invoice)) {
+      throw new BadRequestException(
+        'A failed payment cannot exceed what remains due',
       );
-
-      await this.subscriptionRecovery.recoverIfSettled(invoice.subscriptionId);
-
-      return payment;
     }
-
-    const payment = await this.prisma.$transaction(async (tx) => {
-      const payment = await tx.payment.create({
-        data: {
-          tenantId,
-          invoiceId: invoice.id,
-          status: dto.status,
-          amount: dto.amount,
-          currency: dto.currency,
-          failureReason: dto.failureReason,
-          provider: dto.provider,
-          providerReference: dto.providerReference,
-        },
-      });
-      await this.auditLogs.recordIn(tx, [
-        {
-          action: AuditLogAction.PaymentCreated,
-          entityType: AuditLogEntityType.Payment,
-          entityId: payment.id,
-          metadata: {
-            invoiceId: payment.invoiceId,
-            status: payment.status,
-            amount: payment.amount,
-            currency: payment.currency,
-            provider: payment.provider,
-          },
-        },
-      ]);
-
-      return payment;
-    });
-
-    this.logger.log(
-      `created failed payment id=${payment.id} invoiceId=${invoice.id} tenantId=${tenantId}`,
-    );
-
-    return payment;
   }
 
   async findAll(query: PaymentsQueryDto): Promise<Paginated<PaymentView>> {
@@ -254,12 +287,15 @@ export class PaymentsService {
     };
   }
 
-  async findOne(id: number): Promise<PaymentView> {
+  async findOne(
+    id: number,
+    client: Prisma.TransactionClient = this.prisma,
+  ): Promise<PaymentView> {
     const tenantId = this.tenantContext.getTenantId();
 
     this.logger.debug(`get payment id=${id} tenantId=${tenantId}`);
 
-    const payment = await this.prisma.payment.findFirst({
+    const payment = await client.payment.findFirst({
       where: {
         id,
         tenantId,

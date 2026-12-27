@@ -1,11 +1,14 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
-import { Customer, InvoiceStatus, Prisma } from '@prisma/client';
+import { Customer, InvoiceStatus, Prisma, VatTreatment } from '@prisma/client';
+import { remainingAmount } from '../invoices/invoice-settlement';
+import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { Paginated } from '../common/dto/paginated.type';
 import { errorMessage } from '../common/error.util';
@@ -22,6 +25,8 @@ export type CustomerBalance = {
   due: number;
   /** The part of what is due whose date has passed. */
   overdue: number;
+  /** Paid in excess, or credited after the payment. */
+  toRefund: number;
 };
 
 export type CustomerSummary = {
@@ -93,10 +98,14 @@ export class CustomersService {
     const tenantId = this.tenantContext.getTenantId();
     await this.get(id);
     const where = { tenantId, customerId: id };
-    const unpaid = {
+    const unpaid: { in: InvoiceStatus[] } = {
       in: [InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE],
     };
-    const amounts = { amountDue: true, amountPaid: true } as const;
+    const amounts = {
+      amountDue: true,
+      amountPaid: true,
+      amountCredited: true,
+    } as const;
 
     const [subscriptions, liveSubscriptions, byStatus, late] =
       await Promise.all([
@@ -130,11 +139,15 @@ export class CustomersService {
         paid: 0,
         due: 0,
         overdue: 0,
+        toRefund: 0,
       };
 
-      if (status !== InvoiceStatus.VOID) {
-        balance.paid += _sum.amountPaid ?? 0;
-        balance.due += (_sum.amountDue ?? 0) - (_sum.amountPaid ?? 0);
+      balance.paid += _sum.amountPaid ?? 0;
+
+      if (unpaid.in.includes(status)) {
+        balance.due += remainingOf(_sum);
+      } else if (status === InvoiceStatus.PAID) {
+        balance.toRefund = -remainingOf(_sum);
       }
 
       balances.set(currency, balance);
@@ -144,7 +157,7 @@ export class CustomersService {
       const balance = balances.get(currency);
 
       if (balance) {
-        balance.overdue = (_sum.amountDue ?? 0) - (_sum.amountPaid ?? 0);
+        balance.overdue = remainingOf(_sum);
       }
     }
 
@@ -156,7 +169,8 @@ export class CustomersService {
     };
   }
 
-  async create(data: { name: string; email: string }): Promise<Customer> {
+  async create(data: CreateCustomerDto): Promise<Customer> {
+    assertVatTreatment(data);
     const tenantId = this.tenantContext.getTenantId();
     try {
       const customer = await this.prisma.$transaction(async (tx) => {
@@ -207,6 +221,7 @@ export class CustomersService {
           },
           data,
         });
+        assertVatTreatment(customer);
         await this.auditLogs.recordIn(tx, [
           {
             action: AuditLogAction.CustomerUpdated,
@@ -285,5 +300,33 @@ export class CustomersService {
       this.logger.error(`delete customer failed id=${id}: ${errorMessage(e)}`);
       throw e;
     }
+  }
+}
+
+type Sums = {
+  amountDue: number | null;
+  amountPaid: number | null;
+  amountCredited: number | null;
+};
+
+function remainingOf({ amountDue, amountPaid, amountCredited }: Sums): number {
+  return remainingAmount({
+    amountDue: amountDue ?? 0,
+    amountPaid: amountPaid ?? 0,
+    amountCredited: amountCredited ?? 0,
+  });
+}
+
+/** Without its number, the reverse charge has no legal ground. */
+function assertVatTreatment(
+  customer: Pick<CreateCustomerDto, 'vatTreatment' | 'vatNumber'>,
+): void {
+  if (
+    customer.vatTreatment === VatTreatment.REVERSE_CHARGE &&
+    (!customer.vatNumber || customer.vatNumber.startsWith('FR'))
+  ) {
+    throw new BadRequestException(
+      'The reverse charge needs the VAT number of another EU country',
+    );
   }
 }

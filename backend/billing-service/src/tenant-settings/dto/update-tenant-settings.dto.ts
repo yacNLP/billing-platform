@@ -1,5 +1,8 @@
+import { OperationCategory, VatRegime } from '@prisma/client';
 import {
+  IsBoolean,
   IsEmail,
+  IsEnum,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -9,6 +12,11 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { IsSiren } from '../../common/validation/legal-identity.decorator';
+import {
+  NotNull,
+  OptionalText,
+} from '../../common/validation/optional-text.decorator';
 import { IsCurrency } from '../../common/validation/is-currency.decorator';
 
 export class UpdateTenantSettingsDto {
@@ -80,4 +88,41 @@ export class UpdateTenantSettingsDto {
   @IsString()
   @MaxLength(1000)
   invoiceFooter?: string;
+
+  @IsOptional()
+  @IsSiren()
+  siren?: string | null;
+
+  @OptionalText(100)
+  legalForm?: string | null;
+
+  @OptionalText(50)
+  shareCapital?: string | null;
+
+  @OptionalText(100)
+  registerCity?: string | null;
+
+  /** Unchanged when absent. Once chosen, it cannot be removed. */
+  @NotNull()
+  @IsEnum(VatRegime)
+  vatRegime?: VatRegime;
+
+  /** In basis points: 2000 is 20%. */
+  @NotNull()
+  @IsInt()
+  @Min(1)
+  @Max(5000)
+  vatRate?: number;
+
+  @NotNull()
+  @IsBoolean()
+  isVatOnDebits?: boolean;
+
+  @NotNull()
+  @IsEnum(OperationCategory)
+  operationCategory?: OperationCategory;
+
+  /** Replaces the usual text on late payments. */
+  @OptionalText(1000)
+  latePaymentTerms?: string | null;
 }

@@ -1,0 +1,90 @@
+import { Invoice, InvoiceStatus, Prisma } from '@prisma/client';
+import { getDocumentContext } from './invoice-snapshot';
+import { totalsOf, vatRateOf } from './invoice-tax';
+import { nextInvoiceNumber } from './invoice-number';
+
+export type InvoiceLineInput = {
+  description: string;
+  quantity: number;
+  /** Without VAT, in minor units. */
+  unitAmount: number;
+  /** In basis points. The usual rate of the company when absent. */
+  vatRate?: number;
+};
+
+type InvoiceInput = {
+  tenantId: number;
+  customerId: number;
+  subscriptionId: number;
+  currency: string;
+  periodStart: Date;
+  periodEnd: Date;
+  issuedAt: Date;
+  dueAt: Date;
+  lines: InvoiceLineInput[];
+};
+
+/**
+ * The only way to issue an invoice: gives its number, computes its VAT and keeps
+ * a copy of what the law requires it to mention.
+ */
+export async function issueInvoice(
+  tx: Prisma.TransactionClient,
+  { lines: inputs, ...data }: InvoiceInput,
+): Promise<Invoice> {
+  const invoiceNumber = await nextInvoiceNumber(tx, data.tenantId);
+  const { snapshot, tax } = await getDocumentContext(
+    tx,
+    data.tenantId,
+    data.customerId,
+  );
+  const lines = inputs.map((line, index) => ({
+    tenantId: data.tenantId,
+    position: index + 1,
+    description: line.description,
+    quantity: line.quantity,
+    unitAmount: line.unitAmount,
+    amount: line.quantity * line.unitAmount,
+    vatRate: vatRateOf(tax, line.vatRate),
+  }));
+  const totals = totalsOf(lines);
+
+  return tx.invoice.create({
+    data: {
+      ...data,
+      invoiceNumber,
+      status: InvoiceStatus.ISSUED,
+      amountDue: totals.amount,
+      amountExclTax: totals.amountExclTax,
+      amountTax: totals.amountTax,
+      amountPaid: 0,
+      snapshot,
+      lines: { create: lines },
+    },
+  });
+}
+
+/** The end of a period is the first moment of the next one. */
+export function lastDayOf(period: { periodStart: Date; periodEnd: Date }) {
+  const end = period.periodEnd.getTime() - 1;
+  return new Date(Math.max(end, period.periodStart.getTime()));
+}
+
+/** What a subscription bills for a period, in the language of the customer. */
+export function subscriptionLineText(
+  planName: string,
+  period: { periodStart: Date; periodEnd: Date },
+  locale: string,
+): string {
+  const format = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'fr-FR', {
+    dateStyle: 'short',
+    timeZone: 'UTC',
+  });
+  const [from, to] = [period.periodStart, lastDayOf(period)].map((date) =>
+    format.format(date),
+  );
+
+  return locale === 'en'
+    ? `${planName}, from ${from} to ${to}`
+    : `${planName}, du ${from} au ${to}`;
+}

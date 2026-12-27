@@ -1,0 +1,130 @@
+import {
+  Customer,
+  OperationCategory,
+  Prisma,
+  TenantSettings,
+  VatRegime,
+  VatTreatment,
+} from '@prisma/client';
+import {
+  DEFAULT_VAT_RATE,
+  PLACEHOLDER_BILLING_EMAIL,
+} from '../tenant-settings/default-settings';
+import { Locale, toLocale } from '../email/email-template';
+import { TaxContext } from './invoice-tax';
+
+export type Party = {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  addressLine1: string | null;
+  addressLine2: string | null;
+  postalCode: string | null;
+  city: string | null;
+  country: string | null;
+  siren: string | null;
+  vatNumber: string | null;
+};
+
+/**
+ * What an issued document says about the seller, the buyer and the law that
+ * day. It is stored with the document, and never read again from the settings.
+ */
+export type DocumentSnapshot = {
+  locale: Locale;
+  seller: Party & {
+    legalForm: string | null;
+    shareCapital: string | null;
+    registerCity: string | null;
+    taxId: string | null;
+  };
+  buyer: Party;
+  vatRegime: VatRegime | null;
+  vatTreatment: VatTreatment;
+  isVatOnDebits: boolean;
+  operationCategory: OperationCategory;
+  latePaymentTerms: string | null;
+  footer: string | null;
+};
+
+export type DocumentContext = { snapshot: DocumentSnapshot; tax: TaxContext };
+
+export async function getDocumentContext(
+  client: Prisma.TransactionClient,
+  tenantId: number,
+  customerId: number,
+): Promise<DocumentContext> {
+  const [settings, tenant, customer] = [
+    await client.tenantSettings.findUnique({ where: { tenantId } }),
+    await client.tenant.findUniqueOrThrow({ where: { id: tenantId } }),
+    await client.customer.findFirstOrThrow({
+      where: { id: customerId, tenantId },
+    }),
+  ];
+
+  return {
+    snapshot: {
+      locale: toLocale(customer.locale),
+      seller: sellerOf(settings, tenant.name),
+      buyer: buyerOf(customer),
+      vatRegime: settings?.vatRegime ?? null,
+      vatTreatment: customer.vatTreatment,
+      isVatOnDebits: settings?.isVatOnDebits ?? false,
+      operationCategory:
+        settings?.operationCategory ?? OperationCategory.SERVICES,
+      latePaymentTerms: settings?.latePaymentTerms || null,
+      footer: settings?.invoiceFooter || null,
+    },
+    tax: taxContextOf(settings, customer),
+  };
+}
+
+export function taxContextOf(
+  settings: Pick<TenantSettings, 'vatRegime' | 'vatRate'> | null,
+  customer: Pick<Customer, 'vatTreatment'>,
+): TaxContext {
+  return {
+    vatRegime: settings?.vatRegime ?? null,
+    vatRate: settings?.vatRate ?? DEFAULT_VAT_RATE,
+    vatTreatment: customer.vatTreatment,
+  };
+}
+
+function sellerOf(
+  settings: TenantSettings | null,
+  tenantName: string,
+): DocumentSnapshot['seller'] {
+  const email = settings?.billingEmail;
+
+  return {
+    name: settings?.companyName ?? tenantName,
+    email: email && email !== PLACEHOLDER_BILLING_EMAIL ? email : null,
+    phone: settings?.phone || null,
+    addressLine1: settings?.addressLine1 || null,
+    addressLine2: settings?.addressLine2 || null,
+    postalCode: settings?.postalCode || null,
+    city: settings?.city || null,
+    country: settings?.country || null,
+    siren: settings?.siren ?? null,
+    vatNumber: settings?.vatNumber || null,
+    legalForm: settings?.legalForm || null,
+    shareCapital: settings?.shareCapital || null,
+    registerCity: settings?.registerCity || null,
+    taxId: settings?.taxId || null,
+  };
+}
+
+function buyerOf(customer: Customer): Party {
+  return {
+    name: customer.name,
+    email: customer.email,
+    phone: null,
+    addressLine1: customer.addressLine1,
+    addressLine2: customer.addressLine2,
+    postalCode: customer.postalCode,
+    city: customer.city,
+    country: customer.country,
+    siren: customer.siren,
+    vatNumber: customer.vatNumber,
+  };
+}

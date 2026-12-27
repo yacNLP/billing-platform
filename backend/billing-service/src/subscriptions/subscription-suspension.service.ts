@@ -33,6 +33,7 @@ import {
   SubscriptionBillingService,
 } from './subscription-billing.service';
 import { SubscriptionStatusService } from './subscription-status.service';
+import { getInvoiceTotals } from './invoice-total';
 import { isTrialPeriod } from './subscription-trial';
 
 const INVOICE_SUMMARY = {
@@ -43,6 +44,7 @@ const INVOICE_SUMMARY = {
   periodEnd: true,
   amountDue: true,
   amountPaid: true,
+  amountCredited: true,
   currency: true,
 } satisfies Prisma.InvoiceSelect;
 
@@ -54,6 +56,7 @@ type PreviewBase = {
   subscriptionId: number;
   status: SubscriptionStatus;
   effectiveAt: Date;
+  /** What each period is billed, VAT included. */
   amount: number;
   currency: string;
   outstanding: OutstandingDebt[];
@@ -545,7 +548,9 @@ export class SubscriptionSuspensionService {
       subscriptionId: subscription.id,
       status: subscription.status,
       effectiveAt,
-      amount: subscription.amountSnapshot,
+      amount: (
+        await getInvoiceTotals(client, subscription.tenantId, [subscription])
+      )(subscription),
       currency: subscription.currencySnapshot,
       outstanding: await getOutstandingDebts(
         client,

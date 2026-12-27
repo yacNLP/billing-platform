@@ -1,4 +1,5 @@
 import { InvoiceStatus, Prisma } from '@prisma/client';
+import { remainingAmount } from '../invoices/invoice-settlement';
 
 export type OutstandingDebt = {
   currency: string;
@@ -26,6 +27,7 @@ export async function getOutstandingDebts(
       currency: true,
       amountDue: true,
       amountPaid: true,
+      amountCredited: true,
       dueAt: true,
     },
     orderBy: { id: 'asc' },
@@ -33,7 +35,7 @@ export async function getOutstandingDebts(
   const debts = new Map<string, OutstandingDebt>();
 
   for (const invoice of invoices) {
-    const remaining = invoice.amountDue - invoice.amountPaid;
+    const remaining = remainingAmount(invoice);
 
     if (remaining <= 0) {
       continue;

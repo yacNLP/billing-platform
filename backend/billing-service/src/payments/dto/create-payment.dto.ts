@@ -90,4 +90,12 @@ export class CreatePaymentDto {
   @IsString()
   @MaxLength(200)
   providerReference?: string;
+
+  /**
+   * What the customer owes after this payment: more than 0 for a partial one,
+   * less for an overpayment. 0 when absent.
+   */
+  @IsOptional()
+  @IsInt()
+  remainingAfter?: number;
 }

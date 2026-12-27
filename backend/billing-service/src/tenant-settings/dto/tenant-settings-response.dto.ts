@@ -1,3 +1,5 @@
+import type { OperationCategory, VatRegime } from '@prisma/client';
+
 export class TenantSettingsResponseDto {
   id!: number;
   companyName!: string;
@@ -11,6 +13,15 @@ export class TenantSettingsResponseDto {
   country!: string;
   taxId!: string | null;
   vatNumber!: string | null;
+  siren!: string | null;
+  legalForm!: string | null;
+  shareCapital!: string | null;
+  registerCity!: string | null;
+  vatRegime!: VatRegime | null;
+  vatRate!: number;
+  isVatOnDebits!: boolean;
+  operationCategory!: OperationCategory;
+  latePaymentTerms!: string | null;
   defaultCurrency!: string;
   paymentTerms!: number;
   suspensionDecisionDays!: number;

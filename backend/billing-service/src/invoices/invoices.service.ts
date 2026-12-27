@@ -10,6 +10,7 @@ import {
   InvoiceStatus,
   Prisma,
   RegularizationResolution,
+  VatRegime,
 } from '@prisma/client';
 import { Paginated } from '../common/dto/paginated.type';
 import { errorMessage } from '../common/error.util';
@@ -27,12 +28,17 @@ import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { SubscriptionRecoveryService } from '../subscriptions/subscription-recovery.service';
 import { InvoiceRegularizationService } from './invoice-regularization.service';
-import { nextInvoiceNumber } from './invoice-number';
+import { recordPayment } from '../payments/record-payment';
+import { CreditNotesService } from './credit-notes.service';
+import { ResolveRegularizationDto } from './dto/resolve-regularization.dto';
+import { lockInvoice, remainingAmount } from './invoice-settlement';
+import {
+  InvoiceLineInput,
+  issueInvoice,
+  subscriptionLineText,
+} from './issue-invoice';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
 import { InvoicesQueryDto } from './dto/invoices-query.dto';
-
-const INVOICE_CHANGED_MESSAGE =
-  'Invoice was updated by another operation. Reload it and try again.';
 
 const INVOICE_LINKS = {
   customer: CUSTOMER_SUMMARY,
@@ -49,8 +55,26 @@ const INVOICE_LINKS = {
   },
 } satisfies Prisma.InvoiceInclude;
 
+/** What happened to the amount of an invoice since its issue. */
+const INVOICE_DETAILS = {
+  ...INVOICE_LINKS,
+  lines: { orderBy: { position: 'asc' } },
+  creditNotes: {
+    orderBy: { id: 'asc' },
+    omit: { snapshot: true },
+    include: { lines: { orderBy: { position: 'asc' } } },
+  },
+  payments: { orderBy: { id: 'asc' } },
+  refunds: { orderBy: { id: 'asc' } },
+} satisfies Prisma.InvoiceInclude;
+
 export type InvoiceView = Prisma.InvoiceGetPayload<{
   include: typeof INVOICE_LINKS;
+  omit: { snapshot: true };
+}>;
+
+export type InvoiceDetails = Prisma.InvoiceGetPayload<{
+  include: typeof INVOICE_DETAILS;
 }>;
 
 const PAYABLE_STATUSES: InvoiceStatus[] = [
@@ -58,12 +82,7 @@ const PAYABLE_STATUSES: InvoiceStatus[] = [
   InvoiceStatus.OVERDUE,
 ];
 
-type StatusChange = {
-  /** Throws when the invoice cannot make this change. */
-  check: (invoice: Invoice) => void;
-  data: (invoice: Invoice) => Prisma.InvoiceUpdateManyMutationInput;
-  then?: (tx: Prisma.TransactionClient, invoice: Invoice) => Promise<unknown>;
-};
+const VOID_REASON = 'Invoice canceled';
 
 @Injectable()
 export class InvoicesService {
@@ -75,6 +94,7 @@ export class InvoicesService {
     private readonly auditLogs: AuditLogsService,
     private readonly subscriptionRecovery: SubscriptionRecoveryService,
     private readonly regularization: InvoiceRegularizationService,
+    private readonly creditNotes: CreditNotesService,
   ) {}
 
   async create(dto: CreateInvoiceDto): Promise<Invoice> {
@@ -97,10 +117,6 @@ export class InvoicesService {
       throw new BadRequestException(
         'Invalid periodStart, periodEnd, dueAt, or issuedAt',
       );
-    }
-
-    if (dto.amountDue <= 0) {
-      throw new BadRequestException('amountDue must be greater than 0');
     }
 
     if (periodEnd <= periodStart) {
@@ -129,6 +145,7 @@ export class InvoicesService {
         id: dto.subscriptionId,
         tenantId,
       },
+      include: { plan: PLAN_SUMMARY },
     });
 
     if (!subscription) {
@@ -159,10 +176,17 @@ export class InvoicesService {
 
     try {
       const created = await this.prisma.$transaction(async (tx) => {
-        const invoiceNumber = await nextInvoiceNumber(tx, tenantId);
+        // Two concurrent requests cannot both bill overlapping periods.
+        await lockTenant(tx, tenantId);
+        const settings = await tx.tenantSettings.findUnique({
+          where: { tenantId },
+          select: { vatRegime: true },
+        });
 
-        // Checked under the lock taken by nextInvoiceNumber, so that two
-        // concurrent requests cannot both bill overlapping periods.
+        if (settings?.vatRegime) {
+          await this.assertChronological(tx, issuedAt);
+        }
+
         await this.assertNotSuspended(tx, subscription.id, periodStart);
 
         const overlappingInvoice = await tx.invoice.findFirst({
@@ -171,6 +195,9 @@ export class InvoicesService {
             subscriptionId: subscription.id,
             periodStart: { lt: periodEnd },
             periodEnd: { gt: periodStart },
+            // The period of a canceled invoice can be billed again, to correct it.
+            status: { not: InvoiceStatus.VOID },
+            amountCredited: { lt: this.prisma.invoice.fields.amountDue },
           },
           select: { id: true },
         });
@@ -181,21 +208,22 @@ export class InvoicesService {
           );
         }
 
-        const created = await tx.invoice.create({
-          data: {
-            tenantId,
-            subscriptionId: subscription.id,
-            customerId: customer.id,
-            invoiceNumber,
-            status: InvoiceStatus.ISSUED,
-            currency: subscription.currencySnapshot,
-            amountDue: dto.amountDue,
-            amountPaid: 0,
-            periodStart,
-            periodEnd,
-            issuedAt,
-            dueAt,
-          },
+        const created = await issueInvoice(tx, {
+          tenantId,
+          subscriptionId: subscription.id,
+          customerId: customer.id,
+          currency: subscription.currencySnapshot,
+          periodStart,
+          periodEnd,
+          issuedAt,
+          dueAt,
+          lines: linesOf(dto, settings?.vatRegime ?? null, () =>
+            subscriptionLineText(
+              subscription.plan.name,
+              { periodStart, periodEnd },
+              customer.locale,
+            ),
+          ),
         });
         await this.auditLogs.recordIn(tx, [
           {
@@ -207,6 +235,7 @@ export class InvoicesService {
               subscriptionId: created.subscriptionId,
               invoiceNumber: created.invoiceNumber,
               amountDue: created.amountDue,
+              amountTax: created.amountTax,
               currency: created.currency,
               periodStart: created.periodStart.toISOString(),
               periodEnd: created.periodEnd.toISOString(),
@@ -265,6 +294,7 @@ export class InvoicesService {
         skip,
         take: pageSize,
         include: INVOICE_LINKS,
+        omit: { snapshot: true },
       }),
     ]);
 
@@ -279,10 +309,10 @@ export class InvoicesService {
     };
   }
 
-  async findOne(id: number): Promise<InvoiceView> {
+  async findOne(id: number): Promise<InvoiceDetails> {
     const invoice = await this.prisma.invoice.findFirst({
       where: { id, tenantId: this.tenantContext.getTenantId() },
-      include: INVOICE_LINKS,
+      include: INVOICE_DETAILS,
     });
 
     if (!invoice) {
@@ -292,117 +322,31 @@ export class InvoicesService {
     return invoice;
   }
 
+  /** Records what remains due as received today. */
   async markAsPaid(id: number): Promise<Invoice> {
-    const updated = await this.changeStatus(
-      id,
-      AuditLogAction.InvoiceMarkedPaid,
-      {
-        check: (invoice) => {
-          if (!PAYABLE_STATUSES.includes(invoice.status)) {
-            throw new BadRequestException(
-              'Only issued or overdue invoices can be marked as paid',
-            );
-          }
-        },
-        data: (invoice) => ({
-          status: InvoiceStatus.PAID,
-          amountPaid: invoice.amountDue,
-          paidAt: new Date(),
-        }),
-      },
-    );
-
-    await this.subscriptionRecovery.recoverIfSettled(updated.subscriptionId);
-
-    return updated;
-  }
-
-  async markAsVoid(id: number): Promise<Invoice> {
-    return this.changeStatus(id, AuditLogAction.InvoiceVoided, {
-      check: (invoice) => {
-        if (invoice.status !== InvoiceStatus.ISSUED) {
-          throw new BadRequestException('Only issued invoices can be voided');
-        }
-
-        if (invoice.amountPaid > 0) {
-          throw new ConflictException(
-            'An invoice with a recorded payment cannot be voided',
-          );
-        }
-      },
-      data: () => ({ status: InvoiceStatus.VOID, voidedAt: new Date() }),
-      // Voiding is one of the decisions that a regularization waits for.
-      then: (tx, invoice) =>
-        this.regularization.resolvePending(
-          tx,
-          invoice,
-          RegularizationResolution.VOIDED,
-          null,
-        ),
-    });
-  }
-
-  async markAsOverdue(id: number): Promise<Invoice> {
-    return this.changeStatus(id, AuditLogAction.InvoiceMarkedOverdue, {
-      check: (invoice) => {
-        if (invoice.status !== InvoiceStatus.ISSUED) {
-          throw new BadRequestException(
-            'Only issued invoices can be marked as overdue',
-          );
-        }
-
-        if (invoice.dueAt >= new Date()) {
-          throw new BadRequestException(
-            'Only past-due invoices can be marked as overdue',
-          );
-        }
-      },
-      data: () => ({ status: InvoiceStatus.OVERDUE }),
-    });
-  }
-
-  /** Checks, changes and audits one invoice, or does nothing at all. */
-  private async changeStatus(
-    id: number,
-    action: AuditLogAction,
-    { check, data, then }: StatusChange,
-  ): Promise<Invoice> {
     const tenantId = this.tenantContext.getTenantId();
-
     const updated = await this.prisma.$transaction(async (tx) => {
-      const invoice = await this.findInvoiceOrThrow(id, tenantId, tx);
-      check(invoice);
-      await lockTenant(tx, tenantId);
+      const invoice = await lockInvoice(tx, tenantId, id);
 
-      const { count } = await tx.invoice.updateMany({
-        where: {
-          id,
-          tenantId,
-          status: invoice.status,
-          amountPaid: invoice.amountPaid,
-        },
-        data: data(invoice),
-      });
-
-      if (count === 0) {
-        throw new ConflictException(INVOICE_CHANGED_MESSAGE);
+      if (!PAYABLE_STATUSES.includes(invoice.status)) {
+        throw new BadRequestException(
+          'Only issued or overdue invoices can be marked as paid',
+        );
       }
 
-      await then?.(tx, invoice);
-      const updated = await this.findInvoiceOrThrow(id, tenantId, tx);
+      const { invoice: updated, payment } = await recordPayment(tx, invoice, {
+        amount: remainingAmount(invoice),
+        paidAt: new Date(),
+        provider: 'manual',
+      });
       await this.auditLogs.recordIn(tx, [
         {
-          action,
+          action: AuditLogAction.InvoiceMarkedPaid,
           entityType: AuditLogEntityType.Invoice,
           entityId: id,
           metadata: {
-            invoiceNumber: updated.invoiceNumber,
-            statusBefore: invoice.status,
-            statusAfter: updated.status,
-            dueAt: updated.dueAt.toISOString(),
-            amountDue: updated.amountDue,
-            amountPaid: updated.amountPaid,
-            currency: updated.currency,
+            ...statusChange(invoice, updated),
+            paymentId: payment.id,
           },
         },
       ]);
@@ -410,9 +354,106 @@ export class InvoicesService {
       return updated;
     });
 
-    this.logger.log(`${action} id=${id} tenantId=${tenantId}`);
+    await this.subscriptionRecovery.recoverIfSettled(updated.subscriptionId);
 
     return updated;
+  }
+
+  /** Cancels an unpaid invoice with a credit note of its whole amount. */
+  async markAsVoid(id: number): Promise<Invoice> {
+    const tenantId = this.tenantContext.getTenantId();
+
+    return this.prisma.$transaction(async (tx) => {
+      const invoice = await lockInvoice(tx, tenantId, id);
+
+      if (invoice.status !== InvoiceStatus.ISSUED) {
+        throw new BadRequestException('Only issued invoices can be voided');
+      }
+
+      assertNothingPaid(invoice);
+      await this.creditNotes.creditInFull(tx, invoice, VOID_REASON);
+
+      return this.findInvoiceOrThrow(id, tenantId, tx);
+    });
+  }
+
+  /** The decision of an admin on an invoice issued for a suspended period. */
+  async resolveRegularization(
+    id: number,
+    { resolution, note }: ResolveRegularizationDto,
+  ): Promise<Invoice> {
+    const tenantId = this.tenantContext.getTenantId();
+
+    return this.prisma.$transaction(async (tx) => {
+      const invoice = await lockInvoice(tx, tenantId, id);
+      const resolved = await this.regularization.resolvePending(
+        tx,
+        invoice,
+        resolution,
+        note,
+      );
+
+      if (!resolved) {
+        throw new ConflictException(
+          'This invoice has no regularization waiting for a decision',
+        );
+      }
+
+      if (resolution === RegularizationResolution.VOIDED) {
+        if (!PAYABLE_STATUSES.includes(invoice.status)) {
+          throw new ConflictException('Only an unpaid invoice can be voided');
+        }
+
+        assertNothingPaid(invoice);
+        await this.creditNotes.creditInFull(tx, invoice, note || VOID_REASON);
+      }
+
+      if (
+        resolution === RegularizationResolution.HANDLED_EXTERNALLY &&
+        invoice.status !== InvoiceStatus.PAID
+      ) {
+        throw new BadRequestException(
+          'Only a paid invoice can be refunded or credited outside RevenueOps',
+        );
+      }
+
+      return this.findInvoiceOrThrow(id, tenantId, tx);
+    });
+  }
+
+  async markAsOverdue(id: number): Promise<Invoice> {
+    const tenantId = this.tenantContext.getTenantId();
+
+    return this.prisma.$transaction(async (tx) => {
+      const invoice = await lockInvoice(tx, tenantId, id);
+
+      if (invoice.status !== InvoiceStatus.ISSUED) {
+        throw new BadRequestException(
+          'Only issued invoices can be marked as overdue',
+        );
+      }
+
+      if (invoice.dueAt >= new Date()) {
+        throw new BadRequestException(
+          'Only past-due invoices can be marked as overdue',
+        );
+      }
+
+      const updated = await tx.invoice.update({
+        where: { id, tenantId },
+        data: { status: InvoiceStatus.OVERDUE },
+      });
+      await this.auditLogs.recordIn(tx, [
+        {
+          action: AuditLogAction.InvoiceMarkedOverdue,
+          entityType: AuditLogEntityType.Invoice,
+          entityId: id,
+          metadata: statusChange(invoice, updated),
+        },
+      ]);
+
+      return updated;
+    });
   }
 
   async markOverdueInvoices(): Promise<number> {
@@ -458,6 +499,28 @@ export class InvoicesService {
     };
   }
 
+  /** The numbers follow the dates, as the tax rules require. */
+  private async assertChronological(
+    tx: Prisma.TransactionClient,
+    issuedAt: Date,
+  ): Promise<void> {
+    const last = await tx.invoice.findFirst({
+      where: { tenantId: this.tenantContext.getTenantId() },
+      orderBy: { id: 'desc' },
+      select: { issuedAt: true },
+    });
+
+    if (last && issuedAt < startOfUtcDay(last.issuedAt)) {
+      throw new ConflictException(
+        `The last invoice is dated ${last.issuedAt.toISOString()}: the next one cannot be older`,
+      );
+    }
+
+    if (startOfUtcDay(issuedAt) > new Date()) {
+      throw new BadRequestException('An invoice cannot be dated in the future');
+    }
+  }
+
   /** A period that starts while the service is suspended is not billed. */
   private async assertNotSuspended(
     tx: Prisma.TransactionClient,
@@ -499,6 +562,59 @@ export class InvoicesService {
 
     return invoice;
   }
+}
+
+/** An amount without lines is a total, which says nothing about the VAT. */
+function linesOf(
+  dto: CreateInvoiceDto,
+  vatRegime: VatRegime | null,
+  describe: () => string,
+): InvoiceLineInput[] {
+  if (dto.lines) {
+    if (dto.amountDue !== undefined) {
+      throw new BadRequestException('Send either lines or amountDue');
+    }
+
+    if (dto.lines.some(({ vatRate }) => vatRate) && !vatRegime) {
+      throw new BadRequestException(
+        'Choose the VAT regime of the company before a rate',
+      );
+    }
+
+    return dto.lines;
+  }
+
+  if (dto.amountDue === undefined) {
+    throw new BadRequestException('An invoice needs at least one line');
+  }
+
+  if (vatRegime) {
+    throw new BadRequestException(
+      'Send lines instead of amountDue, to compute the VAT',
+    );
+  }
+
+  return [{ description: describe(), quantity: 1, unitAmount: dto.amountDue }];
+}
+
+function assertNothingPaid(invoice: Invoice): void {
+  if (invoice.amountPaid > 0) {
+    throw new ConflictException(
+      'An invoice with a recorded payment cannot be voided',
+    );
+  }
+}
+
+function statusChange(before: Invoice, after: Invoice) {
+  return {
+    invoiceNumber: after.invoiceNumber,
+    statusBefore: before.status,
+    statusAfter: after.status,
+    dueAt: after.dueAt.toISOString(),
+    amountDue: after.amountDue,
+    amountPaid: after.amountPaid,
+    currency: after.currency,
+  };
 }
 
 function startOfUtcDay(date: Date): Date {

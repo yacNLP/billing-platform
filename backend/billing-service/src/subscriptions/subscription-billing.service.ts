@@ -1,17 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
-import {
-  InvoiceStatus,
-  Prisma,
-  Subscription,
-  SubscriptionStatus,
-} from '@prisma/client';
+import { Prisma, Subscription, SubscriptionStatus } from '@prisma/client';
 import type { JobSummary } from '../admin-jobs/job-summary.type';
 import { assertConfirmed, confirmationOf } from '../common/confirmation';
 import { errorMessage } from '../common/error.util';
 import { BatchResult, processEach, summarize } from '../common/process-each';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
-import { nextInvoiceNumber } from '../invoices/invoice-number';
+import { issueInvoice, subscriptionLineText } from '../invoices/issue-invoice';
 import { PrismaService } from '../prisma.service';
 import { getPaymentTermsDays } from '../tenant-settings/payment-terms';
 import {
@@ -24,6 +19,7 @@ import type {
   BillingPreview,
   BillingPreviewItem,
 } from './billing-preview.type';
+import { getInvoiceTotals } from './invoice-total';
 import { hasStarted, isTrialPeriod } from './subscription-trial';
 
 /**
@@ -198,6 +194,7 @@ export class SubscriptionBillingService {
           confirmationOf(
             this.previewItem(
               current,
+              (await getInvoiceTotals(tx, tenantId, [current]))(current),
               renewalPeriods(now),
               await this.findInvoices(tx, [current]),
               assertCurrentPeriodBilled,
@@ -321,7 +318,7 @@ export class SubscriptionBillingService {
 
     // Also locks the tenant, so the check below cannot race with another
     // invoice creation.
-    const invoiceNumber = await nextInvoiceNumber(tx, tenantId);
+    await lockTenant(tx, tenantId);
     const [unbilled] = await this.withoutBilled(tx, subscription, [period]);
 
     if (!unbilled) {
@@ -329,21 +326,29 @@ export class SubscriptionBillingService {
     }
 
     const issuedAt = new Date();
-
-    await tx.invoice.create({
-      data: {
-        tenantId,
-        customerId: subscription.customerId,
-        subscriptionId: subscription.id,
-        invoiceNumber,
-        status: InvoiceStatus.ISSUED,
-        currency: subscription.currencySnapshot,
-        amountDue: subscription.amountSnapshot,
-        amountPaid: 0,
-        ...period,
-        issuedAt,
-        dueAt: addDays(issuedAt, await getPaymentTermsDays(tx, tenantId)),
+    const { plan, customer } = await tx.subscription.findUniqueOrThrow({
+      where: { id: subscription.id },
+      select: {
+        plan: { select: { name: true } },
+        customer: { select: { locale: true } },
       },
+    });
+
+    await issueInvoice(tx, {
+      tenantId,
+      customerId: subscription.customerId,
+      subscriptionId: subscription.id,
+      currency: subscription.currencySnapshot,
+      ...period,
+      issuedAt,
+      dueAt: addDays(issuedAt, await getPaymentTermsDays(tx, tenantId)),
+      lines: [
+        {
+          description: subscriptionLineText(plan.name, period, customer.locale),
+          quantity: 1,
+          unitAmount: subscription.amountSnapshot,
+        },
+      ],
     });
 
     return true;
@@ -420,9 +425,15 @@ export class SubscriptionBillingService {
       }
     }
 
+    const getInvoiceTotal = await getInvoiceTotals(
+      this.prisma,
+      this.tenantContext.getTenantId(),
+      subscriptions,
+    );
     const items = subscriptions.map((subscription) =>
       this.previewItem(
         subscription,
+        getInvoiceTotal(subscription),
         getPeriods,
         invoices.get(subscription.id) ?? [],
         check,
@@ -457,6 +468,7 @@ export class SubscriptionBillingService {
 
   private previewItem(
     subscription: Subscription,
+    amount: number,
     getPeriods: (subscription: Subscription) => BillingPeriod[],
     invoices: InvoicedPeriod[],
     check?: typeof assertCurrentPeriodBilled,
@@ -484,7 +496,7 @@ export class SubscriptionBillingService {
         hasMore: allPeriods.length > periods.length,
         invoices: toBill.map((period) => ({
           ...period,
-          amount: subscription.amountSnapshot,
+          amount,
           currency: subscription.currencySnapshot,
         })),
         alreadyBilledPeriods: periods.length - toBill.length,

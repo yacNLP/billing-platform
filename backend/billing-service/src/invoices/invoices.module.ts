@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { EmailModule } from 'src/email/email.module';
+import { PaymentsModule } from '../payments/payments.module';
+import { CreditNotesService } from './credit-notes.service';
 import { InvoiceRegularizationService } from './invoice-regularization.service';
 import { InvoicesController } from './invoices.controller';
 import { InvoicesService } from './invoices.service';
@@ -17,10 +19,12 @@ import { InvoicePdfService } from './invoice-pdf.service';
     TenantSettingsModule,
     EmailModule,
     SubscriptionsModule,
+    PaymentsModule,
   ],
   controllers: [InvoicesController],
   providers: [
     InvoicesService,
+    CreditNotesService,
     InvoicePdfService,
     InvoiceEmailService,
     InvoiceRegularizationService,

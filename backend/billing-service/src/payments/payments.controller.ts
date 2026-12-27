@@ -4,12 +4,14 @@ import {
   Get,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Role } from 'src/auth/role.enum';
 import { Roles } from 'src/auth/roles.decorator';
+import { CancelMoneyDto } from './dto/cancel-money.dto';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { PaymentsQueryDto } from './dto/payments-query.dto';
 import { PaymentsService } from './payments.service';
@@ -24,6 +26,12 @@ export class PaymentsController {
   @Post()
   create(@Body() dto: CreatePaymentDto) {
     return this.paymentsService.create(dto);
+  }
+
+  @Roles(Role.ADMIN)
+  @Patch(':id/cancel')
+  cancel(@Param('id', ParseIntPipe) id: number, @Body() dto: CancelMoneyDto) {
+    return this.paymentsService.cancel(id, dto);
   }
 
   @Get()

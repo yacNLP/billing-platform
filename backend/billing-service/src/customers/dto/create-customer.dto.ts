@@ -1,4 +1,22 @@
-import { IsEmail, IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { VatTreatment } from '@prisma/client';
+import {
+  IsEmail,
+  IsEnum,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
+import {
+  IsCountryCode,
+  IsSiren,
+  IsVatNumber,
+} from '../../common/validation/legal-identity.decorator';
+import {
+  NotNull,
+  OptionalText,
+} from '../../common/validation/optional-text.decorator';
 
 export class CreateCustomerDto {
   @IsString()
@@ -9,4 +27,37 @@ export class CreateCustomerDto {
   @IsEmail()
   @MaxLength(190)
   email!: string;
+
+  @IsOptional()
+  @IsSiren()
+  siren?: string | null;
+
+  @IsOptional()
+  @IsVatNumber()
+  vatNumber?: string | null;
+
+  @OptionalText(200)
+  addressLine1?: string | null;
+
+  @OptionalText(200)
+  addressLine2?: string | null;
+
+  @OptionalText(20)
+  postalCode?: string | null;
+
+  @OptionalText(100)
+  city?: string | null;
+
+  @IsOptional()
+  @IsCountryCode()
+  country?: string | null;
+
+  @NotNull()
+  @IsEnum(VatTreatment)
+  vatTreatment?: VatTreatment;
+
+  /** Of the documents and emails that the customer receives. */
+  @NotNull()
+  @IsIn(['fr', 'en'])
+  locale?: string;
 }

@@ -7,6 +7,7 @@ import {
 } from '@prisma/client';
 import { Paginated } from '../common/dto/paginated.type';
 import { TenantContext } from '../common/tenant/tenant.context';
+import { remainingAmount } from '../invoices/invoice-settlement';
 import { PrismaService } from '../prisma.service';
 import { LIVE_STATUSES } from '../subscriptions/live-statuses';
 import { getSuspensionDecisionDays } from '../tenant-settings/suspension-decision';
@@ -86,6 +87,11 @@ export class RevenueActionsService {
         build: () => this.buildCatchUpActions(),
       },
       {
+        types: [RevenueActionType.REFUND_DUE],
+        severity: RevenueActionSeverity.HIGH,
+        build: () => this.buildRefundActions(tenantId),
+      },
+      {
         types: [RevenueActionType.FAILED_PAYMENT],
         severity: RevenueActionSeverity.MEDIUM,
         build: () => this.buildFailedPaymentActions(tenantId),
@@ -137,6 +143,7 @@ export class RevenueActionsService {
         invoiceNumber: true,
         amountDue: true,
         amountPaid: true,
+        amountCredited: true,
         currency: true,
         dueAt: true,
       },
@@ -150,7 +157,7 @@ export class RevenueActionsService {
       description: `${invoice.invoiceNumber} is overdue and still has an outstanding balance.`,
       entityType: 'invoice',
       entityId: invoice.id,
-      amount: invoice.amountDue - invoice.amountPaid,
+      amount: remainingAmount(invoice),
       currency: invoice.currency,
       suggestedAction: 'Review invoice and collect payment',
       createdFromRule: RevenueActionsService.OVERDUE_INVOICE_RULE,
@@ -332,6 +339,49 @@ export class RevenueActionsService {
     );
   }
 
+  /** Customers who paid too much, or whose paid invoice was credited since. */
+  private async buildRefundActions(
+    tenantId: number,
+  ): Promise<RevenueActionResponseDto[]> {
+    const invoices = await this.prisma.invoice.findMany({
+      where: {
+        tenantId,
+        status: InvoiceStatus.PAID,
+        OR: [
+          { amountCredited: { gt: 0 } },
+          { amountPaid: { gt: this.prisma.invoice.fields.amountDue } },
+        ],
+      },
+      orderBy: { id: 'asc' },
+      select: {
+        id: true,
+        customerId: true,
+        invoiceNumber: true,
+        amountDue: true,
+        amountPaid: true,
+        amountCredited: true,
+        currency: true,
+      },
+    });
+
+    return invoices
+      .filter((invoice) => remainingAmount(invoice) < 0)
+      .map((invoice): RevenueActionResponseDto => ({
+        key: `refund-due:invoice:${invoice.id}`,
+        severity: RevenueActionSeverity.HIGH,
+        type: RevenueActionType.REFUND_DUE,
+        title: `Refund due on invoice ${invoice.invoiceNumber}`,
+        description: `The customer paid more than what ${invoice.invoiceNumber} asks for.`,
+        entityType: 'invoice',
+        entityId: invoice.id,
+        amount: -remainingAmount(invoice),
+        currency: invoice.currency,
+        suggestedAction: 'Give the money back, then record the refund',
+        createdFromRule: 'refund-due',
+        metadata: { customerId: invoice.customerId },
+      }));
+  }
+
   private async buildCatchUpActions(): Promise<RevenueActionResponseDto[]> {
     const items = await this.subscriptionBilling.previewCatchUps();
 
@@ -381,6 +431,7 @@ export class RevenueActionsService {
             invoiceNumber: true,
             amountDue: true,
             amountPaid: true,
+            amountCredited: true,
             currency: true,
             dueAt: true,
           },
@@ -406,7 +457,7 @@ export class RevenueActionsService {
         description: `${payment.invoice.invoiceNumber} has a failed payment and still has an outstanding balance.`,
         entityType: 'invoice',
         entityId: payment.invoice.id,
-        amount: payment.invoice.amountDue - payment.invoice.amountPaid,
+        amount: remainingAmount(payment.invoice),
         currency: payment.invoice.currency,
         suggestedAction: 'Review failed payment and follow up with customer',
         createdFromRule: RevenueActionsService.FAILED_PAYMENT_RULE,
