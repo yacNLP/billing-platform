@@ -23,4 +23,4 @@ pg_restore --no-owner --no-privileges --file=- "$file" |
   sed -E 's/^CREATE SCHEMA public;$/CREATE SCHEMA IF NOT EXISTS public;/' |
   psql --no-psqlrc --quiet --single-transaction --set ON_ERROR_STOP=1 --output=/dev/null
 
-echo "Restored. Now run prisma/checks/production-check.sql on it."
+echo "Restored. Now run scripts/check-production.sh on it."

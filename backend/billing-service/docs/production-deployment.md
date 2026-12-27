@@ -52,20 +52,22 @@ Do not rely on these alone:
 
 Use the **direct** connection string of Neon for `psql`, not the pooled one.
 
+What the check blocks on, on the schema in production and on each later one: a failed migration, a missing unique index, data linked to another company, an open company without an admin, amounts that contradict the status, the payments, the refunds or the credit notes, a suspension that contradicts its subscription, and a rollback guard with less than its four triggers. Paying more than what remains after a credit note is allowed: it is a `REVIEW` finding, money to give back.
+
 1. **Check the database.** Writes nothing, and shows ids and totals only:
 
    ```bash
-   psql "$DATABASE_URL" -X -f prisma/checks/production-check.sql | tee before.txt
+   scripts/check-production.sh before.txt; echo "exit code: $?"
    ```
 
-   It exits with `3` on a `BLOCKING` finding: stop there.
+   It exits with `0` when nothing blocks. With anything else, stop there: `3` is a `BLOCKING` finding, or a check that could not finish. Do not replace the script by `psql … | tee`: a pipe gives the exit code of `tee`, always `0`, unless `set -o pipefail` is on.
 2. **Back up.** Create a Neon branch from the current state, named after the date and the commit in production. Write down the time in UTC.
 3. **Deploy the API.** Render, Manual Deploy, Deploy a specific commit. Its start applies the migrations. Follow the log until `All migrations have been successfully applied.`
 4. **Verify the API.**
 
    ```bash
    curl --fail https://<api-domain>/readyz
-   psql "$DATABASE_URL" -X -f prisma/checks/production-check.sql | tee after.txt
+   scripts/check-production.sh after.txt; echo "exit code: $?"
    diff before.txt after.txt
    ```
 
@@ -104,7 +106,7 @@ Afterwards, check that Auto-Deploy is still off on Render, and revert the merge 
 
 Not done yet. It needs a dedicated Neon branch, never the connection string of production.
 
-1. Create a Neon branch from production, and run `production-check.sql` on it.
+1. Create a Neon branch from production, and run `scripts/check-production.sh` on it.
 2. Start the commit in production against it, locally, with `EMAIL_MODE=noop` and `BILLING_JOBS_ENABLED=false`. A copy contains real email addresses.
 3. Do steps 1 to 5 of the release, and measure how long the migrations take.
 4. Run the renewal **dry run**, and compare it with the catch-ups that the check reports.

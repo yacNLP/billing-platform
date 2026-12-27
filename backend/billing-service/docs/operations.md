@@ -172,7 +172,7 @@ It only reads the database, and needs the direct connection string (not the `-po
 RESTORE_DATABASE_URL=postgresql://... scripts/restore-database.sh <file>
 ```
 
-It refuses a database that already holds tables, and restores everything or nothing. Restore into a **new** database, run `prisma/checks/production-check.sql` on it, compare, and only then change `DATABASE_URL`.
+It refuses a database that already holds tables, and restores everything or nothing. Restore into a **new** database, run `DATABASE_URL=<the new one> scripts/check-production.sh <file>` on it, compare, and only then change `DATABASE_URL`.
 
 A backup that was never restored proves nothing: restore one every quarter, and note how long it takes. This was tried locally (identical content), not on Neon.
 

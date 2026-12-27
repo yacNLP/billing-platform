@@ -13,9 +13,11 @@ DO $$
 BEGIN
   IF (
     SELECT count(*) FROM pg_trigger
-    WHERE tgname LIKE 'billing_guard_%' AND tgenabled = 'O'
-      AND tgrelid IN ('"Subscription"'::regclass, '"Invoice"'::regclass)
-  ) <> 3 THEN
+    WHERE tgenabled = 'O' AND tgname IN (
+      'billing_guard_check_settlement', 'billing_guard_note_renewal',
+      'billing_guard_check_subscription', 'billing_guard_check_invoice'
+    )
+  ) <> 4 THEN
     RAISE EXCEPTION 'Run billing-guard-install.sql first';
   END IF;
 END $$;

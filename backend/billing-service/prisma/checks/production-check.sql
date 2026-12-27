@@ -1,11 +1,11 @@
 -- Read-only check of a database, to run before and after a production deploy.
 -- See docs/production-deployment.md.
 --
---   psql "$DATABASE_URL" -X -f prisma/checks/production-check.sql
+--   scripts/check-production.sh <file to write>
 --
 -- It writes nothing: PostgreSQL itself refuses any write in this transaction. It
--- works before and after the migrations of the suspensions, and shows ids and
--- totals only, never a name or an email.
+-- works on every schema from the one in production, before the suspensions, to the
+-- current one, and shows ids and totals only, never a name or an email.
 --
 -- Exit code: 0 when nothing blocks the deploy, 3 otherwise.
 
@@ -22,7 +22,14 @@ SET LOCAL lock_timeout = '2s';
 
 SELECT
   to_regclass('"SubscriptionSuspension"') IS NOT NULL AS suspensions_exist,
-  to_regclass('"Subscription_one_live_per_product_key"') IS NOT NULL AS contracts_exist
+  to_regclass('"Subscription_one_live_per_product_key"') IS NOT NULL AS contracts_exist,
+  to_regclass('"CreditNote"') IS NOT NULL AS credits_exist,
+  to_regclass('"SubscriptionChange"') IS NOT NULL AS changes_exist,
+  to_regclass('"Membership"') IS NOT NULL AS memberships_exist,
+  EXISTS (
+    SELECT 1 FROM pg_attribute
+    WHERE attrelid = '"Tenant"'::regclass AND attname = 'closedAt' AND NOT attisdropped
+  ) AS closing_exists
 \gset
 
 \echo
@@ -102,6 +109,45 @@ FROM "Invoice" GROUP BY 1, 2 ORDER BY 1, 2;
   $$ AS replaced_ids
   \gset
 \endif
+-- Without the credit notes, there is no refund and no canceled payment either.
+\if :credits_exist
+  \set credited 'i."amountCredited"'
+  \set payment_counts 'y."canceledAt" IS NULL'
+  \set refunds 'SELECT r."invoiceId", r."tenantId", r."amount" FROM "Refund" r WHERE r."canceledAt" IS NULL'
+  \set credit_notes 'SELECT c."invoiceId", c."tenantId", c."amount" FROM "CreditNote" c'
+\else
+  \set credited 0
+  \set payment_counts true
+  \set refunds 'SELECT 0 AS "invoiceId", 0 AS "tenantId", 0 AS "amount" WHERE false'
+  \set credit_notes 'SELECT 0 AS "invoiceId", 0 AS "tenantId", 0 AS "amount" WHERE false'
+\endif
+-- The invoice of a change completes the one of the period, for the same days.
+\if :changes_exist
+  \set covers_period 'i."subscriptionChangeId" IS NULL'
+\else
+  \set covers_period true
+\endif
+-- The role of a user is only right before the memberships.
+\if :memberships_exist
+  \set admins 'SELECT m."tenantId" FROM "Membership" m WHERE m."role" = \'ADMIN\''
+\else
+  \set admins 'SELECT u."tenantId" FROM "User" u WHERE u."role" = \'ADMIN\''
+\endif
+-- Nothing is billed there any more, and nobody can decide anything.
+\if :closing_exists
+  \set closed_ids 'SELECT t."id" FROM "Tenant" t WHERE t."closedAt" IS NOT NULL'
+\else
+  \set closed_ids 'SELECT 0 WHERE false'
+\endif
+SELECT
+  count(*) AS guard_triggers,
+  count(*) IN (0, 4) AS is_guard_whole
+FROM pg_trigger
+WHERE tgenabled = 'O' AND tgname IN (
+  'billing_guard_check_settlement', 'billing_guard_note_renewal',
+  'billing_guard_check_subscription', 'billing_guard_check_invoice'
+)
+\gset
 -- One row per check. BLOCKING: do not deploy before it is understood.
 -- REVIEW: expected, but somebody has to decide after the deploy.
 WITH
@@ -117,6 +163,7 @@ live AS (
   FROM "Subscription" s
   JOIN "Plan" p ON p."id" = s."planId"
   WHERE s."status"::text IN ('ACTIVE', 'PAST_DUE', 'SUSPENDED')
+    AND s."tenantId" NOT IN (:closed_ids)
 ),
 -- Not billed by the new version until an admin decides.
 replaced AS (
@@ -128,9 +175,31 @@ renewable AS (
     AND NOT "cancelAtPeriodEnd"
     AND "id" NOT IN (SELECT "id" FROM replaced)
 ),
-paid AS (
+refunds AS (:refunds),
+credit_notes AS (:credit_notes),
+payments AS (
   SELECT "invoiceId", sum("amount") AS total
-  FROM "Payment" WHERE "status" = 'SUCCESS' GROUP BY 1
+  FROM "Payment" y WHERE "status" = 'SUCCESS' AND :payment_counts GROUP BY 1
+),
+-- Same rules as src/invoices/invoice-settlement.ts. A refund counts as soon as it
+-- is asked for, before Stripe confirms it.
+invoices AS (
+  SELECT
+    i."id", i."subscriptionId", i."status", i."amountDue", i."amountPaid",
+    i."periodStart", i."periodEnd", i."dueAt",
+    :credited AS credited,
+    i."amountDue" - :credited - i."amountPaid" AS remaining,
+    :covers_period AS covers_period,
+    payments.total IS NOT NULL AS has_payment,
+    coalesce(payments.total, 0) AS paid,
+    coalesce(refunded.total, 0) AS refunded,
+    coalesce(noted.total, 0) AS noted
+  FROM "Invoice" i
+  LEFT JOIN payments ON payments."invoiceId" = i."id"
+  LEFT JOIN (SELECT "invoiceId", sum("amount") AS total FROM refunds GROUP BY 1) refunded
+    ON refunded."invoiceId" = i."id"
+  LEFT JOIN (SELECT "invoiceId", sum("amount") AS total FROM credit_notes GROUP BY 1) noted
+    ON noted."invoiceId" = i."id"
 ),
 found ("rank", "severity", "check", "id") AS (
   SELECT 1, 'BLOCKING', 'migration that failed', NULL::int
@@ -143,9 +212,7 @@ found ("rank", "severity", "check", "id") AS (
 
   UNION ALL
   SELECT 3, 'BLOCKING', 'tenant without an admin', t."id" FROM "Tenant" t
-  WHERE NOT EXISTS (
-    SELECT 1 FROM "User" u WHERE u."tenantId" = t."id" AND u."role" = 'ADMIN'
-  )
+  WHERE t."id" NOT IN (:admins) AND t."id" NOT IN (:closed_ids)
 
   UNION ALL
   SELECT 4, 'BLOCKING', 'subscription linked to another tenant', s."id"
@@ -166,9 +233,11 @@ found ("rank", "severity", "check", "id") AS (
 
   UNION ALL
   SELECT 7, 'BLOCKING', 'invoice whose amounts contradict its status', i."id"
-  FROM "Invoice" i
-  WHERE i."amountPaid" < 0 OR i."amountPaid" > i."amountDue"
-    OR (i."status" = 'PAID' AND i."amountPaid" <> i."amountDue")
+  FROM invoices i
+  -- Paid beyond what is due is no contradiction: a credit note came afterwards.
+  WHERE i."amountPaid" < 0 OR i.credited NOT BETWEEN 0 AND i."amountDue"
+    OR (i."status" = 'PAID' AND i.remaining > 0)
+    OR (i."status" IN ('ISSUED', 'OVERDUE') AND i.remaining <= 0 AND i."amountDue" > 0)
 
   UNION ALL
   SELECT 8, 'BLOCKING', 'suspension that contradicts the subscription status', s."id"
@@ -176,16 +245,47 @@ found ("rank", "severity", "check", "id") AS (
   WHERE (s."status"::text = 'SUSPENDED') <> (s."id" IN (:suspended_ids))
 
   UNION ALL
+  SELECT 9, 'BLOCKING', 'amount paid that contradicts the payments', i."id"
+  FROM invoices i
+  WHERE i."amountPaid" <> i.paid - i.refunded
+    -- Marked as paid by hand in an older version, which records no payment.
+    AND NOT (NOT i.has_payment AND i."amountPaid" + i.refunded = i."amountDue")
+    -- Paid twice in an older version, which counts it once: see 21.
+    AND NOT (i.paid > i."amountDue" AND i."amountPaid" = i."amountDue" - i.refunded)
+
+  UNION ALL
+  SELECT 10, 'BLOCKING', 'amount credited that contradicts the credit notes', i."id"
+  FROM invoices i WHERE i.credited <> i.noted
+
+  UNION ALL
+  SELECT 11, 'BLOCKING', 'refund or credit note linked to another tenant', i."id"
+  FROM (SELECT * FROM refunds UNION ALL SELECT * FROM credit_notes) x
+  JOIN "Invoice" i ON i."id" = x."invoiceId"
+  WHERE i."tenantId" <> x."tenantId"
+
+  UNION ALL
+  SELECT 12, 'BLOCKING', 'index of the single invoice per period is missing', NULL
+  WHERE to_regclass('"Invoice_one_per_period_key"') IS NULL
+    AND to_regclass('"Invoice_tenantId_subscriptionId_periodStart_periodEnd_key"') IS NULL
+
+  UNION ALL
+  SELECT 13, 'BLOCKING', 'rollback guard incomplete', NULL WHERE NOT :'is_guard_whole'
+
+  UNION ALL
   SELECT 20, 'REVIEW', 'overlapping invoices of a subscription', b."id"
-  FROM "Invoice" a JOIN "Invoice" b
+  FROM invoices a JOIN invoices b
     ON b."subscriptionId" = a."subscriptionId" AND b."id" > a."id"
     AND a."periodStart" < b."periodEnd" AND b."periodStart" < a."periodEnd"
   WHERE a."status" <> 'VOID' AND b."status" <> 'VOID'
+    AND a.covers_period AND b.covers_period
+    -- Credited in full, a period can be billed again.
+    AND a.credited < a."amountDue" AND b.credited < b."amountDue"
 
   UNION ALL
-  SELECT 21, 'REVIEW', 'invoice paid more than once', i."id"
-  FROM "Invoice" i JOIN paid ON paid."invoiceId" = i."id"
-  WHERE paid.total > i."amountDue"
+  SELECT 21, 'REVIEW', 'more received than owed, to give back', i."id"
+  FROM invoices i
+  WHERE i."status" <> 'VOID'
+    AND greatest(i.paid - i.refunded, i."amountPaid") > i."amountDue" - i.credited
 
   UNION ALL
   SELECT 22, 'REVIEW', 'invoice partially paid', i."id" FROM "Invoice" i
@@ -218,8 +318,8 @@ found ("rank", "severity", "check", "id") AS (
   FROM live l
   WHERE l."status" = 'PAST_DUE' AND l."id" NOT IN (SELECT "id" FROM replaced)
     AND NOT EXISTS (
-      SELECT 1 FROM "Invoice" i
-      WHERE i."subscriptionId" = l."id" AND i."amountPaid" < i."amountDue"
+      SELECT 1 FROM invoices i
+      WHERE i."subscriptionId" = l."id" AND i.remaining > 0
         AND (i."status" = 'OVERDUE' OR
           (i."status" = 'ISSUED' AND i."dueAt" < now() AT TIME ZONE 'UTC'))
     )
@@ -257,8 +357,10 @@ FROM jsonb_to_recordset(:'findings')
   AS finding("rank" int, "severity" text, "check" text, "count" int, "ids" text)
 ORDER BY "rank";
 
-\echo '== Rollback guard: 0 or 3 triggers'
-SELECT count(*) AS "installed" FROM pg_trigger WHERE tgname LIKE 'billing_guard_%';
+SELECT CASE :guard_triggers WHEN 0 THEN 'not installed'
+  ELSE 'installed, ' || :guard_triggers || ' of 4 triggers' END AS guard_state
+\gset
+\echo '== Rollback guard:' :guard_state
 
 ROLLBACK;
 

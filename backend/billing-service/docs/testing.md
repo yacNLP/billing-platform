@@ -24,6 +24,7 @@ The suites are in `test/e2e`, one file per module, plus:
 - `subscription-changes.e2e-spec.ts` — plan, quantity, proration, discounts, scheduled changes, concurrency
 - `billing-preview.e2e-spec.ts` — dry runs write nothing, and a confirmation is refused once the data changed, even during the run
 - `financial-consistency.e2e-spec.ts` — billed = collected + due, through payments, voids, and external refunds
+- `production-check.e2e-spec.ts` — the check of a release, run by `psql` on databases of its own: valid data written by the application, deliberate anomalies, and the older schemas. Needs `psql` and `pg_dump`
 - `billing-guard.e2e-spec.ts` — the database guard of `prisma/rollback`, against the writes of an older version
 - `billing-scheduler.e2e-spec.ts` — queue, schedule, retries and journal of the jobs, across tenants
 - `customer-portal.e2e-spec.ts` — links, sessions, isolation between customers and companies, payment method, cancellation
