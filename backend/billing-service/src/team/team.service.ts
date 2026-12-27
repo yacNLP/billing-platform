@@ -42,23 +42,28 @@ export class TeamService {
     const hashedPassword = await bcrypt.hash(dto.password, 10);
 
     try {
-      const member = await this.prisma.user.create({
-        data: {
-          email,
-          password: hashedPassword,
-          role: dto.role,
-          tenantId,
-        },
-      });
+      const member = await this.prisma.$transaction(async (tx) => {
+        const member = await tx.user.create({
+          data: {
+            email,
+            password: hashedPassword,
+            role: dto.role,
+            tenantId,
+          },
+        });
+        await this.auditLogs.recordIn(tx, [
+          {
+            action: AuditLogAction.TeamMemberCreated,
+            entityType: AuditLogEntityType.TeamMember,
+            entityId: member.id,
+            metadata: {
+              email: member.email,
+              role: member.role,
+            },
+          },
+        ]);
 
-      await this.auditLogs.record({
-        action: AuditLogAction.TeamMemberCreated,
-        entityType: AuditLogEntityType.TeamMember,
-        entityId: member.id,
-        metadata: {
-          email: member.email,
-          role: member.role,
-        },
+        return member;
       });
 
       return this.toResponse(member);
@@ -82,7 +87,7 @@ export class TeamService {
 
     // Locked: two admins demoting each other at the same time would otherwise
     // both pass the check and leave the tenant without any admin.
-    const { member, updated } = await this.prisma.$transaction(async (tx) => {
+    const updated = await this.prisma.$transaction(async (tx) => {
       await lockTenant(tx, tenantId);
       const member = await this.findMemberOrThrow(tx, id, tenantId);
 
@@ -95,18 +100,20 @@ export class TeamService {
         data: { role: dto.role },
       });
 
-      return { member, updated };
-    });
+      await this.auditLogs.recordIn(tx, [
+        {
+          action: AuditLogAction.TeamMemberRoleUpdated,
+          entityType: AuditLogEntityType.TeamMember,
+          entityId: updated.id,
+          metadata: {
+            email: updated.email,
+            fromRole: member.role,
+            toRole: updated.role,
+          },
+        },
+      ]);
 
-    await this.auditLogs.record({
-      action: AuditLogAction.TeamMemberRoleUpdated,
-      entityType: AuditLogEntityType.TeamMember,
-      entityId: updated.id,
-      metadata: {
-        email: updated.email,
-        fromRole: member.role,
-        toRole: updated.role,
-      },
+      return updated;
     });
 
     return this.toResponse(updated);
@@ -116,7 +123,7 @@ export class TeamService {
     const tenantId = this.tenantContext.getTenantId();
     const actorUserId = this.tenantContext.getActorUserId();
 
-    const member = await this.prisma.$transaction(async (tx) => {
+    await this.prisma.$transaction(async (tx) => {
       await lockTenant(tx, tenantId);
       const member = await this.findMemberOrThrow(tx, id, tenantId);
 
@@ -128,19 +135,18 @@ export class TeamService {
         await this.ensureAnotherAdminExists(tx, member.id, tenantId);
       }
 
-      return tx.user.delete({
-        where: { id: member.id, tenantId },
-      });
-    });
-
-    await this.auditLogs.record({
-      action: AuditLogAction.TeamMemberDeleted,
-      entityType: AuditLogEntityType.TeamMember,
-      entityId: member.id,
-      metadata: {
-        email: member.email,
-        role: member.role,
-      },
+      await tx.user.delete({ where: { id: member.id, tenantId } });
+      await this.auditLogs.recordIn(tx, [
+        {
+          action: AuditLogAction.TeamMemberDeleted,
+          entityType: AuditLogEntityType.TeamMember,
+          entityId: member.id,
+          metadata: {
+            email: member.email,
+            role: member.role,
+          },
+        },
+      ]);
     });
   }
 

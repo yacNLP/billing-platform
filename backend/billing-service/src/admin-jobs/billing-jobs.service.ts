@@ -8,16 +8,17 @@ import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import type { JobSummary } from './job-summary.type';
 
 /**
- * In execution order. Ended subscriptions expire before the renewals, and debts
- * are evaluated first so that statuses are up to date. A late payment does not
+ * In execution order. Debts are evaluated first, so that statuses are up to
+ * date. The current periods are billed before a subscription ends or moves to
+ * the next one, and ended subscriptions expire before the renewals. A late payment does not
  * stop billing: only a suspension confirmed by an admin does.
  */
 export const BILLING_JOBS = [
   'mark-overdue-invoices',
   'update-past-due-subscriptions',
+  'generate-due-invoices',
   'expire-ended-subscriptions',
   'renew-due-subscriptions',
-  'generate-due-invoices',
 ] as const;
 
 export type BillingJob = (typeof BILLING_JOBS)[number];

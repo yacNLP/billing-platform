@@ -5,7 +5,8 @@ import { lockTenant } from '../common/tenant/lock-tenant';
  * Returns the next invoice number of a tenant.
  *
  * Locks the tenant until the surrounding transaction ends: invoice creation is
- * serialized per tenant, so two invoices never get the same number.
+ * serialized per tenant, so two invoices never get the same number. A number
+ * whose transaction is canceled is given again, so the sequence has no gap.
  */
 export async function nextInvoiceNumber(
   tx: Prisma.TransactionClient,
@@ -13,14 +14,20 @@ export async function nextInvoiceNumber(
 ): Promise<string> {
   await lockTenant(tx, tenantId);
 
-  // Based on the highest number, not on a count, so that a missing invoice can
-  // never lead to a number that is already taken.
+  // The last invoice also counts: a version without this counter may have issued
+  // it, before or after a rollback.
   const prefix = `INV-${tenantId}-`;
-  const [{ last }] = await tx.$queryRaw<[{ last: bigint | null }]>`
-    SELECT MAX(SUBSTRING("invoiceNumber" FROM ${prefix.length + 1}::int)::bigint) AS "last"
-    FROM "Invoice"
-    WHERE "tenantId" = ${tenantId}
-      AND "invoiceNumber" ~ ${`^${prefix}[0-9]{6,12}$`}`;
+  const [{ number }] = await tx.$queryRaw<[{ number: number }]>`
+    UPDATE "Tenant"
+    SET "lastInvoiceNumber" = 1 + GREATEST("lastInvoiceNumber", (
+      SELECT SUBSTRING("invoiceNumber" FROM ${`^${prefix}([0-9]{6,9})$`})::int
+      FROM "Invoice"
+      WHERE "tenantId" = ${tenantId}
+      ORDER BY "id" DESC
+      LIMIT 1
+    ))
+    WHERE "id" = ${tenantId}
+    RETURNING "lastInvoiceNumber" AS "number"`;
 
-  return `${prefix}${String(Number(last ?? 0) + 1).padStart(6, '0')}`;
+  return `${prefix}${String(number).padStart(6, '0')}`;
 }

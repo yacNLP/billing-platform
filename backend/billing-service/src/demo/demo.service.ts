@@ -34,20 +34,20 @@ export class DemoService {
   async loadSampleData(): Promise<LoadSampleDataResponse> {
     const tenantId = this.tenantContext.getTenantId();
 
-    const summary = await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       await lockTenant(tx, tenantId);
       await this.ensureWorkspaceIsEmpty(tx, tenantId);
       await this.createSampleData(tx, tenantId);
+      await this.auditLogs.recordIn(tx, [
+        {
+          action: AuditLogAction.DemoSampleDataLoaded,
+          entityType: AuditLogEntityType.Demo,
+          metadata: DEMO_COUNTS,
+        },
+      ]);
+
       return DEMO_COUNTS;
     });
-
-    await this.auditLogs.record({
-      action: AuditLogAction.DemoSampleDataLoaded,
-      entityType: AuditLogEntityType.Demo,
-      metadata: summary,
-    });
-
-    return summary;
   }
 
   private async ensureWorkspaceIsEmpty(

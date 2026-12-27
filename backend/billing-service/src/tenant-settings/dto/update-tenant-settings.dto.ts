@@ -1,4 +1,3 @@
-import { Transform } from 'class-transformer';
 import {
   IsEmail,
   IsInt,
@@ -6,19 +5,21 @@ import {
   IsOptional,
   IsString,
   IsUrl,
-  Length,
-  Matches,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
+import { IsCurrency } from '../../common/validation/is-currency.decorator';
 
 export class UpdateTenantSettingsDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(200)
   companyName!: string;
 
   @IsOptional()
   @IsUrl({ require_protocol: true })
+  @MaxLength(2000)
   logoUrl?: string;
 
   @IsEmail()
@@ -26,38 +27,41 @@ export class UpdateTenantSettingsDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(50)
   phone?: string;
 
   @IsString()
+  @MaxLength(200)
   addressLine1!: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   addressLine2?: string;
 
   @IsString()
+  @MaxLength(100)
   city!: string;
 
   @IsString()
+  @MaxLength(20)
   postalCode!: string;
 
   @IsString()
+  @MaxLength(100)
   country!: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(50)
   taxId?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(50)
   vatNumber?: string;
 
-  @Transform(({ value }): unknown =>
-    typeof value === 'string' ? value.toUpperCase() : value,
-  )
-  @IsString()
-  @Length(3, 3)
-  @Matches(/^[A-Z]{3}$/)
+  @IsCurrency()
   defaultCurrency!: string;
 
   @IsInt()
@@ -67,5 +71,6 @@ export class UpdateTenantSettingsDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(1000)
   invoiceFooter?: string;
 }

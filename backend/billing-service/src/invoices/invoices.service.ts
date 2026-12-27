@@ -13,6 +13,11 @@ import {
 } from '@prisma/client';
 import { Paginated } from '../common/dto/paginated.type';
 import { errorMessage } from '../common/error.util';
+import {
+  CUSTOMER_SUMMARY,
+  customerMatches,
+  PLAN_SUMMARY,
+} from '../common/linked-entities';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
@@ -28,6 +33,37 @@ import { InvoicesQueryDto } from './dto/invoices-query.dto';
 
 const INVOICE_CHANGED_MESSAGE =
   'Invoice was updated by another operation. Reload it and try again.';
+
+const INVOICE_LINKS = {
+  customer: CUSTOMER_SUMMARY,
+  subscription: {
+    select: {
+      id: true,
+      status: true,
+      amountSnapshot: true,
+      currencySnapshot: true,
+      intervalSnapshot: true,
+      intervalCountSnapshot: true,
+      plan: PLAN_SUMMARY,
+    },
+  },
+} satisfies Prisma.InvoiceInclude;
+
+export type InvoiceView = Prisma.InvoiceGetPayload<{
+  include: typeof INVOICE_LINKS;
+}>;
+
+const PAYABLE_STATUSES: InvoiceStatus[] = [
+  InvoiceStatus.ISSUED,
+  InvoiceStatus.OVERDUE,
+];
+
+type StatusChange = {
+  /** Throws when the invoice cannot make this change. */
+  check: (invoice: Invoice) => void;
+  data: (invoice: Invoice) => Prisma.InvoiceUpdateManyMutationInput;
+  then?: (tx: Prisma.TransactionClient, invoice: Invoice) => Promise<unknown>;
+};
 
 @Injectable()
 export class InvoicesService {
@@ -105,6 +141,12 @@ export class InvoicesService {
       );
     }
 
+    if (dto.currency && dto.currency !== subscription.currencySnapshot) {
+      throw new BadRequestException(
+        `The invoices of this subscription are in ${subscription.currencySnapshot}`,
+      );
+    }
+
     // Compared by day, because the dashboard sends dates without a time.
     if (
       subscription.trialEnd &&
@@ -139,14 +181,14 @@ export class InvoicesService {
           );
         }
 
-        return tx.invoice.create({
+        const created = await tx.invoice.create({
           data: {
             tenantId,
             subscriptionId: subscription.id,
             customerId: customer.id,
             invoiceNumber,
             status: InvoiceStatus.ISSUED,
-            currency: dto.currency ?? subscription.currencySnapshot,
+            currency: subscription.currencySnapshot,
             amountDue: dto.amountDue,
             amountPaid: 0,
             periodStart,
@@ -155,25 +197,29 @@ export class InvoicesService {
             dueAt,
           },
         });
+        await this.auditLogs.recordIn(tx, [
+          {
+            action: AuditLogAction.InvoiceCreated,
+            entityType: AuditLogEntityType.Invoice,
+            entityId: created.id,
+            metadata: {
+              customerId: created.customerId,
+              subscriptionId: created.subscriptionId,
+              invoiceNumber: created.invoiceNumber,
+              amountDue: created.amountDue,
+              currency: created.currency,
+              periodStart: created.periodStart.toISOString(),
+              periodEnd: created.periodEnd.toISOString(),
+            },
+          },
+        ]);
+
+        return created;
       });
 
       this.logger.log(
         `created invoice id=${created.id} invoiceNumber=${created.invoiceNumber} customerId=${created.customerId} subscriptionId=${created.subscriptionId} tenantId=${tenantId}`,
       );
-      await this.auditLogs.record({
-        action: AuditLogAction.InvoiceCreated,
-        entityType: AuditLogEntityType.Invoice,
-        entityId: created.id,
-        metadata: {
-          customerId: created.customerId,
-          subscriptionId: created.subscriptionId,
-          invoiceNumber: created.invoiceNumber,
-          amountDue: created.amountDue,
-          currency: created.currency,
-          periodStart: created.periodStart.toISOString(),
-          periodEnd: created.periodEnd.toISOString(),
-        },
-      });
 
       return created;
     } catch (e: unknown) {
@@ -184,30 +230,41 @@ export class InvoicesService {
     }
   }
 
-  async findAll(query: InvoicesQueryDto): Promise<Paginated<Invoice>> {
+  async findAll(query: InvoicesQueryDto): Promise<Paginated<InvoiceView>> {
     const tenantId = this.tenantContext.getTenantId();
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
     const skip = (page - 1) * pageSize;
 
     this.logger.debug(
-      `list invoices tenantId=${tenantId} page=${page} pageSize=${pageSize} status=${query.status ?? ''}`,
+      `list invoices tenantId=${tenantId} page=${page} pageSize=${pageSize} status=${query.status?.join() ?? ''}`,
     );
 
     const where: Prisma.InvoiceWhereInput = {
       tenantId,
-      ...(query.status ? { status: query.status } : {}),
+      ...(query.status ? { status: { in: query.status } } : {}),
       ...(query.customerId ? { customerId: query.customerId } : {}),
       ...(query.subscriptionId ? { subscriptionId: query.subscriptionId } : {}),
+      ...(query.search
+        ? {
+            OR: [
+              {
+                invoiceNumber: { contains: query.search, mode: 'insensitive' },
+              },
+              { customer: customerMatches(query.search) },
+            ],
+          }
+        : {}),
     };
 
     const [total, data] = await this.prisma.$transaction([
       this.prisma.invoice.count({ where }),
       this.prisma.invoice.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip,
         take: pageSize,
+        include: INVOICE_LINKS,
       }),
     ]);
 
@@ -222,236 +279,140 @@ export class InvoicesService {
     };
   }
 
-  async findOne(id: number): Promise<Invoice> {
-    const tenantId = this.tenantContext.getTenantId();
+  async findOne(id: number): Promise<InvoiceView> {
+    const invoice = await this.prisma.invoice.findFirst({
+      where: { id, tenantId: this.tenantContext.getTenantId() },
+      include: INVOICE_LINKS,
+    });
 
-    this.logger.debug(`get invoice id=${id} tenantId=${tenantId}`);
-    return this.findInvoiceOrThrow(id, tenantId);
+    if (!invoice) {
+      throw new NotFoundException(`Invoice with id=${id} not found`);
+    }
+
+    return invoice;
   }
 
   async markAsPaid(id: number): Promise<Invoice> {
-    const tenantId = this.tenantContext.getTenantId();
-
-    this.logger.debug(`mark invoice as paid id=${id} tenantId=${tenantId}`);
-    const invoice = await this.findInvoiceOrThrow(id, tenantId);
-
-    if (
-      invoice.status !== InvoiceStatus.ISSUED &&
-      invoice.status !== InvoiceStatus.OVERDUE
-    ) {
-      throw new BadRequestException(
-        'Only issued or overdue invoices can be marked as paid',
-      );
-    }
-
-    const now = new Date();
-
-    try {
-      const result = await this.prisma.invoice.updateMany({
-        where: {
-          id: invoice.id,
-          tenantId,
-          status: { in: [InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE] },
+    const updated = await this.changeStatus(
+      id,
+      AuditLogAction.InvoiceMarkedPaid,
+      {
+        check: (invoice) => {
+          if (!PAYABLE_STATUSES.includes(invoice.status)) {
+            throw new BadRequestException(
+              'Only issued or overdue invoices can be marked as paid',
+            );
+          }
         },
-        data: {
+        data: (invoice) => ({
           status: InvoiceStatus.PAID,
           amountPaid: invoice.amountDue,
-          paidAt: now,
-        },
-      });
+          paidAt: new Date(),
+        }),
+      },
+    );
 
-      if (result.count === 0) {
-        throw new ConflictException(INVOICE_CHANGED_MESSAGE);
-      }
+    await this.subscriptionRecovery.recoverIfSettled(updated.subscriptionId);
 
-      const updated = await this.findInvoiceOrThrow(invoice.id, tenantId);
-
-      this.logger.log(
-        `marked invoice id=${updated.id} as paid tenantId=${tenantId}`,
-      );
-      await this.auditLogs.record({
-        action: AuditLogAction.InvoiceMarkedPaid,
-        entityType: AuditLogEntityType.Invoice,
-        entityId: updated.id,
-        metadata: {
-          statusBefore: invoice.status,
-          statusAfter: updated.status,
-          amountDue: updated.amountDue,
-          amountPaid: updated.amountPaid,
-          currency: updated.currency,
-        },
-      });
-
-      await this.subscriptionRecovery.recoverIfSettled(updated.subscriptionId);
-
-      return updated;
-    } catch (e: unknown) {
-      if (
-        e instanceof Prisma.PrismaClientKnownRequestError &&
-        e.code === 'P2025'
-      ) {
-        this.logger.warn(`Invoice with id=${id} not found`);
-        throw new NotFoundException(`Invoice with id=${id} not found`);
-      }
-
-      this.logger.error(
-        `mark invoice as paid failed id=${id}: ${errorMessage(e)}`,
-      );
-      throw e;
-    }
+    return updated;
   }
 
   async markAsVoid(id: number): Promise<Invoice> {
-    const tenantId = this.tenantContext.getTenantId();
-
-    this.logger.debug(`mark invoice as void id=${id} tenantId=${tenantId}`);
-    const invoice = await this.findInvoiceOrThrow(id, tenantId);
-
-    if (invoice.status !== InvoiceStatus.ISSUED) {
-      throw new BadRequestException('Only issued invoices can be voided');
-    }
-
-    if (invoice.amountPaid > 0) {
-      throw new ConflictException(
-        'An invoice with a recorded payment cannot be voided',
-      );
-    }
-
-    const now = new Date();
-
-    try {
-      await this.prisma.$transaction(async (tx) => {
-        await lockTenant(tx, tenantId);
-        const result = await tx.invoice.updateMany({
-          where: {
-            id: invoice.id,
-            tenantId,
-            status: InvoiceStatus.ISSUED,
-            amountPaid: 0,
-          },
-          data: {
-            status: InvoiceStatus.VOID,
-            voidedAt: now,
-          },
-        });
-
-        if (result.count === 0) {
-          throw new ConflictException(INVOICE_CHANGED_MESSAGE);
+    return this.changeStatus(id, AuditLogAction.InvoiceVoided, {
+      check: (invoice) => {
+        if (invoice.status !== InvoiceStatus.ISSUED) {
+          throw new BadRequestException('Only issued invoices can be voided');
         }
 
-        // Voiding is one of the decisions that a regularization waits for.
-        await this.regularization.resolvePending(
+        if (invoice.amountPaid > 0) {
+          throw new ConflictException(
+            'An invoice with a recorded payment cannot be voided',
+          );
+        }
+      },
+      data: () => ({ status: InvoiceStatus.VOID, voidedAt: new Date() }),
+      // Voiding is one of the decisions that a regularization waits for.
+      then: (tx, invoice) =>
+        this.regularization.resolvePending(
           tx,
           invoice,
           RegularizationResolution.VOIDED,
           null,
-        );
-      });
-
-      const updated = await this.findInvoiceOrThrow(invoice.id, tenantId);
-
-      this.logger.log(
-        `marked invoice id=${updated.id} as void tenantId=${tenantId}`,
-      );
-      await this.auditLogs.record({
-        action: AuditLogAction.InvoiceVoided,
-        entityType: AuditLogEntityType.Invoice,
-        entityId: updated.id,
-        metadata: {
-          statusBefore: invoice.status,
-          statusAfter: updated.status,
-          amountDue: updated.amountDue,
-          currency: updated.currency,
-        },
-      });
-
-      return updated;
-    } catch (e: unknown) {
-      if (
-        e instanceof Prisma.PrismaClientKnownRequestError &&
-        e.code === 'P2025'
-      ) {
-        this.logger.warn(`Invoice with id=${id} not found`);
-        throw new NotFoundException(`Invoice with id=${id} not found`);
-      }
-
-      this.logger.error(
-        `mark invoice as void failed id=${id}: ${errorMessage(e)}`,
-      );
-      throw e;
-    }
+        ),
+    });
   }
 
   async markAsOverdue(id: number): Promise<Invoice> {
+    return this.changeStatus(id, AuditLogAction.InvoiceMarkedOverdue, {
+      check: (invoice) => {
+        if (invoice.status !== InvoiceStatus.ISSUED) {
+          throw new BadRequestException(
+            'Only issued invoices can be marked as overdue',
+          );
+        }
+
+        if (invoice.dueAt >= new Date()) {
+          throw new BadRequestException(
+            'Only past-due invoices can be marked as overdue',
+          );
+        }
+      },
+      data: () => ({ status: InvoiceStatus.OVERDUE }),
+    });
+  }
+
+  /** Checks, changes and audits one invoice, or does nothing at all. */
+  private async changeStatus(
+    id: number,
+    action: AuditLogAction,
+    { check, data, then }: StatusChange,
+  ): Promise<Invoice> {
     const tenantId = this.tenantContext.getTenantId();
-    const now = new Date();
 
-    this.logger.debug(`mark invoice as overdue id=${id} tenantId=${tenantId}`);
-    const invoice = await this.findInvoiceOrThrow(id, tenantId);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const invoice = await this.findInvoiceOrThrow(id, tenantId, tx);
+      check(invoice);
+      await lockTenant(tx, tenantId);
 
-    if (invoice.status !== InvoiceStatus.ISSUED) {
-      throw new BadRequestException(
-        'Only issued invoices can be marked as overdue',
-      );
-    }
-
-    if (invoice.dueAt >= now) {
-      throw new BadRequestException(
-        'Only past-due invoices can be marked as overdue',
-      );
-    }
-
-    try {
-      const result = await this.prisma.invoice.updateMany({
+      const { count } = await tx.invoice.updateMany({
         where: {
-          id: invoice.id,
+          id,
           tenantId,
-          status: InvoiceStatus.ISSUED,
+          status: invoice.status,
+          amountPaid: invoice.amountPaid,
         },
-        data: {
-          status: InvoiceStatus.OVERDUE,
-        },
+        data: data(invoice),
       });
 
-      if (result.count === 0) {
+      if (count === 0) {
         throw new ConflictException(INVOICE_CHANGED_MESSAGE);
       }
 
-      const updated = await this.findInvoiceOrThrow(invoice.id, tenantId);
-
-      this.logger.log(
-        `marked invoice id=${updated.id} as overdue tenantId=${tenantId}`,
-      );
-      await this.auditLogs.record({
-        action: AuditLogAction.InvoiceMarkedOverdue,
-        entityType: AuditLogEntityType.Invoice,
-        entityId: updated.id,
-        metadata: {
-          invoiceNumber: updated.invoiceNumber,
-          statusBefore: invoice.status,
-          statusAfter: updated.status,
-          dueAt: updated.dueAt.toISOString(),
-          amountDue: updated.amountDue,
-          amountPaid: updated.amountPaid,
-          currency: updated.currency,
+      await then?.(tx, invoice);
+      const updated = await this.findInvoiceOrThrow(id, tenantId, tx);
+      await this.auditLogs.recordIn(tx, [
+        {
+          action,
+          entityType: AuditLogEntityType.Invoice,
+          entityId: id,
+          metadata: {
+            invoiceNumber: updated.invoiceNumber,
+            statusBefore: invoice.status,
+            statusAfter: updated.status,
+            dueAt: updated.dueAt.toISOString(),
+            amountDue: updated.amountDue,
+            amountPaid: updated.amountPaid,
+            currency: updated.currency,
+          },
         },
-      });
+      ]);
 
       return updated;
-    } catch (e: unknown) {
-      if (
-        e instanceof Prisma.PrismaClientKnownRequestError &&
-        e.code === 'P2025'
-      ) {
-        this.logger.warn(`Invoice with id=${id} not found`);
-        throw new NotFoundException(`Invoice with id=${id} not found`);
-      }
+    });
 
-      this.logger.error(
-        `mark invoice as overdue failed id=${id}: ${errorMessage(e)}`,
-      );
-      throw e;
-    }
+    this.logger.log(`${action} id=${id} tenantId=${tenantId}`);
+
+    return updated;
   }
 
   async markOverdueInvoices(): Promise<number> {
@@ -523,8 +484,9 @@ export class InvoicesService {
   private async findInvoiceOrThrow(
     id: number,
     tenantId: number,
+    client: Prisma.TransactionClient = this.prisma,
   ): Promise<Invoice> {
-    const invoice = await this.prisma.invoice.findFirst({
+    const invoice = await client.invoice.findFirst({
       where: {
         id,
         tenantId,

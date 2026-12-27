@@ -8,6 +8,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { IsSearch } from '../../common/dto/search.decorator';
 
 export class ProductsQueryDto {
   @IsOptional()
@@ -23,14 +24,13 @@ export class ProductsQueryDto {
   @Max(100)
   pageSize?: number = 20; // nombre d’éléments par page
 
-  @IsOptional()
-  @IsString()
+  @IsSearch()
   q?: string; // recherche texte sur le nom
 
   @IsOptional()
   @IsString()
   @IsIn(['name', 'createdAt', 'updatedAt'])
-  sortBy?: string = 'createdAt'; // tri par champ
+  sortBy?: 'name' | 'createdAt' | 'updatedAt' = 'createdAt'; // tri par champ
 
   @IsOptional()
   @IsString()

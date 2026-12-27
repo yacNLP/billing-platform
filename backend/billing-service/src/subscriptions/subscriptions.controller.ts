@@ -104,4 +104,10 @@ export class SubscriptionsController {
   ) {
     return this.subscriptionsService.cancel(id, dto);
   }
+
+  @Roles(Role.ADMIN)
+  @Patch(':id/undo-cancellation')
+  undoCancellation(@Param('id', ParseIntPipe) id: number) {
+    return this.subscriptionsService.undoCancellation(id);
+  }
 }

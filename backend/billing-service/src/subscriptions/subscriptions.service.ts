@@ -16,6 +16,11 @@ import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { Paginated } from '../common/dto/paginated.type';
+import {
+  CUSTOMER_SUMMARY,
+  customerMatches,
+  PLAN_SUMMARY,
+} from '../common/linked-entities';
 import { processEach, summarize } from '../common/process-each';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
@@ -32,9 +37,24 @@ import {
 import { SubscriptionRecoveryService } from './subscription-recovery.service';
 import { SubscriptionReplacementService } from './subscription-replacement.service';
 import { SubscriptionStatusService } from './subscription-status.service';
+import { hasStarted } from './subscription-trial';
+import { LIVE_STATUSES } from './live-statuses';
 
 /** `isReplaced`: a newer subscription exists, so it is neither billed nor renewed. */
-export type SubscriptionView = Subscription & { isReplaced: boolean };
+export type SubscriptionView = LinkedSubscription & {
+  isReplaced: boolean;
+  /** Recorded in advance: not billed nor counted until its start date. */
+  isUpcoming: boolean;
+};
+
+const SUBSCRIPTION_LINKS = {
+  customer: CUSTOMER_SUMMARY,
+  plan: PLAN_SUMMARY,
+} satisfies Prisma.SubscriptionInclude;
+
+type LinkedSubscription = Prisma.SubscriptionGetPayload<{
+  include: typeof SUBSCRIPTION_LINKS;
+}>;
 
 @Injectable()
 export class SubscriptionsService {
@@ -133,6 +153,23 @@ export class SubscriptionsService {
           tx,
           created,
         );
+        await this.auditLogs.recordIn(tx, [
+          {
+            action: AuditLogAction.SubscriptionCreated,
+            entityType: AuditLogEntityType.Subscription,
+            entityId: created.id,
+            metadata: {
+              customerId: created.customerId,
+              planId: created.planId,
+              amountSnapshot: created.amountSnapshot,
+              currencySnapshot: created.currencySnapshot,
+              intervalSnapshot: created.intervalSnapshot,
+              intervalCountSnapshot: created.intervalCountSnapshot,
+              cancelAtPeriodEnd: created.cancelAtPeriodEnd,
+              trialEnd: created.trialEnd?.toISOString() ?? null,
+            },
+          },
+        ]);
 
         return created;
       });
@@ -140,21 +177,6 @@ export class SubscriptionsService {
       this.logger.log(
         `created subscription id=${created.id} customerId=${created.customerId} planId=${created.planId} tenantId=${tenantId}`,
       );
-      await this.auditLogs.record({
-        action: AuditLogAction.SubscriptionCreated,
-        entityType: AuditLogEntityType.Subscription,
-        entityId: created.id,
-        metadata: {
-          customerId: created.customerId,
-          planId: created.planId,
-          amountSnapshot: created.amountSnapshot,
-          currencySnapshot: created.currencySnapshot,
-          intervalSnapshot: created.intervalSnapshot,
-          intervalCountSnapshot: created.intervalCountSnapshot,
-          cancelAtPeriodEnd: created.cancelAtPeriodEnd,
-          trialEnd: created.trialEnd?.toISOString() ?? null,
-        },
-      });
 
       return created;
     } catch (e: unknown) {
@@ -183,30 +205,32 @@ export class SubscriptionsService {
     const skip = (page - 1) * pageSize;
 
     this.logger.debug(
-      `list subscriptions tenantId=${tenantId} page=${page} pageSize=${pageSize} status=${query.status ?? ''} customerId=${query.customerId ?? ''} planId=${query.planId ?? ''}`,
+      `list subscriptions tenantId=${tenantId} page=${page} pageSize=${pageSize} status=${query.status?.join() ?? ''} customerId=${query.customerId ?? ''} planId=${query.planId ?? ''}`,
     );
 
     const where: Prisma.SubscriptionWhereInput = {
       tenantId,
-      ...(query.status ? { status: query.status } : {}),
+      ...(query.status ? { status: { in: query.status } } : {}),
       ...(query.customerId ? { customerId: query.customerId } : {}),
       ...(query.planId ? { planId: query.planId } : {}),
+      ...(query.search ? subscriptionMatches(query.search) : {}),
     };
 
     const [total, data] = await this.prisma.$transaction([
       this.prisma.subscription.count({ where }),
       this.prisma.subscription.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip,
         take: pageSize,
+        include: SUBSCRIPTION_LINKS,
       }),
     ]);
 
     const totalPages = Math.ceil(total / pageSize);
 
     return {
-      data: await this.withReplaced(data),
+      data: await this.toViews(data),
       total,
       page,
       pageSize,
@@ -224,18 +248,19 @@ export class SubscriptionsService {
         id,
         tenantId,
       },
+      include: SUBSCRIPTION_LINKS,
     });
 
     if (!subscription) {
       throw new NotFoundException(`Subscription with id=${id} not found`);
     }
 
-    const [view] = await this.withReplaced([subscription]);
+    const [view] = await this.toViews([subscription]);
     return view;
   }
 
-  private async withReplaced(
-    subscriptions: Subscription[],
+  private async toViews(
+    subscriptions: LinkedSubscription[],
   ): Promise<SubscriptionView[]> {
     const replacedIds = new Set(
       await findReplacedSubscriptionIds(
@@ -247,6 +272,7 @@ export class SubscriptionsService {
     return subscriptions.map((subscription) => ({
       ...subscription,
       isReplaced: replacedIds.has(subscription.id),
+      isUpcoming: !hasStarted(subscription),
     }));
   }
 
@@ -321,15 +347,9 @@ export class SubscriptionsService {
 
   private async cancelNow(
     tx: Prisma.TransactionClient,
-    { id, status, currentPeriodStart }: Subscription,
+    { id, status }: Subscription,
     now: Date,
   ): Promise<void> {
-    if (now < currentPeriodStart) {
-      throw new BadRequestException(
-        'Cannot immediately cancel a subscription before it starts',
-      );
-    }
-
     await this.subscriptionStatus.change(tx, [id], {
       where: { status },
       data: {
@@ -344,13 +364,63 @@ export class SubscriptionsService {
     });
   }
 
+  /** The subscription renews again, as long as its last period is not over. */
+  async undoCancellation(id: number): Promise<SubscriptionView> {
+    const tenantId = this.tenantContext.getTenantId();
+
+    await this.prisma.$transaction(async (tx) => {
+      await lockTenant(tx, tenantId);
+      const existing = await tx.subscription.findFirst({
+        where: { id, tenantId },
+      });
+
+      if (!existing) {
+        throw new NotFoundException(`Subscription with id=${id} not found`);
+      }
+
+      const { status, cancelAtPeriodEnd, currentPeriodEnd } = existing;
+
+      if (!LIVE_STATUSES.includes(status)) {
+        throw new ConflictException(
+          'An ended subscription cannot be renewed. Create a new one.',
+        );
+      }
+
+      // Already undone: the same request sent twice.
+      if (!cancelAtPeriodEnd) {
+        return;
+      }
+
+      if (currentPeriodEnd <= new Date()) {
+        throw new ConflictException(
+          'The last period of this subscription is over. Create a new one.',
+        );
+      }
+
+      await tx.subscription.update({
+        where: { id },
+        data: { cancelAtPeriodEnd: false, canceledAt: null },
+      });
+      await this.auditLogs.recordIn(tx, [
+        {
+          action: AuditLogAction.SubscriptionCancellationUndone,
+          entityType: AuditLogEntityType.Subscription,
+          entityId: id,
+          metadata: { statusBefore: status, statusAfter: status },
+        },
+      ]);
+    });
+
+    return this.findOne(id);
+  }
+
   /**
    * Ends the subscriptions that were set not to renew and whose last period is
    * over. Unpaid invoices do not keep one alive, and are still due afterwards.
    */
   async runExpireEndedSubscriptionsJob(): Promise<JobSummary> {
     const tenantId = this.tenantContext.getTenantId();
-    const status = [...BILLED_STATUSES, SubscriptionStatus.SUSPENDED];
+    const status = LIVE_STATUSES;
     const renewalStopped = {
       tenantId,
       status: { in: status },
@@ -445,4 +515,17 @@ export class SubscriptionsService {
       this.logger,
     );
   }
+}
+
+function subscriptionMatches(search: string): Prisma.SubscriptionWhereInput {
+  const contains = { contains: search, mode: 'insensitive' } as const;
+  const id = /^#?(\d{1,9})$/.exec(search)?.[1];
+
+  return {
+    OR: [
+      { customer: customerMatches(search) },
+      { plan: { OR: [{ name: contains }, { code: contains }] } },
+      ...(id ? [{ id: Number(id) }] : []),
+    ],
+  };
 }

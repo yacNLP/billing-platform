@@ -1,20 +1,20 @@
 import { PaymentStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
-  IsDateString,
   IsDefined,
   IsEnum,
   IsInt,
   IsOptional,
   IsPositive,
   IsString,
-  Length,
-  Matches,
+  MaxLength,
   ValidateIf,
   registerDecorator,
   ValidationArguments,
   ValidationOptions,
 } from 'class-validator';
+import { IsPastDate } from '../../common/validation/is-business-date.decorator';
+import { IsCurrency } from '../../common/validation/is-currency.decorator';
 
 function IsAbsentUnlessStatus(
   status: PaymentStatus,
@@ -54,9 +54,7 @@ export class CreatePaymentDto {
   @IsPositive()
   amount!: number;
 
-  @IsString()
-  @Length(3, 3)
-  @Matches(/^[A-Z]{3}$/)
+  @IsCurrency()
   currency!: string;
 
   @IsEnum(PaymentStatus)
@@ -69,7 +67,7 @@ export class CreatePaymentDto {
     (o: CreatePaymentDto): boolean => o.status === PaymentStatus.SUCCESS,
   )
   @IsDefined()
-  @IsDateString()
+  @IsPastDate()
   paidAt?: string;
 
   @IsAbsentUnlessStatus(PaymentStatus.FAILED, {
@@ -80,13 +78,16 @@ export class CreatePaymentDto {
   )
   @IsDefined()
   @IsString()
+  @MaxLength(1000)
   failureReason?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   provider?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   providerReference?: string;
 }

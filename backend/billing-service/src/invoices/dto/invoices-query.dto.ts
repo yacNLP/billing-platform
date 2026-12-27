@@ -1,10 +1,16 @@
+import { InvoiceStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsPositive, Max, Min } from 'class-validator';
+import { IsInt, IsOptional, IsPositive, Max, Min } from 'class-validator';
+import { IsOneOrMoreOf } from '../../common/dto/one-or-more.decorator';
+import { IsSearch } from '../../common/dto/search.decorator';
 
 export class InvoicesQueryDto {
-  @IsOptional()
-  @IsIn(['ISSUED', 'PAID', 'VOID', 'OVERDUE'])
-  status?: 'ISSUED' | 'PAID' | 'VOID' | 'OVERDUE';
+  @IsOneOrMoreOf(InvoiceStatus)
+  status?: InvoiceStatus[];
+
+  /** Invoice number, customer name or email. */
+  @IsSearch()
+  search?: string;
 
   @IsOptional()
   @Type((): NumberConstructor => Number)

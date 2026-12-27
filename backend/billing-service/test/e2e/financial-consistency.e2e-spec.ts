@@ -190,7 +190,13 @@ describe('Financial consistency e2e', () => {
   it('tells which currencies the amounts add up', async () => {
     expect((await summary()).currencies).toEqual(['EUR']);
 
-    await workspace.subscribe(await workspace.plan({ currency: 'USD' }));
+    // New plans use the currency of the workspace, but older data can mix them.
+    const usdPlan = await workspace.plan();
+    await prisma.plan.update({
+      where: { id: usdPlan },
+      data: { currency: 'USD' },
+    });
+    await workspace.subscribe(usdPlan);
     expect((await summary()).currencies).toEqual(['USD']);
 
     await workspace.subscribe(await workspace.plan());

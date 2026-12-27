@@ -14,7 +14,8 @@ import {
 } from 'class-validator';
 import { Transform, TransformFnParams, Type } from 'class-transformer';
 import { BillingInterval } from '@prisma/client';
-import { trim, toCurrencyISO } from '../../common/transformers/transformers';
+import { trim } from '../../common/transformers/transformers';
+import { IsCurrency } from '../../common/validation/is-currency.decorator';
 
 export class CreatePlanDto {
   @IsString()
@@ -47,9 +48,7 @@ export class CreatePlanDto {
   @Max(2_147_483_647)
   amount!: number; // minor units (cents)
 
-  @IsString()
-  @Transform(toCurrencyISO)
-  @Matches(/^[A-Z]{3}$/, { message: 'currency must be 3-letter ISO like EUR' })
+  @IsCurrency()
   currency!: string;
 
   @IsEnum(BillingInterval)

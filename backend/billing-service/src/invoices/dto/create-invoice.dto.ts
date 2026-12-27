@@ -1,11 +1,7 @@
 import { Type } from 'class-transformer';
-import {
-  IsDateString,
-  IsInt,
-  IsOptional,
-  IsPositive,
-  Matches,
-} from 'class-validator';
+import { IsInt, IsOptional, IsPositive, Max } from 'class-validator';
+import { IsBusinessDate } from '../../common/validation/is-business-date.decorator';
+import { IsCurrency } from '../../common/validation/is-currency.decorator';
 
 export class CreateInvoiceDto {
   @Type((): NumberConstructor => Number)
@@ -21,22 +17,23 @@ export class CreateInvoiceDto {
   @Type((): NumberConstructor => Number)
   @IsInt()
   @IsPositive()
+  @Max(2_147_483_647)
   amountDue!: number;
 
   @IsOptional()
-  @Matches(/^[A-Z]{3}$/, { message: 'currency must be 3-letter ISO like EUR' })
+  @IsCurrency()
   currency?: string;
 
-  @IsDateString()
+  @IsBusinessDate()
   periodStart!: string;
 
-  @IsDateString()
+  @IsBusinessDate()
   periodEnd!: string;
 
   @IsOptional()
-  @IsDateString()
+  @IsBusinessDate()
   issuedAt?: string;
 
-  @IsDateString()
+  @IsBusinessDate()
   dueAt!: string;
 }

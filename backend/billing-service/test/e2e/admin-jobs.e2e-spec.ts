@@ -275,6 +275,24 @@ function computePeriodEnd(
   }
 }
 
+/** Moves the current period, and its invoice, so that it ended 5 days ago. */
+async function endBilledPeriod(
+  prisma: PrismaService,
+  fixture: { subscription: { id: number }; invoice: { id: number } },
+): Promise<void> {
+  const start = new Date(Date.now() - 35 * 24 * 60 * 60 * 1000);
+  const end = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000);
+
+  await prisma.subscription.update({
+    where: { id: fixture.subscription.id },
+    data: { currentPeriodStart: start, currentPeriodEnd: end },
+  });
+  await prisma.invoice.update({
+    where: { id: fixture.invoice.id },
+    data: { periodStart: start, periodEnd: end },
+  });
+}
+
 describe('Admin Jobs e2e', () => {
   let app: INestApplication;
   let server: Server;
@@ -570,14 +588,7 @@ describe('Admin Jobs e2e', () => {
     );
     const now = new Date();
 
-    await prisma.subscription.update({
-      where: { id: renewable.subscription.id },
-      data: {
-        currentPeriodEnd: new Date(now.getTime() - 5 * 24 * 60 * 60 * 1000),
-        cancelAtPeriodEnd: false,
-        status: 'ACTIVE',
-      },
-    });
+    await endBilledPeriod(prisma, renewable);
 
     await prisma.subscription.update({
       where: { id: nonRenewable.subscription.id },
@@ -589,14 +600,7 @@ describe('Admin Jobs e2e', () => {
       },
     });
 
-    await prisma.subscription.update({
-      where: { id: preInvoicedRenewable.subscription.id },
-      data: {
-        currentPeriodEnd: new Date(now.getTime() - 5 * 24 * 60 * 60 * 1000),
-        cancelAtPeriodEnd: false,
-        status: 'ACTIVE',
-      },
-    });
+    await endBilledPeriod(prisma, preInvoicedRenewable);
 
     const preInvoicedRenewableSubscription =
       await prisma.subscription.findUniqueOrThrow({

@@ -8,11 +8,16 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { IsSearch } from '../../common/dto/search.decorator';
 
 export class PaymentsQueryDto {
   @IsOptional()
   @IsEnum(PaymentStatus)
   status?: PaymentStatus;
+
+  /** Reference, invoice number, customer name or email. */
+  @IsSearch()
+  search?: string;
 
   @IsOptional()
   @Type((): NumberConstructor => Number)

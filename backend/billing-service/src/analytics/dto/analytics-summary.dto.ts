@@ -12,6 +12,8 @@ export class AnalyticsSummaryDto {
   activeSubscriptions!: number;
   pastDueSubscriptions!: number;
   suspendedSubscriptions!: number;
+  /** Not started yet, so not part of the active ones nor of the MRR. */
+  upcomingSubscriptions!: number;
   issuedInvoices!: number;
   paidInvoices!: number;
   overdueInvoices!: number;

@@ -1,12 +1,7 @@
 import { Transform } from 'class-transformer';
-import {
-  IsEmail,
-  IsOptional,
-  IsString,
-  Length,
-  Matches,
-  MinLength,
-} from 'class-validator';
+import { IsEmail, IsOptional, IsString, Length } from 'class-validator';
+import { IsCurrency } from '../../common/validation/is-currency.decorator';
+import { IsNewPassword } from '../../common/validation/is-password.decorator';
 
 function trimString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
@@ -16,13 +11,9 @@ function normalizeEmail(value: unknown): unknown {
   return typeof value === 'string' ? value.trim().toLowerCase() : value;
 }
 
-function normalizeCurrency(value: unknown): unknown {
-  return typeof value === 'string' ? value.trim().toUpperCase() : value;
-}
-
 export class SignupDto {
   @IsString()
-  @MinLength(2)
+  @Length(2, 200)
   @Transform(({ value }) => trimString(value))
   companyName!: string;
 
@@ -30,8 +21,7 @@ export class SignupDto {
   @Transform(({ value }) => normalizeEmail(value))
   email!: string;
 
-  @IsString()
-  @MinLength(8)
+  @IsNewPassword()
   password!: string;
 
   @IsOptional()
@@ -40,9 +30,6 @@ export class SignupDto {
   billingEmail?: string;
 
   @IsOptional()
-  @IsString()
-  @Length(3, 3)
-  @Matches(/^[A-Z]{3}$/)
-  @Transform(({ value }) => normalizeCurrency(value))
+  @IsCurrency()
   defaultCurrency?: string;
 }

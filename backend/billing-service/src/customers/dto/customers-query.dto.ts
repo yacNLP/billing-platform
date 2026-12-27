@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
-import { IsInt, Max, Min, IsIn, IsOptional, IsString } from 'class-validator';
+import { IsInt, Max, Min, IsIn, IsOptional } from 'class-validator';
+import { IsSearch } from '../../common/dto/search.decorator';
 
-// CustomersQueryDto class to validate query parameters
 export class CustomersQueryDto {
   @Type(() => Number)
   @IsInt()
@@ -24,7 +24,6 @@ export class CustomersQueryDto {
   @IsIn(['asc', 'desc'])
   order?: 'asc' | 'desc';
 
-  @IsOptional()
-  @IsString()
+  @IsSearch()
   search?: string;
 }

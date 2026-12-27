@@ -4,7 +4,6 @@ import { Server } from 'http';
 import type { Response } from 'supertest';
 import type { BillingInterval } from '@prisma/client';
 
-import { InvoicePdfService } from '../../src/invoices/invoice-pdf.service';
 import { InvoicesService } from '../../src/invoices/invoices.service';
 import { PrismaService } from '../../src/prisma.service';
 import { createE2eApp, TestApp } from '../utils/e2e-app';
@@ -203,7 +202,6 @@ describe('Invoices e2e', () => {
   let adminClient: E2EClient;
   let userClient: E2EClient;
   let tenantBAdminClient: E2EClient;
-  let invoicePdfService: InvoicePdfService;
   let invoicesService: InvoicesService;
   let prisma: PrismaService;
 
@@ -223,9 +221,6 @@ describe('Invoices e2e', () => {
     const moduleRef = app.get(ModuleRef);
     const contextId = ContextIdFactory.create();
     moduleRef.registerRequestByContextId({ tenantId: 1 }, contextId);
-    invoicePdfService = await moduleRef.resolve(InvoicePdfService, contextId, {
-      strict: false,
-    });
     invoicesService = await moduleRef.resolve(InvoicesService, contextId, {
       strict: false,
     });
@@ -994,14 +989,6 @@ describe('Invoices e2e', () => {
   });
 
   describe('invoice pdf', () => {
-    it('formats invoice PDF amounts from minor units', () => {
-      const service = invoicePdfService as unknown as {
-        formatMoney(cents: number, currency: string): string;
-      };
-
-      expect(service.formatMoney(4900, 'EUR')).toBe('49.00 EUR');
-    });
-
     it('ADMIN can download invoice PDF', async () => {
       const customer = await createTestCustomer(adminClient);
       const product = await createTestProduct(adminClient);

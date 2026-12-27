@@ -34,6 +34,11 @@ export class CustomersController {
     return this.customersService.get(id);
   }
 
+  @Get(':id/summary')
+  getSummary(@Param('id', ParseIntPipe) id: number) {
+    return this.customersService.getSummary(id);
+  }
+
   @Roles(Role.ADMIN)
   @Post()
   create(@Body() body: CreateCustomerDto) {

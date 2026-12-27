@@ -1,10 +1,11 @@
-import { IsString, MinLength } from 'class-validator';
+import { IsString, MaxLength } from 'class-validator';
+import { IsNewPassword } from '../../common/validation/is-password.decorator';
 
 export class ResetPasswordDto {
   @IsString()
+  @MaxLength(200)
   token!: string;
 
-  @IsString()
-  @MinLength(8)
+  @IsNewPassword()
   password!: string;
 }

@@ -203,7 +203,7 @@ model Invoice {
 
   @@unique([tenantId, invoiceNumber])
   @@unique([tenantId, subscriptionId, periodStart, periodEnd])
-  @@index([tenantId])
+  @@index([tenantId, id])
   @@index([subscriptionId])
   @@index([customerId])
   @@index([status])
@@ -299,6 +299,8 @@ model Payment {
 model Tenant {
   id        Int      @id @default(autoincrement())
   name      String
+  // Of the last invoice. Changed only by nextInvoiceNumber.
+  lastInvoiceNumber Int @default(0)
   createdAt DateTime @default(now())
 
   settings      TenantSettings?
@@ -312,6 +314,26 @@ model Tenant {
   auditLogs     AuditLog[]
   suspensions   SubscriptionSuspension[]
   regularizations InvoiceRegularization[]
+  mrrSnapshots  MrrSnapshot[]
+}
+
+/// The MRR on a day, by currency: it cannot be computed afterwards.
+model MrrSnapshot {
+  id       Int      @id @default(autoincrement())
+
+  tenantId Int
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  day          DateTime @db.Date
+  currency     String   @db.VarChar(3)
+  activeMrr    Int
+  pastDueMrr   Int
+  suspendedMrr Int
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, day, currency])
 }
 
 model TenantSettings {

@@ -1,12 +1,12 @@
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
-  IsDateString,
   IsInt,
   IsOptional,
   IsPositive,
   IsString,
 } from 'class-validator';
+import { IsBusinessDate } from '../../common/validation/is-business-date.decorator';
 
 export class CreateSubscriptionDto {
   @Type((): NumberConstructor => Number)
@@ -20,7 +20,7 @@ export class CreateSubscriptionDto {
   planId!: number;
 
   @IsOptional()
-  @IsDateString()
+  @IsBusinessDate()
   startDate?: string;
 
   /** Of the replacement preview, when the customer has a late or suspended one. */

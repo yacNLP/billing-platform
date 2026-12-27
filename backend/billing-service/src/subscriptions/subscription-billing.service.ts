@@ -25,7 +25,7 @@ import type {
   BillingPreviewItem,
 } from './billing-preview.type';
 import { findReplacedSubscriptionIds } from './replaced-subscriptions';
-import { isTrialPeriod } from './subscription-trial';
+import { hasStarted, isTrialPeriod } from './subscription-trial';
 
 /**
  * The statuses whose service is maintained, and which are therefore billed. A
@@ -42,6 +42,25 @@ export const MAX_PERIODS_PER_RUN = 12;
 
 const CATCH_UP_TIMEOUT_MS = 20_000;
 
+const PREVIEW_BATCH_SIZE = 1000;
+
+const INVOICED_PERIOD = {
+  subscriptionId: true,
+  status: true,
+  periodStart: true,
+  periodEnd: true,
+} satisfies Prisma.InvoiceSelect;
+
+type InvoicedPeriod = Prisma.InvoiceGetPayload<{
+  select: typeof INVOICED_PERIOD;
+}>;
+
+class UnbilledPeriodError extends Error {
+  constructor() {
+    super('The current period is not billed: generate the due invoices first');
+  }
+}
+
 /** Opens and invoices the periods of the subscriptions of the tenant. */
 @Injectable()
 export class SubscriptionBillingService {
@@ -54,7 +73,24 @@ export class SubscriptionBillingService {
 
   /** What the renewal job would bill, including the catch-ups. */
   async previewRenewals(now = new Date()): Promise<BillingPreview> {
-    return this.preview(await this.findRenewable(now), renewalPeriods(now));
+    return this.preview(
+      await this.findRenewable(now),
+      renewalPeriods(now),
+      assertCurrentPeriodBilled,
+    );
+  }
+
+  /** The part of previewRenewals that needs a confirmation. */
+  async previewCatchUps(now = new Date()): Promise<BillingPreviewItem[]> {
+    const { items } = await this.preview(
+      (await this.findRenewable(now)).filter(
+        (subscription) => periodsStartedBefore(subscription, now, 2).length > 1,
+      ),
+      renewalPeriods(now),
+      assertCurrentPeriodBilled,
+    );
+
+    return items.filter(({ isCatchUp }) => isCatchUp);
   }
 
   /** What the invoice generation job would bill. */
@@ -100,6 +136,11 @@ export class SubscriptionBillingService {
         if (periodsStartedBefore(subscription, now, 2).length > 1) {
           return false;
         }
+
+        assertCurrentPeriodBilled(
+          subscription,
+          await this.findInvoices(this.prisma, [subscription]),
+        );
 
         const renewed = await this.prisma.$transaction((tx) =>
           this.renewOnePeriod(tx, subscription),
@@ -156,7 +197,12 @@ export class SubscriptionBillingService {
         const isUnchanged =
           current !== null &&
           confirmationOf(
-            await this.previewItem(tx, current, renewalPeriods(now)),
+            this.previewItem(
+              current,
+              renewalPeriods(now),
+              await this.findInvoices(tx, [current]),
+              assertCurrentPeriodBilled,
+            ),
           ) === confirmationOf(confirmed) &&
           (await getPaymentTermsDays(tx, tenantId)) === paymentTermsDays;
 
@@ -186,8 +232,15 @@ export class SubscriptionBillingService {
 
   async runGenerateDueInvoicesJob(): Promise<JobSummary> {
     const subscriptions = await this.findBilled();
+    // Most of them are already billed: only the others need the lock.
+    const { items } = await this.preview(subscriptions, currentBillablePeriods);
+    const toBill = new Set(
+      items
+        .filter(({ invoices, error }) => invoices.length > 0 || error)
+        .map(({ subscriptionId }) => subscriptionId),
+    );
     const result = await processEach(
-      subscriptions,
+      subscriptions.filter(({ id }) => toBill.has(id)),
       'invoice generation',
       this.logger,
       ({ id }) =>
@@ -314,21 +367,68 @@ export class SubscriptionBillingService {
         periodStart: { lt: periods[periods.length - 1].periodEnd },
         periodEnd: { gt: periods[0].periodStart },
       },
-      select: { status: true, periodStart: true, periodEnd: true },
+      select: INVOICED_PERIOD,
     });
 
-    return periods.filter((period) => !findBlockingInvoice(invoices, period));
+    return unbilledPeriods(invoices, periods);
+  }
+
+  /**
+   * The invoices of the current and later periods of several subscriptions, to
+   * preview thousands of them without a query for each.
+   */
+  private async findInvoices(
+    client: Prisma.TransactionClient,
+    subscriptions: Subscription[],
+  ): Promise<InvoicedPeriod[]> {
+    const invoices: InvoicedPeriod[] = [];
+
+    for (let i = 0; i < subscriptions.length; i += PREVIEW_BATCH_SIZE) {
+      const batch = subscriptions.slice(i, i + PREVIEW_BATCH_SIZE);
+      const oldestStart = Math.min(
+        ...batch.map((item) => item.currentPeriodStart.getTime()),
+      );
+
+      invoices.push(
+        ...(await client.invoice.findMany({
+          where: {
+            tenantId: this.tenantContext.getTenantId(),
+            subscriptionId: { in: batch.map(({ id }) => id) },
+            periodEnd: { gt: new Date(oldestStart) },
+          },
+          select: INVOICED_PERIOD,
+        })),
+      );
+    }
+
+    return invoices;
   }
 
   private async preview(
     subscriptions: Subscription[],
     getPeriods: (subscription: Subscription) => BillingPeriod[],
+    check?: typeof assertCurrentPeriodBilled,
   ): Promise<BillingPreview> {
-    const items: BillingPreviewItem[] = [];
+    const invoices = new Map<number, InvoicedPeriod[]>();
 
-    for (const subscription of subscriptions) {
-      items.push(await this.previewItem(this.prisma, subscription, getPeriods));
+    for (const invoice of await this.findInvoices(this.prisma, subscriptions)) {
+      const others = invoices.get(invoice.subscriptionId);
+
+      if (others) {
+        others.push(invoice);
+      } else {
+        invoices.set(invoice.subscriptionId, [invoice]);
+      }
     }
+
+    const items = subscriptions.map((subscription) =>
+      this.previewItem(
+        subscription,
+        getPeriods,
+        invoices.get(subscription.id) ?? [],
+        check,
+      ),
+    );
 
     const paymentTermsDays = await getPaymentTermsDays(
       this.prisma,
@@ -356,11 +456,12 @@ export class SubscriptionBillingService {
     };
   }
 
-  private async previewItem(
-    client: Prisma.TransactionClient,
+  private previewItem(
     subscription: Subscription,
     getPeriods: (subscription: Subscription) => BillingPeriod[],
-  ): Promise<BillingPreviewItem> {
+    invoices: InvoicedPeriod[],
+    check?: typeof assertCurrentPeriodBilled,
+  ): BillingPreviewItem {
     const item: BillingPreviewItem = {
       subscriptionId: subscription.id,
       customerId: subscription.customerId,
@@ -373,9 +474,10 @@ export class SubscriptionBillingService {
     };
 
     try {
+      check?.(subscription, invoices);
       const allPeriods = getPeriods(subscription);
       const periods = allPeriods.slice(0, MAX_PERIODS_PER_RUN);
-      const toBill = await this.withoutBilled(client, subscription, periods);
+      const toBill = unbilledPeriods(invoices, periods);
 
       return {
         ...item,
@@ -392,7 +494,13 @@ export class SubscriptionBillingService {
       this.logger.error(
         `billing preview failed id=${subscription.id}: ${errorMessage(e)}`,
       );
-      return { ...item, error: 'The billing periods cannot be computed' };
+      return {
+        ...item,
+        error:
+          e instanceof UnbilledPeriodError
+            ? e.message
+            : 'The billing periods cannot be computed',
+      };
     }
   }
 
@@ -431,6 +539,28 @@ export class SubscriptionBillingService {
   }
 }
 
+function unbilledPeriods(
+  invoices: InvoicedPeriod[],
+  periods: BillingPeriod[],
+): BillingPeriod[] {
+  return periods.filter((period) => !findBlockingInvoice(invoices, period));
+}
+
+/**
+ * A renewal only bills the next period. A current one that nobody billed, as
+ * when a subscription started while no job was running, would be lost.
+ */
+function assertCurrentPeriodBilled(
+  subscription: Subscription,
+  invoices: InvoicedPeriod[],
+): void {
+  if (
+    unbilledPeriods(invoices, currentBillablePeriods(subscription)).length > 0
+  ) {
+    throw new UnbilledPeriodError();
+  }
+}
+
 /** One more than a run bills, to tell that others remain. */
 function renewalPeriods(now: Date) {
   return (subscription: Subscription) =>
@@ -438,7 +568,7 @@ function renewalPeriods(now: Date) {
 }
 
 function currentBillablePeriods(subscription: Subscription): BillingPeriod[] {
-  return isTrialPeriod(subscription)
+  return isTrialPeriod(subscription) || !hasStarted(subscription)
     ? []
     : [
         {

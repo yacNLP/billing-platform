@@ -1,27 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
-  BillingInterval,
   InvoiceStatus,
   PaymentStatus,
-  Subscription,
   SubscriptionStatus,
 } from '@prisma/client';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
-import { findReplacedSubscriptionIds } from '../subscriptions/replaced-subscriptions';
-import { BILLED_STATUSES } from '../subscriptions/subscription-billing.service';
-import { isTrialPeriod } from '../subscriptions/subscription-trial';
+import { LIVE_STATUSES } from '../subscriptions/live-statuses';
+import { hasStarted } from '../subscriptions/subscription-trial';
+import { getTenantCurrency } from '../tenant-settings/tenant-currency';
+import { getMrr, type Mrr } from './mrr';
 import { AnalyticsSummaryDto } from './dto/analytics-summary.dto';
-
-type RecurringSubscription = Pick<
-  Subscription,
-  | 'status'
-  | 'amountSnapshot'
-  | 'intervalSnapshot'
-  | 'intervalCountSnapshot'
-  | 'currentPeriodEnd'
-  | 'trialEnd'
->;
 
 @Injectable()
 export class AnalyticsService {
@@ -58,6 +47,7 @@ export class AnalyticsService {
       failedPayments,
       successfulPayments,
       suspendedSubscriptions,
+      upcomingSubscriptions,
       liveSubscriptions,
     ] = await this.prisma.$transaction([
       this.prisma.customer.count({
@@ -67,6 +57,7 @@ export class AnalyticsService {
         where: {
           tenantId,
           status: SubscriptionStatus.ACTIVE,
+          startDate: { lte: now },
         },
       }),
       this.prisma.subscription.count({
@@ -152,20 +143,22 @@ export class AnalyticsService {
       this.prisma.subscription.count({
         where: { tenantId, status: SubscriptionStatus.SUSPENDED },
       }),
+      this.prisma.subscription.count({
+        where: {
+          tenantId,
+          status: SubscriptionStatus.ACTIVE,
+          startDate: { gt: now },
+        },
+      }),
       this.prisma.subscription.findMany({
         where: {
           tenantId,
-          status: { in: [...BILLED_STATUSES, SubscriptionStatus.SUSPENDED] },
+          status: { in: LIVE_STATUSES },
         },
         select: {
-          id: true,
           status: true,
-          amountSnapshot: true,
-          intervalSnapshot: true,
-          intervalCountSnapshot: true,
+          startDate: true,
           currencySnapshot: true,
-          currentPeriodEnd: true,
-          trialEnd: true,
           planId: true,
           plan: {
             select: {
@@ -195,15 +188,15 @@ export class AnalyticsService {
         ? Math.round((successfulPayments / totalPayments) * 100)
         : 0;
 
-    const replacedIds = new Set(
-      await findReplacedSubscriptionIds(this.prisma, tenantId),
-    );
-    const billable = liveSubscriptions.filter(({ id }) => !replacedIds.has(id));
-    const activeMrr = this.sumMrr(billable, SubscriptionStatus.ACTIVE);
-    const pastDueMrr = this.sumMrr(billable, SubscriptionStatus.PAST_DUE);
-    const suspendedMrr = this.sumMrr(billable, SubscriptionStatus.SUSPENDED);
+    const mrr = await getMrr(this.prisma, tenantId, now);
+    const sum = (field: Exclude<keyof Mrr, 'currency'>) =>
+      mrr.reduce((total, item) => total + item[field], 0);
+    const activeMrr = sum('activeMrr');
+    const pastDueMrr = sum('pastDueMrr');
+    const suspendedMrr = sum('suspendedMrr');
     const activeSubscriptionSnapshots = liveSubscriptions.filter(
-      ({ status }) => status === SubscriptionStatus.ACTIVE,
+      (item) =>
+        item.status === SubscriptionStatus.ACTIVE && hasStarted(item, now),
     );
     const subscriptionsByPlanMap = new Map<
       number,
@@ -244,6 +237,7 @@ export class AnalyticsService {
       activeSubscriptions,
       pastDueSubscriptions,
       suspendedSubscriptions,
+      upcomingSubscriptions,
       issuedInvoices,
       paidInvoices,
       overdueInvoices,
@@ -282,55 +276,9 @@ export class AnalyticsService {
     ]);
 
     if (currencies.size === 0) {
-      const settings = await this.prisma.tenantSettings.findUnique({
-        where: { tenantId },
-        select: { defaultCurrency: true },
-      });
-      currencies.add(settings?.defaultCurrency ?? 'EUR');
+      currencies.add(await getTenantCurrency(this.prisma, tenantId));
     }
 
     return [...currencies].sort();
-  }
-
-  private sumMrr(
-    subscriptions: RecurringSubscription[],
-    status: SubscriptionStatus,
-  ): number {
-    return Math.round(
-      subscriptions
-        // A free trial is not recurring revenue yet.
-        .filter((item) => item.status === status && !isTrialPeriod(item))
-        .reduce(
-          (sum, item) =>
-            sum +
-            this.toMonthlyRecurringRevenue(
-              item.amountSnapshot,
-              item.intervalSnapshot,
-              item.intervalCountSnapshot,
-            ),
-          0,
-        ),
-    );
-  }
-
-  private toMonthlyRecurringRevenue(
-    amount: number,
-    interval: BillingInterval,
-    intervalCount: number,
-  ): number {
-    const safeIntervalCount = Math.max(intervalCount, 1);
-
-    switch (interval) {
-      case BillingInterval.DAY:
-        return (amount * (365 / 12)) / safeIntervalCount;
-      case BillingInterval.WEEK:
-        return (amount * (52 / 12)) / safeIntervalCount;
-      case BillingInterval.MONTH:
-        return amount / safeIntervalCount;
-      case BillingInterval.YEAR:
-        return amount / (12 * safeIntervalCount);
-      default:
-        return 0;
-    }
   }
 }

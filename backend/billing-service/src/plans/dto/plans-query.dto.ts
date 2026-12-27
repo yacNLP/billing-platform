@@ -10,12 +10,17 @@ import {
 } from 'class-validator';
 import { Transform, TransformFnParams, Type } from 'class-transformer';
 import { trim } from '../../common/transformers/transformers';
+import { IsSearch } from '../../common/dto/search.decorator';
 
 export class PlansQueryDto {
-  @IsOptional()
-  @IsString()
-  @Transform((p: TransformFnParams) => trim(p))
+  @IsSearch()
   search?: string; // free text on code/name
+
+  @IsOptional()
+  @Type((): NumberConstructor => Number)
+  @IsInt()
+  @Min(1)
+  productId?: number;
 
   @IsOptional()
   @IsBooleanString()

@@ -42,6 +42,7 @@ export class TestWorkspace {
   private constructor(
     readonly admin: E2EClient,
     readonly email: string,
+    private readonly server: Server,
   ) {}
 
   static async create(server: Server): Promise<TestWorkspace> {
@@ -54,7 +55,7 @@ export class TestWorkspace {
     const admin = new E2EClient(server);
     await admin.login({ email, password: PASSWORD });
 
-    return new TestWorkspace(admin, email);
+    return new TestWorkspace(admin, email, server);
   }
 
   async customer(): Promise<number> {
@@ -162,6 +163,13 @@ export class TestWorkspace {
     });
 
     return { id, email };
+  }
+
+  async loginAs(email: string): Promise<E2EClient> {
+    const client = new E2EClient(this.server);
+    await client.login({ email, password: PASSWORD });
+
+    return client;
   }
 
   private async createdId(url: string, body: unknown): Promise<number> {

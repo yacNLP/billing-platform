@@ -10,11 +10,27 @@ import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { Paginated } from '../common/dto/paginated.type';
+import { CUSTOMER_SUMMARY, customerMatches } from '../common/linked-entities';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
 import { SubscriptionRecoveryService } from '../subscriptions/subscription-recovery.service';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { PaymentsQueryDto } from './dto/payments-query.dto';
+
+const PAYMENT_LINKS = {
+  invoice: {
+    select: {
+      id: true,
+      invoiceNumber: true,
+      status: true,
+      customer: CUSTOMER_SUMMARY,
+    },
+  },
+} satisfies Prisma.PaymentInclude;
+
+export type PaymentView = Prisma.PaymentGetPayload<{
+  include: typeof PAYMENT_LINKS;
+}>;
 
 @Injectable()
 export class PaymentsService {
@@ -94,7 +110,7 @@ export class PaymentsService {
           );
         }
 
-        return tx.payment.create({
+        const payment = await tx.payment.create({
           data: {
             tenantId,
             invoiceId: invoice.id,
@@ -106,63 +122,73 @@ export class PaymentsService {
             providerReference: dto.providerReference,
           },
         });
+        await this.auditLogs.recordIn(tx, [
+          {
+            action: AuditLogAction.PaymentCreated,
+            entityType: AuditLogEntityType.Payment,
+            entityId: payment.id,
+            metadata: {
+              invoiceId: payment.invoiceId,
+              invoiceNumber: invoice.invoiceNumber,
+              status: payment.status,
+              amount: payment.amount,
+              currency: payment.currency,
+              provider: payment.provider,
+            },
+          },
+        ]);
+
+        return payment;
       });
 
       this.logger.log(
         `created successful payment id=${payment.id} invoiceId=${invoice.id} tenantId=${tenantId}`,
       );
-      await this.auditLogs.record({
-        action: AuditLogAction.PaymentCreated,
-        entityType: AuditLogEntityType.Payment,
-        entityId: payment.id,
-        metadata: {
-          invoiceId: payment.invoiceId,
-          invoiceNumber: invoice.invoiceNumber,
-          status: payment.status,
-          amount: payment.amount,
-          currency: payment.currency,
-          provider: payment.provider,
-        },
-      });
 
       await this.subscriptionRecovery.recoverIfSettled(invoice.subscriptionId);
 
       return payment;
     }
 
-    const payment = await this.prisma.payment.create({
-      data: {
-        tenantId,
-        invoiceId: invoice.id,
-        status: dto.status,
-        amount: dto.amount,
-        currency: dto.currency,
-        failureReason: dto.failureReason,
-        provider: dto.provider,
-        providerReference: dto.providerReference,
-      },
+    const payment = await this.prisma.$transaction(async (tx) => {
+      const payment = await tx.payment.create({
+        data: {
+          tenantId,
+          invoiceId: invoice.id,
+          status: dto.status,
+          amount: dto.amount,
+          currency: dto.currency,
+          failureReason: dto.failureReason,
+          provider: dto.provider,
+          providerReference: dto.providerReference,
+        },
+      });
+      await this.auditLogs.recordIn(tx, [
+        {
+          action: AuditLogAction.PaymentCreated,
+          entityType: AuditLogEntityType.Payment,
+          entityId: payment.id,
+          metadata: {
+            invoiceId: payment.invoiceId,
+            status: payment.status,
+            amount: payment.amount,
+            currency: payment.currency,
+            provider: payment.provider,
+          },
+        },
+      ]);
+
+      return payment;
     });
 
     this.logger.log(
       `created failed payment id=${payment.id} invoiceId=${invoice.id} tenantId=${tenantId}`,
     );
-    await this.auditLogs.record({
-      action: AuditLogAction.PaymentCreated,
-      entityType: AuditLogEntityType.Payment,
-      entityId: payment.id,
-      metadata: {
-        invoiceId: payment.invoiceId,
-        status: payment.status,
-        amount: payment.amount,
-        currency: payment.currency,
-        provider: payment.provider,
-      },
-    });
 
     return payment;
   }
 
-  async findAll(query: PaymentsQueryDto): Promise<Paginated<Payment>> {
+  async findAll(query: PaymentsQueryDto): Promise<Paginated<PaymentView>> {
     const tenantId = this.tenantContext.getTenantId();
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
@@ -183,15 +209,37 @@ export class PaymentsService {
             },
           }
         : {}),
+      ...(query.search
+        ? {
+            OR: [
+              {
+                providerReference: {
+                  contains: query.search,
+                  mode: 'insensitive',
+                },
+              },
+              {
+                invoice: {
+                  invoiceNumber: {
+                    contains: query.search,
+                    mode: 'insensitive',
+                  },
+                },
+              },
+              { invoice: { customer: customerMatches(query.search) } },
+            ],
+          }
+        : {}),
     };
 
     const [total, data] = await this.prisma.$transaction([
       this.prisma.payment.count({ where }),
       this.prisma.payment.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip,
         take: pageSize,
+        include: PAYMENT_LINKS,
       }),
     ]);
 
@@ -206,7 +254,7 @@ export class PaymentsService {
     };
   }
 
-  async findOne(id: number): Promise<Payment> {
+  async findOne(id: number): Promise<PaymentView> {
     const tenantId = this.tenantContext.getTenantId();
 
     this.logger.debug(`get payment id=${id} tenantId=${tenantId}`);
@@ -216,6 +264,7 @@ export class PaymentsService {
         id,
         tenantId,
       },
+      include: PAYMENT_LINKS,
     });
 
     if (!payment) {

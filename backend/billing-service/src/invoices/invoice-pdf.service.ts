@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { TenantSettings } from '@prisma/client';
 import PDFDocument from 'pdfkit';
+import { formatMoney } from '../common/currencies';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
 import { TenantSettingsService } from '../tenant-settings/tenant-settings.service';
@@ -152,7 +153,7 @@ export class InvoicePdfService {
           .text(
             [
               payment.status,
-              this.formatMoney(Number(payment.amount), payment.currency),
+              formatMoney(Number(payment.amount), payment.currency),
               payment.provider,
               paidAt,
             ]
@@ -255,7 +256,7 @@ export class InvoicePdfService {
     doc
       .font('Helvetica-Bold')
       .fillColor('#0f172a')
-      .text(`  ${this.formatMoney(amount, currency)}`, { align: 'right' });
+      .text(`  ${formatMoney(amount, currency)}`, { align: 'right' });
   }
 
   private formatDate(date: Date): string {
@@ -264,10 +265,6 @@ export class InvoicePdfService {
       month: 'short',
       day: 'numeric',
     }).format(date);
-  }
-
-  private formatMoney(cents: number, currency: string): string {
-    return `${(cents / 100).toFixed(2)} ${currency}`;
   }
 
   private safeFilename(filename: string): string {

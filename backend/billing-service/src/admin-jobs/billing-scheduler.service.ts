@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ContextIdFactory, ModuleRef } from '@nestjs/core';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
+import { MrrSnapshotsService } from '../analytics/mrr-snapshots.service';
 import { errorMessage } from '../common/error.util';
 import { SYSTEM_ACTOR } from '../common/tenant/tenant.context';
 import { getBillingJobsCron } from '../config/env';
@@ -94,6 +95,13 @@ export class BillingSchedulerService implements OnModuleInit {
       for (const job of BILLING_JOBS) {
         await this.runJob(billingJobs, job, tenantId);
       }
+
+      const snapshots = await this.moduleRef.resolve(
+        MrrSnapshotsService,
+        contextId,
+        { strict: false },
+      );
+      await snapshots.recordToday();
     } catch (e: unknown) {
       reportError(e, { operation: 'scheduled billing jobs', tenantId });
       // One failing tenant must not stop billing for the others.

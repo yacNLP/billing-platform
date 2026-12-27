@@ -5,15 +5,35 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
-import { Customer, Prisma } from '@prisma/client';
+import { Customer, InvoiceStatus, Prisma } from '@prisma/client';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { Paginated } from '../common/dto/paginated.type';
 import { errorMessage } from '../common/error.util';
+import { customerMatches, PLAN_SUMMARY } from '../common/linked-entities';
 import { CustomersQueryDto } from './dto/customers-query.dto';
+import { LIVE_STATUSES } from '../subscriptions/live-statuses';
 import { TenantContext } from 'src/common/tenant/tenant.context';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+export type CustomerBalance = {
+  currency: string;
+  paid: number;
+  due: number;
+  /** The part of what is due whose date has passed. */
+  overdue: number;
+};
+
+export type CustomerSummary = {
+  subscriptions: number;
+  /** The most recent ones, 50 at most. */
+  liveSubscriptions: Prisma.SubscriptionGetPayload<{
+    include: { plan: typeof PLAN_SUMMARY };
+  }>[];
+  invoices: Record<InvoiceStatus, number>;
+  balances: CustomerBalance[];
+};
+
 @Injectable()
 export class CustomersService {
   private readonly logger = new Logger(CustomersService.name);
@@ -32,23 +52,23 @@ export class CustomersService {
 
     const where: Prisma.CustomerWhereInput = {
       tenantId,
-      ...(search && {
-        OR: [
-          { name: { contains: search, mode: 'insensitive' } },
-          { email: { contains: search, mode: 'insensitive' } },
-        ],
-      }),
+      ...(search ? customerMatches(search) : {}),
     };
 
     const total = await this.prisma.customer.count({ where });
 
-    const orderOption = sortBy ? { [sortBy]: order ?? 'asc' } : undefined;
+    // The id decides between equal values: without it, a customer could appear
+    // on two pages, or on none.
+    const orderBy: Prisma.CustomerOrderByWithRelationInput[] = [
+      sortBy ? { [sortBy]: order ?? 'asc' } : { createdAt: order ?? 'desc' },
+      { id: order ?? (sortBy ? 'asc' : 'desc') },
+    ];
 
     const data = await this.prisma.customer.findMany({
       where,
       skip,
       take: pageSize,
-      orderBy: orderOption,
+      orderBy,
     });
 
     const totalPages = Math.ceil(total / pageSize);
@@ -68,25 +88,99 @@ export class CustomersService {
     return customer;
   }
 
+  /** Computed on all the invoices, however many there are. */
+  async getSummary(id: number): Promise<CustomerSummary> {
+    const tenantId = this.tenantContext.getTenantId();
+    await this.get(id);
+    const where = { tenantId, customerId: id };
+    const unpaid = {
+      in: [InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE],
+    };
+    const amounts = { amountDue: true, amountPaid: true } as const;
+
+    const [subscriptions, liveSubscriptions, byStatus, late] =
+      await Promise.all([
+        this.prisma.subscription.count({ where }),
+        this.prisma.subscription.findMany({
+          where: { ...where, status: { in: LIVE_STATUSES } },
+          orderBy: { id: 'desc' },
+          take: 50,
+          include: { plan: PLAN_SUMMARY },
+        }),
+        this.prisma.invoice.groupBy({
+          by: ['currency', 'status'],
+          where,
+          _sum: amounts,
+          _count: true,
+        }),
+        this.prisma.invoice.groupBy({
+          by: ['currency'],
+          where: { ...where, status: unpaid, dueAt: { lt: new Date() } },
+          _sum: amounts,
+        }),
+      ]);
+
+    const invoices = { ISSUED: 0, PAID: 0, VOID: 0, OVERDUE: 0 };
+    const balances = new Map<string, CustomerBalance>();
+
+    for (const { currency, status, _sum, _count } of byStatus) {
+      invoices[status] += _count;
+      const balance = balances.get(currency) ?? {
+        currency,
+        paid: 0,
+        due: 0,
+        overdue: 0,
+      };
+
+      if (status !== InvoiceStatus.VOID) {
+        balance.paid += _sum.amountPaid ?? 0;
+        balance.due += (_sum.amountDue ?? 0) - (_sum.amountPaid ?? 0);
+      }
+
+      balances.set(currency, balance);
+    }
+
+    for (const { currency, _sum } of late) {
+      const balance = balances.get(currency);
+
+      if (balance) {
+        balance.overdue = (_sum.amountDue ?? 0) - (_sum.amountPaid ?? 0);
+      }
+    }
+
+    return {
+      subscriptions,
+      liveSubscriptions,
+      invoices,
+      balances: [...balances.values()],
+    };
+  }
+
   async create(data: { name: string; email: string }): Promise<Customer> {
     const tenantId = this.tenantContext.getTenantId();
     try {
-      const customer = await this.prisma.customer.create({
-        data: {
-          ...data,
-          tenantId,
-        },
+      const customer = await this.prisma.$transaction(async (tx) => {
+        const customer = await tx.customer.create({
+          data: {
+            ...data,
+            tenantId,
+          },
+        });
+        await this.auditLogs.recordIn(tx, [
+          {
+            action: AuditLogAction.CustomerCreated,
+            entityType: AuditLogEntityType.Customer,
+            entityId: customer.id,
+            metadata: {
+              customerName: customer.name,
+              customerEmail: customer.email,
+            },
+          },
+        ]);
+
+        return customer;
       });
       this.logger.log(`Created customer with id=${customer.id}`);
-      await this.auditLogs.record({
-        action: AuditLogAction.CustomerCreated,
-        entityType: AuditLogEntityType.Customer,
-        entityId: customer.id,
-        metadata: {
-          customerName: customer.name,
-          customerEmail: customer.email,
-        },
-      });
       return customer;
     } catch (e: unknown) {
       if (
@@ -105,24 +199,30 @@ export class CustomersService {
   async update(id: number, data: UpdateCustomerDto): Promise<Customer> {
     const tenantId = this.tenantContext.getTenantId();
     try {
-      const customer = await this.prisma.customer.update({
-        where: {
-          id,
-          tenantId,
-        },
-        data,
+      const customer = await this.prisma.$transaction(async (tx) => {
+        const customer = await tx.customer.update({
+          where: {
+            id,
+            tenantId,
+          },
+          data,
+        });
+        await this.auditLogs.recordIn(tx, [
+          {
+            action: AuditLogAction.CustomerUpdated,
+            entityType: AuditLogEntityType.Customer,
+            entityId: customer.id,
+            metadata: {
+              customerName: customer.name,
+              customerEmail: customer.email,
+              changedFields: Object.keys(data),
+            },
+          },
+        ]);
+
+        return customer;
       });
       this.logger.log(`updated customer id=${id}`);
-      await this.auditLogs.record({
-        action: AuditLogAction.CustomerUpdated,
-        entityType: AuditLogEntityType.Customer,
-        entityId: customer.id,
-        metadata: {
-          customerName: customer.name,
-          customerEmail: customer.email,
-          changedFields: Object.keys(data),
-        },
-      });
       return customer;
     } catch (e: unknown) {
       if (e instanceof Prisma.PrismaClientKnownRequestError) {
@@ -144,22 +244,26 @@ export class CustomersService {
   async delete(id: number): Promise<void> {
     const tenantId = this.tenantContext.getTenantId();
     try {
-      const customer = await this.prisma.customer.delete({
-        where: {
-          id,
-          tenantId,
-        },
+      await this.prisma.$transaction(async (tx) => {
+        const customer = await tx.customer.delete({
+          where: {
+            id,
+            tenantId,
+          },
+        });
+        await this.auditLogs.recordIn(tx, [
+          {
+            action: AuditLogAction.CustomerDeleted,
+            entityType: AuditLogEntityType.Customer,
+            entityId: id,
+            metadata: {
+              customerName: customer.name,
+              customerEmail: customer.email,
+            },
+          },
+        ]);
       });
       this.logger.log(`deleted customer id=${id}`);
-      await this.auditLogs.record({
-        action: AuditLogAction.CustomerDeleted,
-        entityType: AuditLogEntityType.Customer,
-        entityId: id,
-        metadata: {
-          customerName: customer.name,
-          customerEmail: customer.email,
-        },
-      });
     } catch (e: unknown) {
       if (
         e instanceof Prisma.PrismaClientKnownRequestError &&

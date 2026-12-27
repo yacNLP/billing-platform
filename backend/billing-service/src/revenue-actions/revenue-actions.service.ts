@@ -338,31 +338,25 @@ export class RevenueActionsService {
   }
 
   private async buildCatchUpActions(): Promise<RevenueActionResponseDto[]> {
-    const { items } = await this.subscriptionBilling.previewRenewals();
+    const items = await this.subscriptionBilling.previewCatchUps();
 
-    return items
-      .filter(({ isCatchUp }) => isCatchUp)
-      .map(
-        ({
-          subscriptionId,
-          customerId,
-          invoices,
-        }): RevenueActionResponseDto => ({
-          key: `billing-catch-up:subscription:${subscriptionId}`,
-          severity: RevenueActionSeverity.HIGH,
-          type: RevenueActionType.BILLING_CATCH_UP,
-          title: `Billing catch-up for subscription #${subscriptionId}`,
-          description: `Subscription #${subscriptionId} missed several periods, which are not billed automatically.`,
-          entityType: 'subscription',
-          entityId: subscriptionId,
-          amount: invoices.reduce((sum, { amount }) => sum + amount, 0),
-          currency: invoices[0]?.currency,
-          suggestedAction:
-            'Review the renewal preview in Admin Jobs, then confirm the catch-up',
-          createdFromRule: 'billing-catch-up',
-          metadata: { customerId, invoices: invoices.length },
-        }),
-      );
+    return items.map(
+      ({ subscriptionId, customerId, invoices }): RevenueActionResponseDto => ({
+        key: `billing-catch-up:subscription:${subscriptionId}`,
+        severity: RevenueActionSeverity.HIGH,
+        type: RevenueActionType.BILLING_CATCH_UP,
+        title: `Billing catch-up for subscription #${subscriptionId}`,
+        description: `Subscription #${subscriptionId} missed several periods, which are not billed automatically.`,
+        entityType: 'subscription',
+        entityId: subscriptionId,
+        amount: invoices.reduce((sum, { amount }) => sum + amount, 0),
+        currency: invoices[0]?.currency,
+        suggestedAction:
+          'Review the renewal preview in Admin Jobs, then confirm the catch-up',
+        createdFromRule: 'billing-catch-up',
+        metadata: { customerId, invoices: invoices.length },
+      }),
+    );
   }
 
   private async buildFailedPaymentActions(
