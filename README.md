@@ -33,7 +33,8 @@ Main business flows:
 - Create customers, products, and pricing plans
 - Create subscriptions from customers and plans
 - Generate and manage invoices
-- Record successful or failed payments
+- Bill lines with their VAT, and correct an invoice with a credit note
+- Record full, partial or failed payments, and refunds
 - Mark invoices overdue and subscriptions past due
 - Start subscriptions with a free trial
 - Reactivate past due subscriptions once they are settled
@@ -247,8 +248,8 @@ The current version does not include:
 - Webhooks
 - Email reminders (dunning)
 - Coupons or discounts
-- Advanced tax/VAT handling
-- Refunds
+- Electronic invoicing (Factur-X, approved platforms)
+- Automatic refunds: a refund is recorded, the money is given back outside
 - Accounting export
 - Advanced revenue forecasting
 
