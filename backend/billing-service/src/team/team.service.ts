@@ -6,10 +6,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
-import * as bcrypt from 'bcrypt';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { hashPassword } from '../auth/password';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
@@ -39,7 +39,7 @@ export class TeamService {
   async createMember(dto: CreateTeamMemberDto): Promise<TeamMemberResponse> {
     const tenantId = this.tenantContext.getTenantId();
     const email = dto.email.trim().toLowerCase();
-    const hashedPassword = await bcrypt.hash(dto.password, 10);
+    const hashedPassword = await hashPassword(dto.password);
 
     try {
       const member = await this.prisma.$transaction(async (tx) => {
@@ -186,12 +186,14 @@ export class TeamService {
 
   private toResponse(member: {
     id: number;
+    name: string | null;
     email: string;
     role: Role;
     createdAt: Date;
   }): TeamMemberResponse {
     return {
       id: member.id,
+      name: member.name,
       email: member.email,
       role: member.role,
       createdAt: member.createdAt,

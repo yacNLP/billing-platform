@@ -32,6 +32,14 @@ export class TenantContext {
     return this.request.user.id;
   }
 
+  getSessionId(): number {
+    if (!this.request.user?.sessionId) {
+      throw new Error('Session not resolved');
+    }
+
+    return this.request.user.sessionId;
+  }
+
   // Scheduled work has no user: its audit entries are attributed to the system.
   getAuditActorUserId(): number | null {
     return this.request.actor === SYSTEM_ACTOR ? null : this.getActorUserId();

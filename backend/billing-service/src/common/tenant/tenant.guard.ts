@@ -45,15 +45,18 @@ export class TenantGuard implements CanActivate {
       throw new ForbiddenException('Tenant not resolved');
     }
 
-    const persistedUser = await this.prisma.user.findFirst({
+    const session = await this.prisma.userSession.findFirst({
       where: {
-        id: user.id,
-        tenantId: user.tenantId,
+        id: user.sessionId,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+        user: { id: user.id, tenantId: user.tenantId },
       },
-      select: { role: true, tokenVersion: true },
+      select: { user: { select: { role: true, tokenVersion: true } } },
     });
+    const persistedUser = session?.user;
 
-    if (persistedUser?.tokenVersion !== user.tokenVersion) {
+    if (!persistedUser || persistedUser.tokenVersion !== user.tokenVersion) {
       throw new UnauthorizedException('Invalid session');
     }
 

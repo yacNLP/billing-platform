@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module';
 import { EmailModule } from 'src/email/email.module';
 import { InvoiceRegularizationService } from './invoice-regularization.service';
 import { InvoicesController } from './invoices.controller';
@@ -11,6 +12,7 @@ import { InvoicePdfService } from './invoice-pdf.service';
 
 @Module({
   imports: [
+    AuthModule,
     TenantModule,
     TenantSettingsModule,
     EmailModule,

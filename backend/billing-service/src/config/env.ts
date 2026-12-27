@@ -1,6 +1,6 @@
 import { validateCronExpression } from 'cron';
 
-type EmailMode = 'noop' | 'resend';
+type EmailMode = 'noop' | 'file' | 'resend';
 
 const DEV_JWT_SECRET = 'dev-secret';
 const DEFAULT_BILLING_JOBS_CRON = '0 2 * * *';
@@ -19,7 +19,12 @@ export function validateRuntimeEnv(): void {
   requireEnv('CORS_ORIGIN');
   validateProductionJwtSecret();
 
+  if (emailMode === 'file') {
+    throw new Error('EMAIL_MODE=file is for development only.');
+  }
+
   if (emailMode === 'resend') {
+    requireEnv('FRONTEND_URL');
     requireEnv('RESEND_API_KEY');
     requireEnv('EMAIL_FROM');
   }
@@ -28,11 +33,29 @@ export function validateRuntimeEnv(): void {
 export function getEmailMode(): EmailMode {
   const mode = process.env.EMAIL_MODE?.trim().toLowerCase() || 'noop';
 
-  if (mode !== 'noop' && mode !== 'resend') {
-    throw new Error('EMAIL_MODE must be either "noop" or "resend".');
+  if (mode !== 'noop' && mode !== 'file' && mode !== 'resend') {
+    throw new Error('EMAIL_MODE must be "noop", "file" or "resend".');
   }
 
   return mode;
+}
+
+/** False when nothing is sent: links must reach people another way. */
+export function areEmailsEnabled(): boolean {
+  return getEmailMode() !== 'noop';
+}
+
+/** Where EMAIL_MODE=file writes the emails. */
+export function getEmailFileDirectory(): string {
+  return process.env.EMAIL_FILE_DIRECTORY?.trim() || 'tmp/emails';
+}
+
+/** The dashboard, for the links of the emails. */
+export function getFrontendUrl(): string {
+  return (process.env.FRONTEND_URL?.trim() || 'http://localhost:3001').replace(
+    /\/+$/,
+    '',
+  );
 }
 
 /** Cron expression of the billing jobs, or null when scheduling is disabled. */
@@ -65,6 +88,20 @@ export function getTrustedProxyHops(): number {
   }
 
   return hops;
+}
+
+/** The dashboards allowed to call the API from a browser. */
+export function getCorsOrigins(): string[] {
+  const configuredOrigins = process.env.CORS_ORIGIN;
+
+  if (!configuredOrigins) {
+    return ['http://localhost:3001', 'http://localhost:3000'];
+  }
+
+  return configuredOrigins
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
 }
 
 function requireEnv(name: string): string {

@@ -1087,6 +1087,7 @@ describe('Invoices e2e', () => {
 
       expect(response.body).toEqual({
         sent: true,
+        status: 'SKIPPED',
         provider: 'noop',
         recipient: customer.email,
       });

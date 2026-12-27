@@ -44,7 +44,8 @@ async function main() {
       await prisma.user.update({
         where: { id: existingAdmin.id },
         data: {
-          role: Role.ADMIN,
+          emailVerifiedAt: new Date(),
+      role: Role.ADMIN,
           tenantId: tenant.id,
         },
       });

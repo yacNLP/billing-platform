@@ -210,6 +210,7 @@ model Invoice {
 
   payments       Payment[]
   regularizations InvoiceRegularization[]
+  emails         EmailMessage[]
 
   @@unique([tenantId, invoiceNumber])
   @@unique([tenantId, subscriptionId, periodStart, periodEnd])
@@ -325,6 +326,8 @@ model Tenant {
   suspensions   SubscriptionSuspension[]
   regularizations InvoiceRegularization[]
   mrrSnapshots  MrrSnapshot[]
+  invitations   Invitation[]
+  emails        EmailMessage[]
 }
 
 /// The MRR on a day, by currency: it cannot be computed afterwards.
@@ -383,6 +386,11 @@ model User {
   role      Role   @default(USER)
   // Incremented by a password change: tokens of an earlier version are rejected.
   tokenVersion Int @default(0)
+  name            String?   @db.VarChar(100)
+  // Of the emails sent to the user: fr or en.
+  locale          String    @default("fr") @db.VarChar(2)
+  // Null until the user opens the link sent to the address.
+  emailVerifiedAt DateTime?
 
   tenantId  Int
   tenant    Tenant   @relation(fields: [tenantId], references: [id])
@@ -392,6 +400,10 @@ model User {
   suspensionsStarted  SubscriptionSuspension[] @relation("SuspensionStartedBy")
   suspensionsEnded    SubscriptionSuspension[] @relation("SuspensionEndedBy")
   regularizations     InvoiceRegularization[]
+  sessions            UserSession[]
+  emailVerifications  EmailVerificationToken[]
+  invitationsSent     Invitation[]
+  emailsRequested     EmailMessage[]
 
   createdAt DateTime @default(now())
 }
@@ -431,4 +443,103 @@ model AuditLog {
   @@index([tenantId, createdAt])
   @@index([tenantId, entityType, entityId])
   @@index([actorUserId])
+}
+
+// A signed in browser. Its refresh token is in a cookie, only its hash is here.
+model UserSession {
+  id     Int  @id @default(autoincrement())
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tokenHash         String    @unique
+  // The token replaced by the last refresh: another tab can still send it for a
+  // few seconds. Later, it was stolen.
+  previousTokenHash String?   @unique
+  refreshedAt       DateTime  @default(now())
+  // That of the user when they signed in: a new password ends the session.
+  tokenVersion      Int
+
+  userAgent String?   @db.VarChar(300)
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  @@index([userId])
+}
+
+model EmailVerificationToken {
+  id     Int  @id @default(autoincrement())
+  userId Int
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // The address to verify: a new one when the user changes it.
+  email     String
+  tokenHash String    @unique
+  expiresAt DateTime
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Invitation {
+  id       Int    @id @default(autoincrement())
+  tenantId Int
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  email     String
+  role      Role
+  tokenHash String   @unique
+  expiresAt DateTime
+  sentAt    DateTime @default(now())
+
+  invitedByUserId Int?
+  invitedBy       User? @relation(fields: [invitedByUserId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  // Accepted or revoked, an invitation is deleted: the audit log keeps it.
+  @@unique([tenantId, email])
+}
+
+enum EmailStatus {
+  PENDING
+  SENT
+  // Not sent: EMAIL_MODE is noop.
+  SKIPPED
+  FAILED
+}
+
+// Written in the transaction of what it announces, then sent, and retried.
+model EmailMessage {
+  id       Int     @id @default(autoincrement())
+  tenantId Int
+  tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  kind      String  @db.VarChar(40)
+  recipient String
+  subject   String
+  // Text, HTML, attachments. Erased once sent or given up: it can hold a link
+  // that signs in.
+  content   Json?
+
+  invoiceId         Int?
+  invoice           Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  requestedByUserId Int?
+  requestedBy       User?    @relation(fields: [requestedByUserId], references: [id], onDelete: SetNull)
+
+  status            EmailStatus @default(PENDING)
+  attempts          Int         @default(0)
+  // Also reserves the message for the process that sends it.
+  nextAttemptAt     DateTime    @default(now())
+  // Useless afterwards, as with a link that has expired.
+  expiresAt         DateTime?
+  lastError         String?     @db.VarChar(500)
+  providerMessageId String?
+
+  createdAt DateTime  @default(now())
+  sentAt    DateTime?
+
+  @@index([status, nextAttemptAt])
+  @@index([tenantId, createdAt])
+  @@index([invoiceId])
 }

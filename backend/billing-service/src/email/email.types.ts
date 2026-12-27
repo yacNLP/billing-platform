@@ -4,11 +4,13 @@ export type EmailAttachment = {
   filename: string;
 };
 
-export type EmailProvider = 'noop' | 'resend';
+export type EmailProvider = 'noop' | 'file' | 'resend';
 
 export type SendEmailInput = {
   attachments?: EmailAttachment[];
   html?: string;
+  /** The provider sends only once the emails with the same key. */
+  idempotencyKey?: string;
   replyTo?: string;
   subject: string;
   text?: string;

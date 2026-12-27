@@ -23,3 +23,6 @@ Thumbs.db
 
 #perso
 taches.txt
+
+# Emails written by EMAIL_MODE=file
+/backend/billing-service/tmp/

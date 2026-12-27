@@ -1,0 +1,153 @@
+import { Role } from '@prisma/client';
+import { Locale, renderEmail } from './email-template';
+
+const PRODUCT = 'RevenueOps';
+
+type RenderedEmail = { subject: string; text: string; html: string };
+
+const IGNORE_NOTE: Record<Locale, string> = {
+  fr: "Si vous n'êtes pas à l'origine de cette demande, ignorez cet email.",
+  en: 'If you did not ask for this, ignore this email.',
+};
+
+export function passwordResetEmail(
+  locale: Locale,
+  url: string,
+  minutes: number,
+): RenderedEmail {
+  return locale === 'fr'
+    ? build(locale, {
+        subject: 'Réinitialisez votre mot de passe RevenueOps',
+        title: 'Réinitialiser votre mot de passe',
+        paragraphs: [
+          `Choisissez un nouveau mot de passe avec le lien ci-dessous. Il est valable ${minutes} minutes et ne sert qu'une fois.`,
+        ],
+        action: { label: 'Choisir un mot de passe', url },
+        note: IGNORE_NOTE.fr,
+      })
+    : build(locale, {
+        subject: 'Reset your RevenueOps password',
+        title: 'Reset your password',
+        paragraphs: [
+          `Choose a new password with the link below. It is valid for ${minutes} minutes and works once.`,
+        ],
+        action: { label: 'Choose a password', url },
+        note: IGNORE_NOTE.en,
+      });
+}
+
+export function emailVerificationEmail(
+  locale: Locale,
+  url: string,
+  hours: number,
+): RenderedEmail {
+  return locale === 'fr'
+    ? build(locale, {
+        subject: 'Confirmez votre adresse email',
+        title: 'Confirmer votre adresse email',
+        paragraphs: [
+          `Confirmez que cette adresse est bien la vôtre. Le lien est valable ${hours} heures.`,
+        ],
+        action: { label: 'Confirmer mon adresse', url },
+        note: IGNORE_NOTE.fr,
+      })
+    : build(locale, {
+        subject: 'Confirm your email address',
+        title: 'Confirm your email address',
+        paragraphs: [
+          `Confirm that this address is yours. The link is valid for ${hours} hours.`,
+        ],
+        action: { label: 'Confirm my address', url },
+        note: IGNORE_NOTE.en,
+      });
+}
+
+const ROLE_LABELS: Record<Locale, Record<Role, string>> = {
+  fr: { ADMIN: 'administrateur', USER: 'lecture seule' },
+  en: { ADMIN: 'administrator', USER: 'read-only' },
+};
+
+export function invitationEmail(
+  locale: Locale,
+  {
+    companyName,
+    role,
+    url,
+    days,
+  }: { companyName: string; role: Role; url: string; days: number },
+): RenderedEmail {
+  return locale === 'fr'
+    ? build(locale, {
+        subject: `${companyName} vous invite sur RevenueOps`,
+        title: `Rejoindre ${companyName}`,
+        paragraphs: [
+          `Vous êtes invité à rejoindre l'espace de ${companyName} sur RevenueOps, avec le rôle « ${ROLE_LABELS.fr[role]} ».`,
+          `L'invitation est valable ${days} jours.`,
+        ],
+        action: { label: "Accepter l'invitation", url },
+        note: 'Si vous ne connaissez pas cette entreprise, ignorez cet email.',
+      })
+    : build(locale, {
+        subject: `${companyName} invites you to RevenueOps`,
+        title: `Join ${companyName}`,
+        paragraphs: [
+          `You are invited to join the workspace of ${companyName} on RevenueOps, with the role "${ROLE_LABELS.en[role]}".`,
+          `The invitation is valid for ${days} days.`,
+        ],
+        action: { label: 'Accept the invitation', url },
+        note: 'If you do not know this company, ignore this email.',
+      });
+}
+
+/** Warns the owner of the account, who may not be the author of the change. */
+export function securityNoticeEmail(
+  locale: Locale,
+  change: 'password' | 'email',
+): RenderedEmail {
+  const messages = {
+    fr: {
+      password: 'Le mot de passe de votre compte RevenueOps a été modifié.',
+      email:
+        "L'adresse email de votre compte RevenueOps a été modifiée. Cette adresse ne permet plus de se connecter.",
+    },
+    en: {
+      password: 'The password of your RevenueOps account was changed.',
+      email:
+        'The email address of your RevenueOps account was changed. This address no longer signs in.',
+    },
+  };
+
+  return locale === 'fr'
+    ? build(locale, {
+        subject: 'Votre compte RevenueOps a été modifié',
+        title: 'Votre compte a été modifié',
+        paragraphs: [
+          messages.fr[change],
+          "Si ce n'est pas vous, prévenez immédiatement un administrateur de votre espace.",
+        ],
+      })
+    : build(locale, {
+        subject: 'Your RevenueOps account was changed',
+        title: 'Your account was changed',
+        paragraphs: [
+          messages.en[change],
+          'If this was not you, warn an administrator of your workspace at once.',
+        ],
+      });
+}
+
+function build(
+  locale: Locale,
+  {
+    subject,
+    ...template
+  }: { subject: string } & Omit<
+    Parameters<typeof renderEmail>[0],
+    'locale' | 'sender'
+  >,
+): RenderedEmail {
+  return {
+    subject,
+    ...renderEmail({ ...template, locale, sender: PRODUCT }),
+  };
+}

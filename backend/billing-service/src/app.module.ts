@@ -17,11 +17,13 @@ import { AuditLogsModule } from './audit-logs/audit-logs.module';
 import { RevenueActionsModule } from './revenue-actions/revenue-actions.module';
 import { TenantSettingsModule } from './tenant-settings/tenant-settings.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
+import { AccountModule } from './account/account.module';
 import { TeamModule } from './team/team.module';
 import { DemoModule } from './demo/demo.module';
 
 import { ApiExceptionFilter } from './common/filters/api-exception.filter';
 import { JwtAuthGuard } from './auth/jwt.guard';
+import { UserThrottlerGuard } from './auth/user-throttler.guard';
 import { TenantGuard } from './common/tenant/tenant.guard';
 import { RolesGuard } from './auth/roles.guard';
 
@@ -43,6 +45,7 @@ import { RolesGuard } from './auth/roles.guard';
     TenantSettingsModule,
     OnboardingModule,
     TeamModule,
+    AccountModule,
     DemoModule,
   ],
   controllers: [AppController],
@@ -54,6 +57,10 @@ import { RolesGuard } from './auth/roles.guard';
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: UserThrottlerGuard,
     },
     {
       provide: APP_GUARD,

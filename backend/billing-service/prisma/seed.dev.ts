@@ -147,6 +147,7 @@ async function main() {
       data: {
         email: adminEmail,
         password: hashedPassword,
+        emailVerifiedAt: new Date(),
         role: Role.ADMIN,
         tenantId: tenant.id,
       },
@@ -169,6 +170,7 @@ async function main() {
       data: {
         email: userEmail,
         password: hashedPassword,
+        emailVerifiedAt: new Date(),
         role: Role.USER,
         tenantId: tenant.id,
       },

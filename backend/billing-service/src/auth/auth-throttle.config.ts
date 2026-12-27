@@ -1,63 +1,36 @@
-type AuthThrottleEnvKey =
-  | 'AUTH_LOGIN_LIMIT'
-  | 'AUTH_LOGIN_TTL_SECONDS'
-  | 'AUTH_SIGNUP_LIMIT'
-  | 'AUTH_SIGNUP_TTL_SECONDS'
-  | 'AUTH_PASSWORD_RESET_LIMIT'
-  | 'AUTH_PASSWORD_RESET_TTL_SECONDS';
+/** Requests allowed in a number of seconds, unless the environment says otherwise. */
+const THROTTLES = {
+  LOGIN: { limit: 5, ttlSeconds: 60 },
+  SIGNUP: { limit: 3, ttlSeconds: 300 },
+  PASSWORD_RESET: { limit: 5, ttlSeconds: 300 },
+  // The people of one office share an address, and each tab refreshes.
+  REFRESH: { limit: 120, ttlSeconds: 60 },
+  LINK: { limit: 20, ttlSeconds: 300 },
+  // All the requests of a signed in user.
+  USER: { limit: 600, ttlSeconds: 60 },
+} as const;
 
-export function isAuthThrottleDisabled(): boolean {
-  return parseBooleanEnv(process.env.AUTH_THROTTLE_DISABLED, false);
-}
+export type ThrottleName = keyof typeof THROTTLES;
 
 export function authThrottleSkipIf(): boolean {
-  return isAuthThrottleDisabled();
+  const value = process.env.AUTH_THROTTLE_DISABLED?.trim().toLowerCase() ?? '';
+
+  return ['1', 'true', 'yes', 'on'].includes(value);
 }
 
-export function resolveAuthThrottleLimit(
-  key: AuthThrottleEnvKey,
-  fallback: number,
-): number {
-  return parsePositiveIntegerEnv(process.env[key], fallback);
+export function resolveThrottleLimit(name: ThrottleName): number {
+  return positiveInteger(`AUTH_${name}_LIMIT`, THROTTLES[name].limit);
 }
 
-export function resolveAuthThrottleTtlMilliseconds(
-  key: AuthThrottleEnvKey,
-  fallbackSeconds: number,
-): number {
-  return parsePositiveIntegerEnv(process.env[key], fallbackSeconds) * 1000;
+export function resolveThrottleTtlMilliseconds(name: ThrottleName): number {
+  return (
+    positiveInteger(`AUTH_${name}_TTL_SECONDS`, THROTTLES[name].ttlSeconds) *
+    1000
+  );
 }
 
-function parseBooleanEnv(
-  value: string | undefined,
-  fallback: boolean,
-): boolean {
-  if (!value) {
-    return fallback;
-  }
+function positiveInteger(variable: string, fallback: number): number {
+  const parsed = Number(process.env[variable]);
 
-  const normalized = value.trim().toLowerCase();
-
-  if (['1', 'true', 'yes', 'on'].includes(normalized)) {
-    return true;
-  }
-
-  if (['0', 'false', 'no', 'off'].includes(normalized)) {
-    return false;
-  }
-
-  return fallback;
-}
-
-function parsePositiveIntegerEnv(
-  value: string | undefined,
-  fallback: number,
-): number {
-  const parsed = Number(value);
-
-  if (!Number.isInteger(parsed) || parsed <= 0) {
-    return fallback;
-  }
-
-  return parsed;
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }

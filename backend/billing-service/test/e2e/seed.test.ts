@@ -139,6 +139,7 @@ export async function seedTestData() {
     create: {
       email: 'admin@test.com',
       password: passwordHash,
+      emailVerifiedAt: new Date(),
       role: Role.ADMIN,
       tenantId: tenant1.id,
     },
@@ -150,6 +151,7 @@ export async function seedTestData() {
     create: {
       email: 'user@test.com',
       password: passwordHash,
+      emailVerifiedAt: new Date(),
       role: Role.USER,
       tenantId: tenant1.id,
     },
@@ -162,6 +164,7 @@ export async function seedTestData() {
     create: {
       email: 'admin2@test.com',
       password: passwordHash,
+      emailVerifiedAt: new Date(),
       role: Role.ADMIN,
       tenantId: tenant2.id,
     },

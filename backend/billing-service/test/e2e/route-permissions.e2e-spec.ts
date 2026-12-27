@@ -1,0 +1,232 @@
+import { INestApplication, RequestMethod } from '@nestjs/common';
+import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
+import { ModulesContainer, Reflector } from '@nestjs/core';
+import { Server } from 'http';
+
+import { IS_PUBLIC_KEY } from '../../src/auth/public.decorator';
+import { ROLES_KEY } from '../../src/auth/roles.decorator';
+import { PrismaService } from '../../src/prisma.service';
+import { createE2eApp } from '../utils/e2e-app';
+import { TestWorkspace } from '../utils/e2e-billing';
+import { E2EClient } from '../utils/e2e-client';
+import { uniqueEmail, verifyWithoutEmail } from '../utils/e2e-signup';
+
+type Route = {
+  name: string;
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  path: string;
+  isPublic: boolean;
+  roles: string[];
+};
+
+/** What any member may change: only their own account. */
+const OPEN_TO_MEMBERS = [
+  'PATCH /account',
+  'POST /account/password',
+  'POST /account/email',
+  'POST /account/email/verification',
+  'DELETE /account/sessions/others',
+  'DELETE /account/sessions/:id',
+];
+
+/** What answers without signing in. */
+const PUBLIC_ROUTES = [
+  'GET /healthz',
+  'GET /readyz',
+  'POST /auth/login',
+  'POST /auth/signup',
+  'POST /auth/refresh',
+  'POST /auth/logout',
+  'POST /auth/forgot-password',
+  'POST /auth/reset-password',
+  'POST /auth/verify-email',
+  'POST /auth/invitations/preview',
+  'POST /auth/invitations/accept',
+];
+
+function findRoutes(app: INestApplication): Route[] {
+  const reflector = app.get(Reflector);
+  const routes: Route[] = [];
+
+  for (const { controllers } of app.get(ModulesContainer).values()) {
+    for (const { metatype } of controllers.values()) {
+      const controller = metatype as unknown as {
+        prototype: Record<string, () => unknown>;
+      } & (new () => unknown);
+      const base = Reflect.getMetadata(PATH_METADATA, controller) as string;
+
+      for (const key of Object.getOwnPropertyNames(controller.prototype)) {
+        if (key === 'constructor') {
+          continue;
+        }
+
+        const handler = controller.prototype[key];
+        const path = Reflect.getMetadata(PATH_METADATA, handler) as
+          string | undefined;
+
+        if (path === undefined) {
+          continue;
+        }
+
+        const method = RequestMethod[
+          Reflect.getMetadata(METHOD_METADATA, handler) as number
+        ] as Route['method'];
+        const fullPath =
+          `/${base}/${path}`.replace(/\/+/g, '/').replace(/(.)\/$/, '$1') ||
+          '/';
+        routes.push({
+          name: `${method} ${fullPath}`,
+          method,
+          path: fullPath,
+          isPublic:
+            reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+              handler,
+              controller,
+            ]) ?? false,
+          roles:
+            reflector.getAllAndOverride<string[]>(ROLES_KEY, [
+              handler,
+              controller,
+            ]) ?? [],
+        });
+      }
+    }
+  }
+
+  return routes;
+}
+
+/**
+ * On every route, so that a route added later cannot forget its permissions or
+ * the isolation between companies.
+ */
+describe('Route permissions e2e', () => {
+  let app: INestApplication;
+  let routes: Route[];
+  let owner: TestWorkspace;
+  let stranger: TestWorkspace;
+
+  beforeAll(async () => {
+    let server: Server;
+    ({ app, server } = await createE2eApp());
+    routes = findRoutes(app);
+    owner = await TestWorkspace.create(server);
+    stranger = await TestWorkspace.create(server);
+    const prisma = app.get(PrismaService);
+    await verifyWithoutEmail(prisma, owner.email);
+    await verifyWithoutEmail(prisma, stranger.email);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('finds the routes', () => {
+    expect(routes.length).toBeGreaterThan(60);
+  });
+
+  it('has no unexpected public route', () => {
+    const names = routes
+      .filter((each) => each.isPublic)
+      .map(({ name }) => name);
+
+    expect(names.sort()).toEqual([...PUBLIC_ROUTES].sort());
+  });
+
+  it('reserves every change to the admins, except on one’s own account', () => {
+    const open = routes
+      .filter(
+        ({ isPublic, method, roles }) =>
+          !isPublic && method !== 'GET' && !roles.includes('ADMIN'),
+      )
+      .map(({ name }) => name);
+
+    expect(open.sort()).toEqual([...OPEN_TO_MEMBERS].sort());
+  });
+
+  it('answers 404 to another company on every route with an id', async () => {
+    const productId = await owner.product();
+    const planId = await owner.plan({ productId });
+    const subscription = await owner.subscribe(planId);
+    const [invoice] = await owner.invoices(subscription.id);
+    const payment = await owner.pay(invoice).expect(201);
+    const member = await owner.addMember('USER');
+    const invitation = await owner.admin
+      .post('/team/invitations', {
+        email: uniqueEmail('isolation'),
+        role: 'USER',
+      })
+      .expect(201);
+    const sessions = await owner.admin.get('/account/sessions').expect(200);
+    const idOf = (body: unknown) => (body as { id: number }).id;
+    const ids: Record<string, number> = {
+      '/customers': subscription.customerId,
+      '/products': productId,
+      '/plans': planId,
+      '/subscriptions': subscription.id,
+      '/invoices': invoice.id,
+      '/payments': idOf(payment.body),
+      '/team/members': member.id,
+      '/team/invitations': idOf(invitation.body),
+      '/account/sessions': idOf((sessions.body as unknown[])[0]),
+    };
+    // Valid bodies: a refusal must come from the isolation.
+    const effectiveAt = new Date().toISOString();
+    const change = { effectiveAt, confirmation: 'none' };
+    const bodies: Record<string, unknown> = {
+      'PATCH /subscriptions/:id/suspend': change,
+      'PATCH /subscriptions/:id/resume': change,
+      'PATCH /invoices/:id/regularization': {
+        resolution: 'KEPT_DUE',
+        note: 'Note',
+      },
+      'PATCH /customers/:id': { name: 'Stolen' },
+      'PATCH /products/:id': { name: 'Stolen' },
+      'PATCH /plans/:id': { name: 'Stolen' },
+      'PATCH /payments/:id': { status: 'FAILED' },
+      'PATCH /team/members/:id/role': { role: 'ADMIN' },
+    };
+    const results: Record<string, number> = {};
+
+    for (const { name, method, path, isPublic } of routes) {
+      if (isPublic || !path.includes(':')) {
+        continue;
+      }
+
+      const [prefix] = path.split('/:');
+      const query = path.endsWith('-preview')
+        ? `?effectiveAt=${effectiveAt}`
+        : '';
+      const url = path.replace(/:\w+/, String(ids[prefix])) + query;
+      results[name] = await statusOf(stranger.admin, method, url, bodies[name]);
+    }
+
+    const leaks = Object.entries(results).filter(
+      ([, status]) => status !== 404,
+    );
+    expect(leaks).toEqual([]);
+    expect(Object.keys(results).length).toBeGreaterThan(20);
+
+    // And the owner still has everything.
+    for (const prefix of ['/customers', '/plans', '/subscriptions']) {
+      await owner.admin.get(`${prefix}/${ids[prefix]}`).expect(200);
+    }
+  });
+});
+
+async function statusOf(
+  client: E2EClient,
+  method: Route['method'],
+  url: string,
+  body?: unknown,
+): Promise<number> {
+  const res = await {
+    GET: () => client.get(url),
+    POST: () => client.post(url, body),
+    PUT: () => client.put(url, body),
+    PATCH: () => client.patch(url, body),
+    DELETE: () => client.delete(url),
+  }[method]();
+
+  return res.status;
+}

@@ -2,7 +2,7 @@ import { ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
-import { getTrustedProxyHops } from './config/env';
+import { getCorsOrigins, getTrustedProxyHops } from './config/env';
 import { requestLogger } from './monitoring/request-logger';
 
 /** Everything around the modules, shared by the server and the e2e tests. */
@@ -16,7 +16,8 @@ export function configureApp(app: NestExpressApplication): void {
       contentSecurityPolicy: swaggerEnabled ? false : undefined,
     }),
   );
-  app.enableCors({ origin: getCorsOrigins() });
+  // The dashboard sends the session cookie.
+  app.enableCors({ origin: getCorsOrigins(), credentials: true });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -46,17 +47,4 @@ function isSwaggerEnabled(): boolean {
   }
 
   return process.env.NODE_ENV !== 'production';
-}
-
-function getCorsOrigins(): string[] {
-  const configuredOrigins = process.env.CORS_ORIGIN;
-
-  if (!configuredOrigins) {
-    return ['http://localhost:3001', 'http://localhost:3000'];
-  }
-
-  return configuredOrigins
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
 }

@@ -65,6 +65,12 @@ export class InvoicesController {
     return this.invoiceEmailService.sendInvoiceEmail(id);
   }
 
+  @Roles(Role.ADMIN)
+  @Get(':id/emails')
+  findEmails(@Param('id', ParseIntPipe) id: number) {
+    return this.invoiceEmailService.findEmails(id);
+  }
+
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.invoicesService.findOne(id);

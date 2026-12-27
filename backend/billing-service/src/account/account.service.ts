@@ -1,0 +1,271 @@
+import {
+  BadRequestException,
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { Role, User } from '@prisma/client';
+import { AuditLogAction } from '../audit-logs/audit-log-action';
+import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
+import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { EmailVerificationService } from '../auth/email-verification.service';
+import { hashPassword, isPasswordValid } from '../auth/password';
+import { SessionsService } from '../auth/sessions.service';
+import type { LoginResponse } from '../auth/types/auth-response.type';
+import { TenantContext } from '../common/tenant/tenant.context';
+import { areEmailsEnabled } from '../config/env';
+import { securityNoticeEmail } from '../email/account-emails';
+import { EmailOutboxService } from '../email/email-outbox.service';
+import { Locale, toLocale } from '../email/email-template';
+import { PrismaService } from '../prisma.service';
+import { ChangeEmailDto } from './dto/change-email.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { UpdateAccountDto } from './dto/update-account.dto';
+
+export type AccountResponse = {
+  id: number;
+  email: string;
+  name: string | null;
+  locale: Locale;
+  role: Role;
+  isEmailVerified: boolean;
+  /** Waits for its verification: the current address is still used. */
+  pendingEmail: string | null;
+  workspace: { id: number; name: string };
+  /** False when this server sends no email: an address cannot be verified. */
+  areEmailsEnabled: boolean;
+};
+
+export type SessionResponse = {
+  id: number;
+  userAgent: string | null;
+  createdAt: Date;
+  lastUsedAt: Date;
+  isCurrent: boolean;
+};
+
+/** What a signed in user does on their own account, whatever their role. */
+@Injectable()
+export class AccountService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContext,
+    private readonly auditLogs: AuditLogsService,
+    private readonly sessions: SessionsService,
+    private readonly emailVerification: EmailVerificationService,
+    private readonly outbox: EmailOutboxService,
+  ) {}
+
+  async getAccount(): Promise<AccountResponse> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: this.tenantContext.getActorUserId() },
+      include: {
+        tenant: { include: { settings: { select: { companyName: true } } } },
+        emailVerifications: {
+          where: { expiresAt: { gt: new Date() } },
+          select: { email: true },
+        },
+      },
+    });
+    const pending = user.emailVerifications.find(
+      ({ email }) => email !== user.email,
+    );
+
+    return {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      locale: toLocale(user.locale),
+      role: user.role,
+      isEmailVerified: user.emailVerifiedAt !== null,
+      pendingEmail: pending?.email ?? null,
+      workspace: {
+        id: user.tenantId,
+        name: user.tenant.settings?.companyName ?? user.tenant.name,
+      },
+      areEmailsEnabled: areEmailsEnabled(),
+    };
+  }
+
+  async update(dto: UpdateAccountDto): Promise<AccountResponse> {
+    await this.prisma.user.update({
+      where: { id: this.tenantContext.getActorUserId() },
+      data: { name: dto.name, locale: dto.locale },
+    });
+
+    return this.getAccount();
+  }
+
+  /** Ends the other sessions. Returns a token for this one. */
+  async changePassword(dto: ChangePasswordDto): Promise<LoginResponse> {
+    const user = await this.getUserWithPassword(dto.currentPassword);
+    const sessionId = this.tenantContext.getSessionId();
+    const password = await hashPassword(dto.newPassword);
+
+    const { updated, noticeId } = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id: user.id },
+        data: { password, tokenVersion: { increment: 1 } },
+      });
+      await this.sessions.revoke(
+        { userId: user.id, id: { not: sessionId } },
+        tx,
+      );
+      await tx.userSession.update({
+        where: { id: sessionId },
+        data: { tokenVersion: updated.tokenVersion },
+      });
+      // Whoever knew the previous password may have asked for these links.
+      await tx.passwordResetToken.deleteMany({ where: { userId: user.id } });
+      await tx.emailVerificationToken.deleteMany({
+        where: { userId: user.id, email: { not: user.email } },
+      });
+      await this.audit(tx, user, AuditLogAction.AuthPasswordChanged);
+      const noticeId = await this.outbox.queue(tx, {
+        tenantId: user.tenantId,
+        kind: 'security_notice',
+        recipient: user.email,
+        ...securityNoticeEmail(toLocale(user.locale), 'password'),
+      });
+
+      return { updated, noticeId };
+    });
+
+    this.outbox.deliverSoon(noticeId);
+
+    return { accessToken: this.sessions.signAccessToken(updated, sessionId) };
+  }
+
+  /** The address changes once the link sent to the new one is opened. */
+  async changeEmail(dto: ChangeEmailDto): Promise<AccountResponse> {
+    const user = await this.getUserWithPassword(dto.currentPassword);
+
+    if (dto.email === user.email) {
+      throw new BadRequestException('This is already your email address');
+    }
+
+    const existing = await this.prisma.user.count({
+      where: { email: dto.email },
+    });
+
+    if (existing > 0) {
+      throw new ConflictException('Email already registered');
+    }
+
+    await this.sendVerification(user, dto.email);
+
+    return this.getAccount();
+  }
+
+  async resendVerification(): Promise<void> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: this.tenantContext.getActorUserId() },
+      include: { emailVerifications: { select: { email: true } } },
+    });
+    const pending = user.emailVerifications.find(
+      ({ email }) => email !== user.email,
+    );
+
+    if (user.emailVerifiedAt && !pending) {
+      return;
+    }
+
+    await this.sendVerification(user, pending?.email ?? user.email);
+  }
+
+  async findSessions(): Promise<SessionResponse[]> {
+    const currentId = this.tenantContext.getSessionId();
+    const sessions = await this.sessions.findActive(
+      this.tenantContext.getActorUserId(),
+    );
+
+    return sessions.map(({ id, userAgent, createdAt, refreshedAt }) => ({
+      id,
+      userAgent,
+      createdAt,
+      lastUsedAt: refreshedAt,
+      isCurrent: id === currentId,
+    }));
+  }
+
+  async revokeSession(id: number): Promise<void> {
+    const userId = this.tenantContext.getActorUserId();
+    const revoked = await this.revokeSessions({ id, userId });
+
+    if (revoked === 0) {
+      throw new NotFoundException(`Session with id=${id} not found`);
+    }
+  }
+
+  async revokeOtherSessions(): Promise<void> {
+    await this.revokeSessions({
+      userId: this.tenantContext.getActorUserId(),
+      id: { not: this.tenantContext.getSessionId() },
+    });
+  }
+
+  private revokeSessions(
+    where: Parameters<SessionsService['revoke']>[0],
+  ): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      const count = await this.sessions.revoke(where, tx);
+
+      if (count > 0) {
+        await this.auditLogs.recordIn(tx, [
+          {
+            action: AuditLogAction.AuthSessionsRevoked,
+            entityType: AuditLogEntityType.Auth,
+            entityId: this.tenantContext.getActorUserId(),
+            metadata: { sessions: count },
+          },
+        ]);
+      }
+
+      return count;
+    });
+  }
+
+  private async sendVerification(user: User, email: string): Promise<void> {
+    if (!(await this.emailVerification.canRequest(user.id))) {
+      throw new HttpException(
+        'An email was just sent. Wait a minute before asking for another one.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    const emailId = await this.prisma.$transaction((tx) =>
+      this.emailVerification.request(tx, user, email),
+    );
+    this.outbox.deliverSoon(emailId);
+  }
+
+  private async getUserWithPassword(password: string): Promise<User> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: this.tenantContext.getActorUserId() },
+    });
+
+    if (!(await isPasswordValid(password, user.password))) {
+      // Not a 401, which ends the session in the dashboard.
+      throw new BadRequestException('The current password is not correct');
+    }
+
+    return user;
+  }
+
+  private audit(
+    tx: Parameters<AuditLogsService['recordIn']>[0],
+    user: User,
+    action: AuditLogAction,
+  ): Promise<void> {
+    return this.auditLogs.recordIn(tx, [
+      {
+        action,
+        entityType: AuditLogEntityType.Auth,
+        entityId: user.id,
+        metadata: { email: user.email },
+      },
+    ]);
+  }
+}

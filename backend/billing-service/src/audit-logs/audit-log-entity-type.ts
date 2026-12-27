@@ -8,6 +8,7 @@ export const AuditLogEntityType = {
   AdminJob: 'admin_job',
   TenantSettings: 'tenant_settings',
   TeamMember: 'team_member',
+  Invitation: 'invitation',
   Demo: 'demo',
   Auth: 'auth',
 } as const;

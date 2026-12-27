@@ -109,7 +109,11 @@ describe('Auth signup e2e', () => {
 
   // The email is sent after the response.
   async function receivedResetToken(email: string): Promise<string> {
-    const emailsTo = () => sentEmails.filter(({ to }) => to === email);
+    // The signup sends another one, to verify the address.
+    const emailsTo = () =>
+      sentEmails.filter(
+        ({ to, text }) => to === email && text?.includes('/reset-password'),
+      );
     await waitFor(() => expect(emailsTo()).toHaveLength(1));
     return extractResetToken(emailsTo()[0]);
   }

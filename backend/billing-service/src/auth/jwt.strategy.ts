@@ -24,6 +24,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     return {
       id: parsed.data.sub,
+      sessionId: parsed.data.sid,
       tenantId: parsed.data.tenantId,
       role: parsed.data.role === 'ADMIN' ? Role.ADMIN : Role.USER,
       tokenVersion: parsed.data.tokenVersion,

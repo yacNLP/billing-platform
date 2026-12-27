@@ -3,12 +3,20 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { ThrottlerModule } from '@nestjs/throttler';
 
+import { AccountThrottlerGuard } from './account-throttler.guard';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { EmailModule } from '../email/email.module';
+import { EmailVerificationService } from './email-verification.service';
+import { InvitationAcceptanceService } from './invitation-acceptance.service';
 import { JwtStrategy } from './jwt.strategy';
-import { authThrottleSkipIf } from './auth-throttle.config';
+import {
+  authThrottleSkipIf,
+  resolveThrottleLimit,
+  resolveThrottleTtlMilliseconds,
+} from './auth-throttle.config';
 import { getJwtSecret } from './jwt-secret';
+import { SessionsService } from './sessions.service';
 
 @Module({
   imports: [
@@ -17,8 +25,8 @@ import { getJwtSecret } from './jwt-secret';
 
     ThrottlerModule.forRoot([
       {
-        ttl: 60_000,
-        limit: 100,
+        ttl: resolveThrottleTtlMilliseconds('USER'),
+        limit: resolveThrottleLimit('USER'),
         skipIf: authThrottleSkipIf,
       },
     ]),
@@ -29,7 +37,8 @@ import { getJwtSecret } from './jwt-secret';
     JwtModule.register({
       secret: getJwtSecret(),
       signOptions: {
-        expiresIn: '1h',
+        // The dashboard gets a new one from the session cookie.
+        expiresIn: '15m',
       },
     }),
   ],
@@ -38,9 +47,22 @@ import { getJwtSecret } from './jwt-secret';
   controllers: [AuthController],
 
   // Auth logic and JWT validation
-  providers: [AuthService, JwtStrategy],
+  providers: [
+    AccountThrottlerGuard,
+    AuthService,
+    EmailVerificationService,
+    InvitationAcceptanceService,
+    JwtStrategy,
+    SessionsService,
+  ],
 
   // Expose auth modules to other parts of the app
-  exports: [JwtModule, PassportModule],
+  exports: [
+    EmailVerificationService,
+    JwtModule,
+    PassportModule,
+    SessionsService,
+    ThrottlerModule,
+  ],
 })
 export class AuthModule {}

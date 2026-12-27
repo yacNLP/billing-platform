@@ -3,13 +3,23 @@ import {
   InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import { mkdir, writeFile } from 'fs/promises';
+import { join } from 'path';
 import { CreateEmailOptions, Resend } from 'resend';
+import { getEmailFileDirectory, getEmailMode } from '../config/env';
 import {
   EmailAttachment,
   SendEmailInput,
   SendEmailResult,
 } from './email.types';
 
+/** The provider refuses this email: another attempt would fail the same way. */
+export class EmailRejectedError extends InternalServerErrorException {}
+
+const REJECTED_STATUSES = [400, 413, 422];
+
+/** Hands an email to the provider. Everything else goes through the outbox. */
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
@@ -19,7 +29,7 @@ export class EmailService {
 
     if (emailMode === 'noop') {
       this.logger.log(
-        `noop email to=${input.to} subject="${input.subject}" attachments=${input.attachments?.length ?? 0}`,
+        `noop email attachments=${input.attachments?.length ?? 0}`,
       );
 
       return {
@@ -29,7 +39,27 @@ export class EmailService {
       };
     }
 
+    if (emailMode === 'file') {
+      return await this.writeToFile(input);
+    }
+
     return await this.sendWithResend(input);
+  }
+
+  /** A local mailbox, to follow the links of the emails without a provider. */
+  private async writeToFile(input: SendEmailInput): Promise<SendEmailResult> {
+    const directory = getEmailFileDirectory();
+    const messageId = `${Date.now()}-${randomUUID()}`;
+    await mkdir(directory, { recursive: true });
+    await writeFile(
+      join(directory, `${messageId}.json`),
+      JSON.stringify({
+        ...input,
+        attachments: input.attachments?.map(({ filename }) => filename) ?? [],
+      }),
+    );
+
+    return { messageId, provider: 'file', sent: true };
   }
 
   private async sendWithResend(
@@ -76,13 +106,18 @@ export class EmailService {
             text: input.text ?? '',
           };
 
-      const { data, error } = await resend.emails.send(payload);
+      const { data, error } = await resend.emails.send(
+        payload,
+        ...(input.idempotencyKey
+          ? [{ idempotencyKey: input.idempotencyKey }]
+          : []),
+      );
 
       if (error) {
-        this.logger.error(
-          `Resend email failed to=${input.to} subject="${input.subject}" error=${getErrorMessage(error)}`,
-        );
-        throw new InternalServerErrorException('Unable to send email');
+        this.logger.error(`Resend refused an email: ${error.name}`);
+        throw REJECTED_STATUSES.includes(error.statusCode ?? 0)
+          ? new EmailRejectedError(getErrorMessage(error))
+          : new InternalServerErrorException('Unable to send email');
       }
 
       return {
@@ -95,28 +130,10 @@ export class EmailService {
         throw error;
       }
 
-      this.logger.error(
-        `Resend email failed to=${input.to} subject="${input.subject}" error=${getErrorMessage(error)}`,
-      );
+      this.logger.error(`Resend is unreachable: ${getErrorMessage(error)}`);
       throw new InternalServerErrorException('Unable to send email');
     }
   }
-}
-
-function getEmailMode(): 'noop' | 'resend' {
-  const emailMode = process.env.EMAIL_MODE?.trim().toLowerCase();
-
-  if (!emailMode || emailMode === 'noop') {
-    return 'noop';
-  }
-
-  if (emailMode === 'resend') {
-    return 'resend';
-  }
-
-  throw new InternalServerErrorException(
-    'EMAIL_MODE must be either noop or resend',
-  );
 }
 
 function toResendAttachment(attachment: EmailAttachment) {
