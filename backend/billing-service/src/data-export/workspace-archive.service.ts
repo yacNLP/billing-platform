@@ -177,6 +177,16 @@ export class WorkspaceArchiveService {
       'subscription-changes': read((args) =>
         prisma.subscriptionChange.findMany(args),
       ),
+      'accounting-settings': read((args) =>
+        prisma.accountingSettings.findMany(args),
+      ),
+      'accounting-exports': read((args) =>
+        prisma.accountingExport.findMany({
+          ...args,
+          // The files stay available on their own, and JSON has no BigInt.
+          omit: { content: true, total: true },
+        }),
+      ),
       discounts: read((args) => prisma.subscriptionDiscount.findMany(args)),
       suspensions: read((args) =>
         prisma.subscriptionSuspension.findMany({

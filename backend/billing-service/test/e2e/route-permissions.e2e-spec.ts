@@ -196,6 +196,10 @@ describe('Route permissions e2e', () => {
       .post('/admin/jobs/mark-overdue-invoices')
       .expect(201);
     const sessions = await owner.admin.get('/account/sessions').expect(200);
+    const day = new Date().toISOString().slice(0, 10);
+    const accountingExport = await owner.admin
+      .post('/accounting/exports', { from: day, to: day, format: 'CSV' })
+      .expect(201);
     const idOf = (body: unknown) => (body as { id: number }).id;
     const ids: Record<string, number> = {
       '/customers': subscription.customerId,
@@ -209,6 +213,7 @@ describe('Route permissions e2e', () => {
       '/team/members': member.id,
       '/team/invitations': idOf(invitation.body),
       '/admin/jobs/runs': idOf(run.body),
+      '/accounting/exports': idOf(accountingExport.body),
       '/account/sessions': idOf((sessions.body as unknown[])[0]),
     };
     // Valid bodies: a refusal must come from the isolation.

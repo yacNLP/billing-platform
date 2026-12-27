@@ -8,6 +8,7 @@ import { PlansModule } from './plans/plans.module';
 import { TenantModule } from './common/tenant/tenant.module';
 import { AuthModule } from './auth/auth.module';
 import { PrismaModule } from './prisma.module';
+import { AccountingModule } from './accounting/accounting.module';
 import { SubscriptionChangesModule } from './subscription-changes/subscription-changes.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { InvoicesModule } from './invoices/invoices.module';
@@ -45,6 +46,7 @@ import { WorkspacePlanModule } from './workspace-plan/workspace-plan.module';
     PlansModule,
     SubscriptionsModule,
     SubscriptionChangesModule,
+    AccountingModule,
     InvoicesModule,
     PaymentsModule,
     OnlinePaymentsModule,

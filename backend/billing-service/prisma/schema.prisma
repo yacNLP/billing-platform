@@ -633,6 +633,8 @@ model Tenant {
   eInvoiceEvents    EInvoiceEvent[]
   subscriptionChanges SubscriptionChange[]
   subscriptionDiscounts SubscriptionDiscount[]
+  accountingSettings  AccountingSettings?
+  accountingExports   AccountingExport[]
 
 }
 
@@ -742,6 +744,7 @@ model User {
 
   createdAt DateTime @default(now())
   subscriptionChanges SubscriptionChange[]
+  accountingExports   AccountingExport[]
   subscriptionDiscounts SubscriptionDiscount[]
 
 }
@@ -1334,4 +1337,63 @@ model EInvoiceEvent {
 
   @@unique([tenantId, externalId])
   @@index([eInvoiceId, occurredAt])
+}
+
+// The accounts where the entries go. Without a row, those of
+// accounting-settings.ts.
+model AccountingSettings {
+  id       Int    @id @default(autoincrement())
+
+  tenantId Int    @unique
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  salesJournal          String @db.VarChar(6)
+  bankJournal           String @db.VarChar(6)
+  customersAccount      String @db.VarChar(20)
+  salesAccount          String @db.VarChar(20)
+  // For the customers abroad, billed without VAT.
+  salesAbroadAccount    String @db.VarChar(20)
+  taxAccount            String @db.VarChar(20)
+  bankAccount           String @db.VarChar(20)
+  // The money that the payment service holds before it reaches the bank.
+  onlinePaymentsAccount String @db.VarChar(20)
+  feesAccount           String @db.VarChar(20)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum AccountingFileFormat {
+  FEC
+  CSV
+}
+
+// A file given to the accountant, kept as it was.
+model AccountingExport {
+  id            Int    @id @default(autoincrement())
+
+  tenantId      Int
+  tenant        Tenant @relation(fields: [tenantId], references: [id])
+
+  // Both included.
+  startsOn      DateTime @db.Date
+  endsOn        DateTime @db.Date
+  format        AccountingFileFormat
+  currency      String   @db.VarChar(3)
+  entries       Int
+  // Of the debits, which are equal to the credits.
+  total         BigInt
+  filename      String
+  // Compressed with gzip.
+  content       Bytes
+  sha256        String   @db.VarChar(64)
+  // The same for the same entries, whatever the format.
+  entriesSha256 String   @db.VarChar(64)
+
+  createdByUserId Int?
+  createdBy       User?  @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  createdAt     DateTime @default(now())
+
+  @@index([tenantId, startsOn])
 }
