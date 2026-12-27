@@ -1,3 +1,4 @@
+import { ADDRESS } from '../utils/e2e-legal';
 import type { INestApplication } from '@nestjs/common';
 import type { Server } from 'http';
 import { PrismaService } from '../../src/prisma.service';
@@ -60,7 +61,7 @@ describe('Lists e2e', () => {
   it('finds a record by its customer, plan, number or reference', async () => {
     const name = `Zebra ${unique()}`;
     const customer = await prisma.customer.create({
-      data: { tenantId, name, email: `z_${unique()}@example.com` },
+      data: { tenantId, name, email: `z_${unique()}@example.com`, ...ADDRESS },
     });
     const planId = await workspace.plan({ name: `Gold ${unique()}` });
     const plan = await prisma.plan.findUniqueOrThrow({ where: { id: planId } });

@@ -1,6 +1,9 @@
 import { Prisma } from '@prisma/client';
 import { lockTenant } from '../common/tenant/lock-tenant';
 
+/** The invoices of the sample data, which are nobody's. */
+export const SAMPLE_PREFIX = 'DEMO-';
+
 /**
  * Returns the next invoice number of a tenant.
  *

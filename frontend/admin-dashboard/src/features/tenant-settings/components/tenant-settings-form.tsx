@@ -9,6 +9,7 @@ import { CheckboxField } from "@/components/admin/form-field";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatePanel } from "@/components/admin/state-panel";
 import { useToast } from "@/components/admin/toast-provider";
+import { MissingDetailsNotice } from "@/features/invoices/components/missing-details-notice";
 import { selectAuthSession } from "@/features/auth/selectors";
 import {
   useGetTenantSettingsQuery,
@@ -278,6 +279,10 @@ export function TenantSettingsForm() {
             ) : null}
           </div>
         ) : null}
+
+        <div className="mt-6">
+          <MissingDetailsNotice />
+        </div>
 
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           <SettingsSection

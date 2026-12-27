@@ -120,9 +120,15 @@ async function main() {
       addressLine2: null,
       city: 'Paris',
       postalCode: '75002',
-      country: 'France',
-      taxId: 'SIRET 123 456 789 00010',
-      vatNumber: 'FR12345678901',
+      country: 'FR',
+      taxId: null,
+      // Fictitious: these numbers only pass the checks of their form.
+      siren: '303265045',
+      legalForm: 'SAS',
+      shareCapital: '10 000 €',
+      vatRegime: 'STANDARD',
+      vatRate: 2000,
+      vatNumber: 'FR40303265045',
       defaultCurrency: 'EUR',
       paymentTerms: 30,
       invoiceFooter:
@@ -183,11 +189,18 @@ async function main() {
   await syncSequence('Customer');
   await prisma.customer.createMany({
     data: [
-      { name: 'ACME Corp', email: 'billing@acme.com', tenantId: tenant.id },
-      { name: 'Alice', email: 'alice@example.com', tenantId: tenant.id },
-      { name: 'Bob', email: 'bob@example.com', tenantId: tenant.id },
-      { name: 'Charlie', email: 'charlie@example.com', tenantId: tenant.id },
-    ],
+      { name: 'ACME Corp', email: 'billing@acme.com' },
+      { name: 'Alice', email: 'alice@example.com' },
+      { name: 'Bob', email: 'bob@example.com' },
+      { name: 'Charlie', email: 'charlie@example.com' },
+    ].map((customer, index) => ({
+      ...customer,
+      tenantId: tenant.id,
+      addressLine1: `${index + 1} rue du Client`,
+      postalCode: '33000',
+      city: 'Bordeaux',
+      country: 'FR',
+    })),
     skipDuplicates: true,
   });
   console.log('Seeded customers');

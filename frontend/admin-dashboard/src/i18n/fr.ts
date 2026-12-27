@@ -333,11 +333,14 @@ export const fr = {
   "Company in another EU country (reverse charge)":
     "Entreprise d'un autre pays de l'UE (autoliquidation)",
   "Company name": "Nom de l'entreprise",
+  "company name": "nom de l'entreprise",
   "Company name is required.": "Le nom de l'entreprise est obligatoire.",
   "Company opened": "Entreprise ouverte",
   "Company outside the EU (no VAT)": "Entreprise hors de l'UE (sans TVA)",
   "Complete my account": "Compléter mon compte",
   "Complete previous steps first.": "Terminez d'abord les étapes précédentes.",
+  "Complete the customer": "Compléter la fiche du client",
+  "Complete the settings": "Compléter les paramètres",
   "Complete the settings first": "Compléter d’abord les paramètres",
   Completed: "Complétée",
   Confirm: "Confirmer",
@@ -509,6 +512,8 @@ export const fr = {
   "Description in French": "Description en français",
   "Description of line {index} *": "Description de la ligne {index} *",
   Details: "Détails",
+  "Details are missing: no invoice can be issued yet.":
+    "Il manque des informations\u00a0: aucune facture ne peut encore être émise.",
   "Details of the payment": "Détail du paiement",
   "Details saved.": "Informations enregistrées.",
   "Did you leave your customer area open on another device? Close it everywhere, this browser included.":
@@ -905,6 +910,7 @@ export const fr = {
   "Leave the workspace": "Quitter l'espace",
   Legal: "Informations légales",
   "Legal form": "Forme juridique",
+  "legal form": "forme juridique",
   "Legal identity": "Identité légale",
   "Legal notice": "Mentions légales",
   "Let the customers end their subscriptions":
@@ -980,6 +986,7 @@ export const fr = {
   Metadata: "Informations",
   "Metadata unavailable": "Informations indisponibles",
   Missing: "Manquante",
+  "Missing details": "Informations manquantes",
   MONTH: "Mois",
   Month: "Mois",
   Monthly: "Mensuelle",
@@ -1000,6 +1007,7 @@ export const fr = {
   "My data": "Mes données",
   "My details": "Mes informations",
   Name: "Nom",
+  name: "nom",
   "Name *": "Nom *",
   "Name of the company": "Nom de l'entreprise",
   "Name or email": "Nom ou e-mail",
@@ -1610,6 +1618,7 @@ export const fr = {
   Settled: "Réglée",
   Severity: "Priorité",
   "Share capital": "Capital social",
+  "share capital": "capital social",
   "Shown on the pricing page. From the first published offer, each new company starts with a free trial.":
     "Affichée sur la page des tarifs. Dès la première offre publiée, chaque nouvelle entreprise commence par un essai gratuit.",
   "Sign in": "Se connecter",
@@ -2174,10 +2183,11 @@ export const fr = {
   "Valid until": "Valable jusqu'au",
   VAT: "TVA",
   "VAT credited": "TVA des avoirs",
-  "VAT number": "N°\u00a0de TVA",
+  "VAT number": "numéro de TVA",
   "VAT on their invoices": "TVA sur ses factures",
   "VAT paid on debits": "TVA acquittée sur les débits",
   "VAT rate (%) *": "Taux de TVA (%) *",
+  "VAT regime": "régime de TVA",
   "VAT {vatRate}": "TVA {vatRate}",
   "View all actions": "Voir toutes les actions",
   "View invoice": "Voir la facture",
@@ -2276,6 +2286,7 @@ export const fr = {
     "Vous lisez ce que lit un administrateur, sans rien modifier. La visite et sa raison figurent dans le journal de l'entreprise.",
   "You will then pay each invoice yourself.":
     "Vous paierez ensuite chaque facture vous-même.",
+  "Your company": "Votre entreprise",
   "Your company is a pilot: everything is open, without a limit.":
     "Votre entreprise est pilote\u00a0: tout est ouvert, sans limite.",
   "Your company is not completely described: this invoice will have neither its SIREN nor its VAT, and an issued invoice cannot be changed.":

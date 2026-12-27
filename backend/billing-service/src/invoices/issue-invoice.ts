@@ -1,5 +1,6 @@
 import { Invoice, InvoiceStatus, Prisma } from '@prisma/client';
 import { getDocumentContext } from './invoice-snapshot';
+import { assertComplete } from './invoice-requirements';
 import { totalsOf, vatRateOf } from './invoice-tax';
 import { nextInvoiceNumber } from './invoice-number';
 import { startOfDay } from '../subscriptions/billing-period';
@@ -30,19 +31,20 @@ type InvoiceInput = {
 };
 
 /**
- * The only way to issue an invoice: gives its number, computes its VAT and keeps
- * a copy of what the law requires it to mention.
+ * The only way to issue an invoice: refuses it when a legal mention is missing,
+ * gives its number, computes its VAT and keeps a copy of what it mentions.
  */
 export async function issueInvoice(
   tx: Prisma.TransactionClient,
   { lines: inputs, ...data }: InvoiceInput,
 ): Promise<Invoice> {
-  const invoiceNumber = await nextInvoiceNumber(tx, data.tenantId);
   const { snapshot, tax } = await getDocumentContext(
     tx,
     data.tenantId,
     data.customerId,
   );
+  assertComplete(snapshot, { id: data.customerId, name: snapshot.buyer.name });
+  const invoiceNumber = await nextInvoiceNumber(tx, data.tenantId);
   const lines = inputs.map((line, index) => ({
     tenantId: data.tenantId,
     position: index + 1,

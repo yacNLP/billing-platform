@@ -19,6 +19,7 @@ export const customersApi = baseApi
       "PortalAccess",
       "Invoices",
       "Subscriptions",
+      "InvoiceRequirements",
     ],
   })
   .injectEndpoints({
@@ -66,6 +67,8 @@ export const customersApi = baseApi
         invalidatesTags: (_result, _error, { id }) => [
           { type: "Customers", id: "LIST" },
           { type: "Customers", id },
+          "InvoiceRequirements",
+          "RevenueActions",
         ],
       }),
       importCustomers: build.mutation<

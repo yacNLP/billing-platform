@@ -168,14 +168,14 @@ describe('Professional invoicing e2e', () => {
   });
 
   describe('lines and VAT', () => {
-    it('bills as before until the company chooses a regime', async () => {
+    it('bills without VAT a company that is exempted from it', async () => {
       const invoice = await bill();
       expect(invoice).toMatchObject({
         amountDue: 1000,
-        amountExclTax: null,
-        amountTax: null,
+        amountExclTax: 1000,
+        amountTax: 0,
       });
-      expect(invoice.lines).toMatchObject([{ amount: 1000, vatRate: null }]);
+      expect(invoice.lines).toMatchObject([{ amount: 1000, vatRate: 0 }]);
     });
 
     it('adds the VAT to the price of the plan, as its preview announced', async () => {

@@ -3,6 +3,10 @@
  * shown in English: a test reads the sources of the API to find those.
  */
 const messages: Record<string, string> = {
+  "Your invoices are blocked: the settings are incomplete":
+    "Vos factures sont bloquées\u00a0: les paramètres sont incomplets",
+  "Complete them: the next run of the automatic tasks bills what waited":
+    "Complétez-les\u00a0: les prochaines tâches automatiques factureront ce qui attendait",
   "Your role does not allow it": "Votre rôle ne le permet pas",
   "The code is not correct": "Le code est incorrect",
   "Sign in again": "Reconnectez-vous",
@@ -172,8 +176,8 @@ const messages: Record<string, string> = {
     "Une facture annulée ne peut pas recevoir de paiement",
   "Cannot create a payment for an already paid invoice":
     "Cette facture est déjà payée",
-  "Choose the VAT regime of the company before a rate":
-    "Choisissez le régime de TVA de l'entreprise avant un taux",
+  "The company does not bill the VAT: no line can have a rate":
+    "L'entreprise ne facture pas la TVA\u00a0: aucune ligne ne peut avoir de taux",
   "Choose the lines to credit instead of an amount":
     "Choisissez les lignes de l'avoir plutôt qu'un montant",
   "Code already exists": "Ce code existe déjà",
@@ -440,6 +444,23 @@ const patterns: [RegExp, string][] = [
   [/^Subscription with id=(\d+) not found$/, "Abonnement n° $1 introuvable"],
   [/^Team member with id=(\d+) not found$/, "Membre n° $1 introuvable"],
   [
+    /^No invoice can be issued before the settings are complete: (.+)$/,
+    "Aucune facture ne peut être émise tant que les paramètres sont incomplets. Il manque\u00a0: $1",
+  ],
+  [
+    /^No invoice can be issued before the customer (.+) is complete: (.+)$/,
+    "Aucune facture ne peut être émise tant que la fiche du client $1 est incomplète. Il manque\u00a0: $2",
+  ],
+  [/^The invoices of (.+) are blocked$/, "Les factures de $1 sont bloquées"],
+  [
+    /^Missing from the settings: (.+)$/,
+    "Il manque dans les paramètres\u00a0: $1",
+  ],
+  [
+    /^Missing from the customer: (.+)$/,
+    "Il manque sur la fiche du client\u00a0: $1",
+  ],
+  [
     /^Needed to choose a VAT regime: (.+)$/,
     "Nécessaire pour choisir un régime de TVA : $1",
   ],
@@ -586,6 +607,13 @@ const patterns: [RegExp, string][] = [
 
 /** The names of the fields in the rules above. */
 const fields: Record<string, string> = {
+  "company name": "nom de l'entreprise",
+  "legal form": "forme juridique",
+  "share capital": "capital social",
+  address: "adresse",
+  "postal code": "code postal",
+  "VAT regime": "régime de TVA",
+  "VAT number": "numéro de TVA",
   salesJournal: "Journal des ventes",
   bankJournal: "Journal de banque",
   customersAccount: "Compte clients",
@@ -639,8 +667,11 @@ export function findApiTranslation(message: string): string | undefined {
 
     if (match) {
       return translation.replace(/\$(\d)/g, (_, index: string) => {
-        const part = match[Number(index)];
-        return Object.hasOwn(fields, part) ? fields[part] : part;
+        // One field, or a list of them.
+        return match[Number(index)]
+          .split(", ")
+          .map((part) => (Object.hasOwn(fields, part) ? fields[part] : part))
+          .join(", ");
       });
     }
   }

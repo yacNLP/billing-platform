@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { IncompleteInvoiceException } from '../invoices/invoice-requirements';
 import type { JobSummary } from '../admin-jobs/job-summary.type';
 import { reportError } from '../monitoring/error-reporting';
 import { errorMessage } from './error.util';
@@ -26,6 +27,13 @@ export async function processEach<T extends { id: number }>(
         result.updated += 1;
       }
     } catch (e: unknown) {
+      // Nothing is broken: the company has details to complete, which the
+      // action center asks for. The next run tries again.
+      if (e instanceof IncompleteInvoiceException) {
+        logger.warn(`${label} waits id=${item.id}: details are missing`);
+        continue;
+      }
+
       result.failed += 1;
       reportError(e, { operation: label });
       logger.error(`${label} failed id=${item.id}: ${errorMessage(e)}`);

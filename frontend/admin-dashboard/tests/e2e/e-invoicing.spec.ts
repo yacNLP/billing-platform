@@ -24,8 +24,12 @@ test("a company connects, sends an invoice, and learns that it is refused", asyn
   request,
 }) => {
   test.setTimeout(60_000);
-  const { customer, email, get, patch, put, subscribe } =
-    await createWorkspace(request);
+  const { customer, email, get, patch, put, subscribe } = await createWorkspace(
+    request,
+    "en",
+    "Seller",
+    false,
+  );
   await signIn(page, email, "/settings");
   const card = page.getByRole("region", { name: "Electronic invoicing" });
   await expect(card).toContainText("the SIREN of your company");
@@ -43,6 +47,8 @@ test("a company connects, sends an invoice, and learns that it is refused", asyn
     siren: "303265045",
     vatNumber: "FR40303265045",
     vatRegime: "STANDARD",
+    legalForm: "SAS",
+    shareCapital: "1 000 €",
   });
   await patch(`/customers/${customer.id}`, {
     siren: "732829320",
@@ -96,7 +102,7 @@ test("an invoice says what it lacks", async ({ page, request }) => {
   const { data } = await get(`/invoices?subscriptionId=${id}`);
   await signIn(page, email, `/invoices/${data[0].id}`);
   const section = page.getByRole("region", { name: "Electronic invoicing" });
-  await expect(section).toContainText("the VAT regime of your company");
-  await expect(section).toContainText("the full address of the customer");
+  // Not mandatory on the invoice itself, unlike the address or the VAT.
+  await expect(section).toContainText("SIREN of the customer");
   await expect(section.getByRole("button")).toHaveCount(0);
 });

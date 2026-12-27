@@ -21,6 +21,8 @@ export type PrintedDocument = {
   number: string;
   issuedAt: Date;
   currency: string;
+  /** On each page of what is not, or not yet, an invoice. */
+  stamp?: 'SAMPLE' | 'DRAFT';
   /** Of the invoice, also for what credits it. */
   periodStart: Date;
   /** The last day billed, not the first one of the next period. */
@@ -50,7 +52,12 @@ const MARGIN = 48;
 const RIGHT = 547;
 const WIDTH = RIGHT - MARGIN;
 const BOTTOM = 770;
-const COLORS = { text: '#0f172a', muted: '#475569', rule: '#cbd5e1' };
+const COLORS = {
+  text: '#0f172a',
+  muted: '#475569',
+  rule: '#cbd5e1',
+  stamp: '#b91c1c',
+};
 
 export const LABELS = {
   fr: {
@@ -83,6 +90,10 @@ export const LABELS = {
     total: 'Total TTC',
     totalNoVat: 'Total',
     page: (page: number, count: number) => `Page ${page} sur ${count}`,
+    stamps: {
+      SAMPLE: 'SPÉCIMEN – document d’exemple, sans valeur',
+      DRAFT: 'PROVISOIRE – brouillon, ne vaut pas facture',
+    },
     operations: {
       SERVICES: 'Nature des opérations : prestations de services.',
       GOODS: 'Nature des opérations : livraisons de biens.',
@@ -134,6 +145,10 @@ export const LABELS = {
     total: 'Total incl. VAT',
     totalNoVat: 'Total',
     page: (page: number, count: number) => `Page ${page} of ${count}`,
+    stamps: {
+      SAMPLE: 'SPECIMEN – example document, without value',
+      DRAFT: 'PROVISIONAL – draft, not an invoice',
+    },
     operations: {
       SERVICES: 'Type of operations: services.',
       GOODS: 'Type of operations: goods.',
@@ -205,6 +220,7 @@ class DocumentWriter {
     this.writeBankAccount();
     this.writeMentions();
     this.writePageNumbers();
+    this.writeStamp();
   }
 
   private writeTitle(): void {
@@ -508,6 +524,38 @@ class DocumentWriter {
         802,
         { size: 8, muted: true, right: true },
       );
+    }
+  }
+
+  private writeStamp(): void {
+    const { document, labels, pdf } = this;
+
+    if (!document.stamp) {
+      return;
+    }
+
+    const text = labels.stamps[document.stamp];
+    const [word] = text.split(' ');
+    const { start, count } = pdf.bufferedPageRange();
+
+    for (let page = start; page < start + count; page += 1) {
+      pdf.switchToPage(page);
+      pdf
+        .rect(MARGIN, 18, WIDTH, 18)
+        .fill(COLORS.stamp)
+        .font('bold')
+        .fontSize(9)
+        .fillColor('#ffffff')
+        .text(text, MARGIN, 22, { width: WIDTH, align: 'center' });
+      pdf.save();
+      pdf.rotate(-50, { origin: [297, 421] });
+      pdf
+        .font('bold')
+        .fontSize(76)
+        .fillOpacity(0.08)
+        .fillColor(COLORS.stamp)
+        .text(word, -150, 375, { width: 895, align: 'center' });
+      pdf.restore();
     }
   }
 

@@ -66,6 +66,10 @@ describe('electronic invoicing (simulated platform)', () => {
         clientSecret: 'client-secret',
         isAutomatic: true,
       };
+      await test.prisma.tenantSettings.updateMany({
+        where: { tenant: { users: { some: { email: workspace.email } } } },
+        data: { siren: null },
+      });
       await workspace.admin.put('/e-invoicing/account', body).expect(409);
       await chooseVat(workspace);
       const { email } = await workspace.addMember('USER');
@@ -184,13 +188,13 @@ describe('electronic invoicing (simulated platform)', () => {
 
     it('tells what an invoice lacks instead of sending it', async () => {
       const company = await test.connected();
-      const invoice = await company.invoice({ siren: null, city: null });
+      const invoice = await company.invoice({ siren: null });
       await company.exchange();
 
       expect(company.sent()).toHaveLength(0);
       expect(await company.read(invoice.id)).toMatchObject({
         canSend: false,
-        missing: ['BUYER_SIREN', 'BUYER_ADDRESS'],
+        missing: ['BUYER_SIREN'],
       });
       await company.admin
         .post(`/e-invoicing/invoices/${invoice.id}/send`)

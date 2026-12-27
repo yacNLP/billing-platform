@@ -77,20 +77,34 @@ describe('Billing guard e2e', () => {
   }
 
   /** The writes of the renewal of the older versions. */
-  function renewAsOlderVersion(subscription: Subscription, periodEnd: Date) {
+  async function renewAsOlderVersion(
+    subscription: Subscription,
+    periodEnd: Date,
+  ) {
     const periodStart = subscription.currentPeriodEnd;
-
-    return prisma.$transaction(async (tx) => {
-      await tx.subscription.update({
-        where: { id: subscription.id },
-        data: {
-          currentPeriodStart: periodStart,
-          currentPeriodEnd: periodEnd,
-          status: 'ACTIVE',
-        },
+    const setRegime = (vatRegime: 'EXEMPT' | null) =>
+      prisma.tenantSettings.update({
+        where: { tenantId: subscription.tenantId },
+        data: { vatRegime },
       });
-      await createInvoice(tx, subscription, periodStart, periodEnd);
-    });
+    // They do not know the VAT: the guard stops them once a regime is chosen.
+    await setRegime(null);
+
+    try {
+      await prisma.$transaction(async (tx) => {
+        await tx.subscription.update({
+          where: { id: subscription.id },
+          data: {
+            currentPeriodStart: periodStart,
+            currentPeriodEnd: periodEnd,
+            status: 'ACTIVE',
+          },
+        });
+        await createInvoice(tx, subscription, periodStart, periodEnd);
+      });
+    } finally {
+      await setRegime('EXEMPT');
+    }
   }
 
   // What the older versions read as "this period is already billed".

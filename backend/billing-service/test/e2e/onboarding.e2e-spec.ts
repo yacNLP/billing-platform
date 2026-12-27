@@ -1,3 +1,4 @@
+import { ADDRESS } from '../utils/e2e-legal';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { Server } from 'http';
@@ -142,6 +143,7 @@ describe('Onboarding e2e', () => {
       .post('/customers', {
         name: 'Onboarding customer',
         email: `onboarding_${uniqueSuffix()}@example.com`,
+        ...ADDRESS,
       })
       .expect(201);
     await adminClient

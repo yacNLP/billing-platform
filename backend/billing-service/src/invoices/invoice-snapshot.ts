@@ -98,7 +98,7 @@ export function taxContextOf(
   };
 }
 
-function sellerOf(
+export function sellerOf(
   settings: TenantSettings | null,
   tenantName: string,
 ): DocumentSnapshot['seller'] {
@@ -125,7 +125,7 @@ function sellerOf(
   };
 }
 
-function buyerOf(customer: Customer): Party {
+export function buyerOf(customer: Customer): Party {
   return {
     name: customer.name,
     email: customer.email,

@@ -14,6 +14,26 @@ const apiUrl = process.env.E2E_API_URL ?? "http://localhost:3000";
 const password = "password123";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** What an invoice must say about the company, which does not bill the VAT. */
+export const sellerDetails = {
+  addressLine1: "5 rue des Essais",
+  postalCode: "75011",
+  city: "Paris",
+  country: "FR",
+  siren: "303265045",
+  legalForm: "EI",
+  vatRegime: "EXEMPT",
+  defaultCurrency: "EUR",
+  paymentTerms: 30,
+};
+/** What an invoice must say about a customer. */
+export const customerAddress = {
+  addressLine1: "8 rue du Client",
+  postalCode: "33000",
+  city: "Bordeaux",
+  country: "FR",
+};
+
 export const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
 
 /** A brand new tenant, so that tests do not depend on shared data. */
@@ -21,6 +41,8 @@ export async function createWorkspace(
   request: APIRequestContext,
   locale: "en" | "fr" = "en",
   companyName = "Suspension workspace",
+  /** False for a company, and its customer, that cannot be billed yet. */
+  isComplete = true,
 ) {
   const suffix = `${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
   const email = `suspension_${suffix}@example.com`;
@@ -79,6 +101,14 @@ export async function createWorkspace(
     return recoveryCodes;
   }
 
+  if (isComplete) {
+    await put("/tenant-settings", {
+      ...sellerDetails,
+      companyName,
+      billingEmail: email,
+    });
+  }
+
   const product = await create("/products", { name: "Product" });
   const plan = await create("/plans", {
     code: `PLAN_${suffix}`,
@@ -93,6 +123,7 @@ export async function createWorkspace(
   const customer = await create("/customers", {
     name: "Customer",
     email: `customer_${suffix}@example.com`,
+    ...(isComplete ? customerAddress : {}),
   });
   const subscribe = (startDate: Date) =>
     create("/subscriptions", {

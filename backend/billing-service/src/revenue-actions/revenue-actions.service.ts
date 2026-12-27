@@ -8,10 +8,14 @@ import {
 import { Paginated } from '../common/dto/paginated.type';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { remainingAmount } from '../invoices/invoice-settlement';
+import { findMissingDetails } from '../invoices/invoice-requirements';
 import { PrismaService } from '../prisma.service';
 import { LIVE_STATUSES } from '../subscriptions/live-statuses';
 import { getSuspensionDecisionDays } from '../tenant-settings/suspension-decision';
-import { SubscriptionBillingService } from '../subscriptions/subscription-billing.service';
+import {
+  BILLED_STATUSES,
+  SubscriptionBillingService,
+} from '../subscriptions/subscription-billing.service';
 import { RevenueActionResponseDto } from './dto/revenue-action-response.dto';
 import { RevenueActionsQueryDto } from './dto/revenue-actions-query.dto';
 import { EInvoiceActionsService } from './e-invoice-actions.service';
@@ -19,6 +23,9 @@ import { RevenueActionSeverity } from './revenue-action-severity.enum';
 import { RevenueActionType } from './revenue-action-type.enum';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** How early missing details are asked for, before an invoice needs them. */
+const NOTICE_DAYS = 7;
 
 type ActionBuilder = {
   types: RevenueActionType[];
@@ -92,6 +99,11 @@ export class RevenueActionsService {
         types: [RevenueActionType.READY_TO_RESUME],
         severity: RevenueActionSeverity.HIGH,
         build: () => this.buildReadyToResumeActions(tenantId),
+      },
+      {
+        types: [RevenueActionType.INCOMPLETE_DETAILS],
+        severity: RevenueActionSeverity.HIGH,
+        build: () => this.buildIncompleteDetailsActions(tenantId),
       },
       {
         types: [RevenueActionType.BILLING_CATCH_UP],
@@ -488,6 +500,85 @@ export class RevenueActionsService {
         createdFromRule: 'refund-due',
         metadata: { customerId: invoice.customerId },
       }));
+  }
+
+  /**
+   * The subscriptions that a job cannot bill, or could not in the coming days.
+   * One action for the company, else one for each customer to complete.
+   */
+  private async buildIncompleteDetailsActions(
+    tenantId: number,
+  ): Promise<RevenueActionResponseDto[]> {
+    const soon = new Date(Date.now() + NOTICE_DAYS * DAY_MS);
+    const subscriptions = await this.prisma.subscription.findMany({
+      where: {
+        tenantId,
+        status: { in: BILLED_STATUSES },
+        isReplaced: false,
+        OR: [
+          { cancelAtPeriodEnd: false, currentPeriodEnd: { lt: soon } },
+          // The first period of one that starts later.
+          {
+            trialEnd: null,
+            currentPeriodStart: { lt: soon },
+            invoices: { none: {} },
+          },
+        ],
+      },
+      orderBy: { id: 'asc' },
+      select: { customerId: true },
+    });
+
+    if (subscriptions.length === 0) {
+      return [];
+    }
+
+    const customerIds = subscriptions.map(({ customerId }) => customerId);
+    const getMissing = await findMissingDetails(
+      this.prisma,
+      tenantId,
+      customerIds,
+    );
+    const action = {
+      severity: RevenueActionSeverity.HIGH,
+      type: RevenueActionType.INCOMPLETE_DETAILS,
+      suggestedAction:
+        'Complete them: the next run of the automatic tasks bills what waited',
+      createdFromRule: 'incomplete-details',
+    };
+    const { seller } = getMissing(customerIds[0]).missing;
+
+    if (seller.length > 0) {
+      return [
+        {
+          ...action,
+          key: 'incomplete-details:settings',
+          title: 'Your invoices are blocked: the settings are incomplete',
+          description: `Missing from the settings: ${seller.join(', ')}`,
+          entityType: 'tenant_settings',
+          entityId: tenantId,
+          metadata: { subscriptions: subscriptions.length },
+        },
+      ];
+    }
+
+    return [...new Set(customerIds)].flatMap((customerId) => {
+      const { missing, name } = getMissing(customerId);
+
+      return missing.customer.length > 0
+        ? [
+            {
+              ...action,
+              key: `incomplete-details:customer:${customerId}`,
+              title: `The invoices of ${name} are blocked`,
+              description: `Missing from the customer: ${missing.customer.join(', ')}`,
+              entityType: 'customer',
+              entityId: customerId,
+              metadata: { customerId },
+            },
+          ]
+        : [];
+    });
   }
 
   private async buildCatchUpActions(): Promise<RevenueActionResponseDto[]> {

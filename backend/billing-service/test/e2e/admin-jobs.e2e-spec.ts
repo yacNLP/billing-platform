@@ -1,3 +1,4 @@
+import { ADDRESS } from '../utils/e2e-legal';
 import { INestApplication } from '@nestjs/common';
 import { Server } from 'http';
 import type { BillingInterval } from '@prisma/client';
@@ -87,6 +88,7 @@ async function createTestCustomer(
     .post('/customers', {
       name: `Automatic tasks Customer ${suffix}`,
       email: `admin_jobs_customer_${suffix}@example.com`,
+      ...ADDRESS,
     })
     .expect(201);
 

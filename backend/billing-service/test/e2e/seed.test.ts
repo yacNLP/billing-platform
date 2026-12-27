@@ -1,5 +1,6 @@
-import { PrismaClient, Role } from '@prisma/client';
+import { PrismaClient, Role, VatRegime } from '@prisma/client';
 import bcrypt from 'bcrypt';
+import { ADDRESS } from '../utils/e2e-legal';
 
 const prisma = new PrismaClient();
 
@@ -49,37 +50,27 @@ export async function seedTestData() {
 
   await syncSequence('Tenant');
 
-  await prisma.tenantSettings.upsert({
-    where: { tenantId: tenant1.id },
-    update: {},
-    create: {
-      tenantId: tenant1.id,
-      companyName: tenant1.name,
-      billingEmail: 'billing@test-tenant-1.example',
-      addressLine1: '1 Test Billing Street',
+  // Set again for each file: another one can have changed them.
+  for (const tenant of [tenant1, tenant2]) {
+    const details = {
+      companyName: tenant.name,
+      billingEmail: `billing@test-tenant-${tenant.id}.example`,
+      addressLine1: `${tenant.id} Test Billing Street`,
       city: 'Paris',
       postalCode: '75001',
-      country: 'France',
+      country: 'FR',
+      siren: '303265045',
+      legalForm: 'EI',
+      vatRegime: VatRegime.EXEMPT,
       defaultCurrency: 'EUR',
       paymentTerms: 30,
-    },
-  });
-
-  await prisma.tenantSettings.upsert({
-    where: { tenantId: tenant2.id },
-    update: {},
-    create: {
-      tenantId: tenant2.id,
-      companyName: tenant2.name,
-      billingEmail: 'billing@test-tenant-2.example',
-      addressLine1: '2 Test Billing Street',
-      city: 'Lyon',
-      postalCode: '69001',
-      country: 'France',
-      defaultCurrency: 'EUR',
-      paymentTerms: 30,
-    },
-  });
+    };
+    await prisma.tenantSettings.upsert({
+      where: { tenantId: tenant.id },
+      update: details,
+      create: { tenantId: tenant.id, ...details },
+    });
+  }
 
   // =============================
   // TENANT 1 DATA
@@ -97,6 +88,7 @@ export async function seedTestData() {
       tenantId: tenant1.id,
       name: 'ACME Corp',
       email: 'billing@acme.com',
+      ...ADDRESS,
     },
   });
 

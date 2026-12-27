@@ -2,6 +2,7 @@ import type { Role } from '@prisma/client';
 import type { Server } from 'http';
 import request from 'supertest';
 import { E2EClient } from './e2e-client';
+import { ADDRESS, completeSettings } from './e2e-legal';
 
 export const PASSWORD = 'password123';
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -57,6 +58,8 @@ export class TestWorkspace {
 
     const admin = new E2EClient(server);
     await admin.login({ email, password: PASSWORD });
+    // No VAT, so that an invoice has the amount of its plan.
+    await completeSettings(admin);
 
     return new TestWorkspace(admin, email, server);
   }
@@ -65,6 +68,7 @@ export class TestWorkspace {
     return this.createdId('/customers', {
       name: 'Customer',
       email: `customer_${unique()}@example.com`,
+      ...ADDRESS,
     });
   }
 

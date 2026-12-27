@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { PrintedDocument } from './document-pdf';
+import { SAMPLE_PREFIX } from './invoice-number';
 import { DocumentSnapshot, getDocumentContext } from './invoice-snapshot';
 import { creditTotals, totalsOf } from './invoice-tax';
 import { lastDayOf, subscriptionLineText } from './issue-invoice';
@@ -55,6 +56,9 @@ export async function readInvoice(
   return {
     document: {
       kind: 'invoice',
+      stamp: invoice.invoiceNumber.startsWith(SAMPLE_PREFIX)
+        ? 'SAMPLE'
+        : undefined,
       number: invoice.invoiceNumber,
       issuedAt: invoice.issuedAt,
       dueAt: invoice.dueAt,

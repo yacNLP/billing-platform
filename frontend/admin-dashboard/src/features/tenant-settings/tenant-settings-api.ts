@@ -7,7 +7,7 @@ import type {
 
 export const tenantSettingsApi = baseApi
   .enhanceEndpoints({
-    addTagTypes: ["TenantSettings"],
+    addTagTypes: ["InvoiceRequirements", "TenantSettings"],
   })
   .injectEndpoints({
     endpoints: (build) => ({
@@ -26,7 +26,12 @@ export const tenantSettingsApi = baseApi
           method: "PUT",
           body,
         }),
-        invalidatesTags: [{ type: "TenantSettings", id: "CURRENT" }],
+        invalidatesTags: [
+          { type: "TenantSettings", id: "CURRENT" },
+          "InvoiceRequirements",
+          "Onboarding",
+          "RevenueActions",
+        ],
       }),
     }),
   });

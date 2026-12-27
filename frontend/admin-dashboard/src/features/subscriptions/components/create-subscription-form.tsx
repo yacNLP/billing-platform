@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 
-import { IncompleteSellerNotice } from "@/features/tenant-settings/components/incomplete-seller-notice";
+import { MissingDetailsNotice } from "@/features/invoices/components/missing-details-notice";
 import { useI18n } from "@/i18n/i18n";
 import { CustomerSelect } from "@/features/customers/components/customer-select";
 import type { CustomerSummary } from "@/features/customers/types";
@@ -151,7 +151,7 @@ export function CreateSubscriptionForm({
         className={isEmbedded ? "space-y-4" : "mt-6 space-y-4"}
         onSubmit={handleSubmit}
       >
-        <IncompleteSellerNotice />
+        <MissingDetailsNotice customer={customer} />
         <CustomerSelect
           disabled={isLoading}
           id="subscription-customer"

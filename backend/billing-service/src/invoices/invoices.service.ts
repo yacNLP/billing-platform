@@ -35,6 +35,7 @@ import {
   subscriptionLineText,
 } from './issue-invoice';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
+import { findMissingDetails, isComplete } from './invoice-requirements';
 import { invoiceFilter } from './invoice-filter';
 import { InvoicesQueryDto } from './dto/invoices-query.dto';
 
@@ -203,9 +204,7 @@ export class InvoicesService {
           select: { vatRegime: true },
         });
 
-        if (settings?.vatRegime) {
-          await this.assertChronological(tx, issuedAt);
-        }
+        await this.assertChronological(tx, issuedAt);
 
         await this.assertNotSuspended(tx, subscription.id, periodStart);
 
@@ -279,6 +278,19 @@ export class InvoicesService {
       );
       throw e;
     }
+  }
+
+  /** What to complete before an invoice of a customer can be issued. */
+  async findRequirements(customerId?: number) {
+    const tenantId = this.tenantContext.getTenantId();
+    const getMissing = await findMissingDetails(
+      this.prisma,
+      tenantId,
+      customerId ? [customerId] : [],
+    );
+    const { missing } = getMissing(customerId ?? 0);
+
+    return { canIssue: isComplete(missing), missing };
   }
 
   async findAll(query: InvoicesQueryDto): Promise<Paginated<InvoiceView>> {
@@ -588,9 +600,12 @@ function linesOf(
       throw new BadRequestException('Send either lines or amountDue');
     }
 
-    if (dto.lines.some(({ vatRate }) => vatRate) && !vatRegime) {
+    if (
+      dto.lines.some(({ vatRate }) => vatRate) &&
+      vatRegime !== VatRegime.STANDARD
+    ) {
       throw new BadRequestException(
-        'Choose the VAT regime of the company before a rate',
+        'The company does not bill the VAT: no line can have a rate',
       );
     }
 
@@ -612,7 +627,7 @@ function linesOf(
     throw new BadRequestException('An invoice needs at least one line');
   }
 
-  if (vatRegime) {
+  if (vatRegime === VatRegime.STANDARD) {
     throw new BadRequestException(
       'Send lines instead of amountDue, to compute the VAT',
     );

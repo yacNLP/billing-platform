@@ -9,6 +9,7 @@ import type {
   InvoiceDetails,
   InvoiceEmail,
   InvoiceRegularization,
+  InvoiceRequirements,
   InvoicesListResponse,
   InvoicesQueryParams,
   NewInvoiceLine,
@@ -19,7 +20,12 @@ import type {
 
 export const invoicesApi = baseApi
   .enhanceEndpoints({
-    addTagTypes: ["Analytics", "InvoiceEmails", "Invoices"],
+    addTagTypes: [
+      "Analytics",
+      "InvoiceEmails",
+      "InvoiceRequirements",
+      "Invoices",
+    ],
   })
   .injectEndpoints({
     endpoints: (build) => ({
@@ -38,6 +44,16 @@ export const invoicesApi = baseApi
           url: `/invoices/${id}`,
         }),
         providesTags: (_result, _error, id) => [{ type: "Invoices", id }],
+      }),
+      getInvoiceRequirements: build.query<
+        InvoiceRequirements,
+        number | undefined
+      >({
+        query: (customerId) => ({
+          url: "/invoices/requirements",
+          params: customerId ? { customerId } : {},
+        }),
+        providesTags: ["InvoiceRequirements"],
       }),
       createInvoice: build.mutation<
         Invoice,
@@ -181,6 +197,7 @@ export const {
   useGetInvoiceByIdQuery,
   useGetInvoiceEmailsQuery,
   useGetInvoiceRegularizationsQuery,
+  useGetInvoiceRequirementsQuery,
   useGetInvoicesQuery,
   useMarkInvoiceOverdueMutation,
   useMarkInvoicePaidMutation,

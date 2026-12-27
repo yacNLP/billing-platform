@@ -1,3 +1,4 @@
+import { ADDRESS, moveLastInvoiceTo } from '../utils/e2e-legal';
 import { INestApplication } from '@nestjs/common';
 import { Server } from 'http';
 import type { BillingInterval } from '@prisma/client';
@@ -121,6 +122,7 @@ async function createTestCustomer(
     .post('/customers', {
       name: `Payment Customer ${suffix}`,
       email: `payment_customer_${suffix}@example.com`,
+      ...ADDRESS,
     })
     .expect(201);
 
@@ -192,6 +194,7 @@ async function createTestInvoice(
   const issuedAt = new Date('2026-01-01T00:00:00.000Z');
   const dueAt = new Date('2026-01-10T00:00:00.000Z');
 
+  await moveLastInvoiceTo(subscriptionId, issuedAt);
   const res = await client
     .post('/invoices', {
       customerId,

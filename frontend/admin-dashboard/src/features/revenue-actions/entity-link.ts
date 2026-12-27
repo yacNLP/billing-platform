@@ -17,6 +17,17 @@ export function getEntityLink(action: RevenueAction): {
     return { href: "/admin-jobs", label: "View jobs" };
   }
 
+  if (action.entityType === "tenant_settings") {
+    return { href: "/settings", label: "Complete the settings" };
+  }
+
+  if (action.entityType === "customer") {
+    return {
+      href: "/customers/" + action.entityId,
+      label: "Complete the customer",
+    };
+  }
+
   return {
     href: "/subscriptions/" + action.entityId,
     label: "View subscription",

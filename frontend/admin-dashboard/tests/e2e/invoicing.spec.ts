@@ -15,6 +15,8 @@ const seller = {
   siren: "303265045",
   vatNumber: "FR40303265045",
   vatRegime: "STANDARD",
+  legalForm: "SAS",
+  shareCapital: "10 000 €",
 };
 
 const buyer = {
@@ -50,9 +52,35 @@ test("a company chooses its VAT, completes a customer and bills lines", async ({
   page,
   request,
 }) => {
-  const workspace = await createWorkspace(request);
-  const subscription = await workspace.subscribe(new Date());
-  await signIn(page, workspace.email, "/settings");
+  const { customer, email, get, plan, product } = await createWorkspace(
+    request,
+    "en",
+    "New company",
+    false,
+  );
+
+  // Nothing is billed before the mandatory details are there.
+  await signIn(page, email, "/subscriptions");
+  await page
+    .getByRole("button", { name: "Create subscription" })
+    .first()
+    .click();
+  const subscriptionForm = drawer(page);
+  await pick(page, "Customer *", customer.name);
+  await pick(page, "Product *", product.name);
+  await pick(page, "Plan *", plan.code);
+  const notice = subscriptionForm.getByText("no invoice can be issued yet");
+  await expect(notice).toBeVisible();
+  const submit = subscriptionForm.locator("button[type=submit]");
+  await submit.click();
+  await expect(subscriptionForm.getByRole("alert")).toContainText(
+    "No invoice can be issued before the customer Customer is complete",
+  );
+  expect((await get("/subscriptions")).total).toBe(0);
+  const formPage = page;
+  page = await page.context().newPage();
+  await page.goto("/settings");
+  await expect(page.getByText(/legal form, SIREN, address/)).toBeVisible();
 
   await page.getByRole("button", { name: "Edit settings" }).click();
   await page
@@ -68,8 +96,15 @@ test("a company chooses its VAT, completes a customer and bills lines", async ({
   await page.getByLabel("Postal code").fill("25000");
   await page.getByLabel("Country").selectOption("FR");
   await page.getByLabel("VAT number").fill("FR40303265045");
+  await page.getByLabel("Legal form").fill("SASU");
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(page.getByText("Settings saved.").first()).toBeVisible();
+  // Asked afterwards: only this form of company has one.
+  await expect(page.getByText(/^Your company : share capital\./)).toBeVisible();
+  await page.getByRole("button", { name: "Edit settings" }).click();
+  await page.getByLabel("Share capital").fill("1 000 €");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByText("no invoice can be issued yet")).toHaveCount(0);
 
   await page.getByRole("link", { name: "Customers" }).click();
   await page.getByRole("link", { name: "Details" }).click();
@@ -77,7 +112,7 @@ test("a company chooses its VAT, completes a customer and bills lines", async ({
     "address, postal code, city, country, SIREN",
   );
   await openForm(page, "Edit customer");
-  const form = drawer(page);
+  let form = drawer(page);
   await form.getByLabel("Address", { exact: true }).fill("1 place Bellecour");
   await form.getByLabel("Postal code").fill("69002");
   await form.getByLabel("City").fill("Lyon");
@@ -89,6 +124,17 @@ test("a company chooses its VAT, completes a customer and bills lines", async ({
   await expect(
     page.getByText("1 place Bellecour, 69002 Lyon, France"),
   ).toBeVisible();
+
+  await page.close();
+  page = formPage;
+
+  // The form kept what was typed.
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(notice).toHaveCount(0);
+  await submit.click();
+  await expect(subscriptionForm).toHaveCount(0);
+  const [subscription] = (await get("/subscriptions")).data;
+  form = drawer(page);
 
   await page.getByRole("link", { name: "Invoices" }).click();
   await page.getByRole("button", { name: "Create invoice" }).first().click();

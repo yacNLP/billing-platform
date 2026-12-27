@@ -12,10 +12,12 @@ export type RevenueActionType =
   | "REFUND_DUE"
   | "PAYMENT_DISPUTE"
   | "E_INVOICE"
+  | "INCOMPLETE_DETAILS"
   | "FAILED_JOB"
   | "CUSTOMER_CANCELLATION";
 
-export type RevenueActionEntityType = "invoice" | "subscription" | "admin_job";
+export type RevenueActionEntityType =
+  "invoice" | "subscription" | "admin_job" | "customer" | "tenant_settings";
 
 export type RevenueActionsQueryParams = {
   page?: number;

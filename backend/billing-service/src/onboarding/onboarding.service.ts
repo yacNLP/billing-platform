@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { TenantSettings } from '@prisma/client';
 import { TenantContext } from '../common/tenant/tenant.context';
+import { missingFromSeller } from '../invoices/invoice-requirements';
+import { sellerOf } from '../invoices/invoice-snapshot';
 import { PrismaService } from '../prisma.service';
 import {
   OnboardingStatusResponse,
@@ -82,21 +84,14 @@ export class OnboardingService {
     };
   }
 
+  /** Enough to issue an invoice. */
   private areSettingsComplete(settings: TenantSettings | null): boolean {
-    if (!settings) {
-      return false;
-    }
-
     return (
-      [
-        settings.companyName,
-        settings.billingEmail,
-        settings.addressLine1,
-        settings.city,
-        settings.postalCode,
-        settings.country,
-        settings.defaultCurrency,
-      ].every((value) => value.trim().length > 0) && settings.paymentTerms >= 0
+      settings !== null &&
+      missingFromSeller({
+        seller: sellerOf(settings, settings.companyName),
+        vatRegime: settings.vatRegime,
+      }).length === 0
     );
   }
 }

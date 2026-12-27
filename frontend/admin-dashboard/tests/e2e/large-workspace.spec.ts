@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-import { createWorkspace, daysAgo, pick, signIn } from "./workspace";
+import {
+  createWorkspace,
+  customerAddress,
+  daysAgo,
+  pick,
+  signIn,
+} from "./workspace";
 
 test("every record can be found and picked, however many there are", async ({
   page,
@@ -14,6 +20,7 @@ test("every record can be found and picked, however many there are", async ({
   const oldest = await create("/customers", {
     name: "Zoé Première",
     email: `first_${suffix}@example.com`,
+    ...customerAddress,
   });
 
   for (let batch = 0; batch < 11; batch += 1) {
