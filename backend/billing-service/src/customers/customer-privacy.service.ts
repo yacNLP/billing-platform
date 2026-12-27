@@ -10,11 +10,21 @@ import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { remainingAmount } from '../invoices/invoice-settlement';
+import { endPortalAccess } from '../portal/portal-access';
 import { PrismaService } from '../prisma.service';
 import { StripeCustomersService } from '../stripe/stripe-customers.service';
 import { LIVE_STATUSES } from '../subscriptions/live-statuses';
 
 const ERASED = 'anonymized';
+
+const SENT_EMAIL = {
+  kind: true,
+  recipient: true,
+  subject: true,
+  status: true,
+  createdAt: true,
+  sentAt: true,
+} satisfies Prisma.EmailMessageSelect;
 
 /** What a customer can ask about their personal data. */
 @Injectable()
@@ -40,6 +50,10 @@ export class CustomerPrivacyService {
             autoPaySince: true,
           },
         },
+        portalSessions: {
+          select: { createdAt: true, expiresAt: true, userAgent: true },
+        },
+        emails: { select: SENT_EMAIL },
         subscriptions: {
           orderBy: { id: 'asc' },
           include: { plan: { select: { code: true, name: true } } },
@@ -51,16 +65,7 @@ export class CustomerPrivacyService {
             creditNotes: { include: { lines: true } },
             payments: { include: { disputes: true } },
             refunds: true,
-            emails: {
-              select: {
-                kind: true,
-                recipient: true,
-                subject: true,
-                status: true,
-                createdAt: true,
-                sentAt: true,
-              },
-            },
+            emails: { select: SENT_EMAIL },
           },
         },
       },
@@ -177,7 +182,7 @@ export class CustomerPrivacyService {
       WHERE "tenantId" = ${tenantId}
         AND "entityType" = ${AuditLogEntityType.Customer}
         AND "entityId" = ${customerId}
-        AND "metadata" IS NOT NULL`;
+        AND jsonb_typeof("metadata") = 'object'`;
     await tx.$executeRaw`
       UPDATE "AuditLog" SET "metadata" = "metadata" - 'recipient'
       WHERE "tenantId" = ${tenantId}
@@ -185,11 +190,16 @@ export class CustomerPrivacyService {
         AND "entityId" IN (
           SELECT "id" FROM "Invoice" WHERE "customerId" = ${customerId}
         )
-        AND "metadata" IS NOT NULL`;
+        AND jsonb_typeof("metadata") = 'object'`;
     await tx.invoiceLink.deleteMany({
       where: { tenantId, invoice: { customerId } },
     });
-    const emails = { tenantId, invoice: { customerId } };
+    await endPortalAccess(tx, { tenantId, customerId });
+    await tx.paymentMethodSetup.deleteMany({ where: { tenantId, customerId } });
+    const emails = {
+      tenantId,
+      OR: [{ customerId }, { invoice: { customerId } }],
+    };
     await tx.emailMessage.updateMany({
       where: { ...emails, status: 'PENDING' },
       data: { status: 'FAILED', lastError: 'The customer was anonymized' },

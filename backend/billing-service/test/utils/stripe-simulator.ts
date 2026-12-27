@@ -19,6 +19,7 @@ type Kind =
   | 'price'
   | 'refund'
   | 'session'
+  | 'setup_intent'
   | 'subscription';
 export type PayMethod = 'card' | 'sepa_debit' | 'wallet';
 type Call = {
@@ -107,6 +108,10 @@ export class StripeSimulator {
 
     if (session.mode === 'subscription') {
       return this.subscribe(session);
+    }
+
+    if (session.mode === 'setup') {
+      return this.giveMethod(session, method);
     }
 
     const intent = this.intentOf(session);
@@ -522,6 +527,25 @@ export class StripeSimulator {
     return intent;
   }
 
+  /** Nothing is paid: the method is only kept for later. */
+  private async giveMethod(session: Item, method: PayMethod): Promise<Item> {
+    const owner = this.ownerOf(session.id);
+    const intent = this.add('setup_intent', owner, {
+      id: newId('seti'),
+      object: 'setup_intent',
+      status: 'succeeded',
+      customer: session.customer,
+      metadata: session.request.setup_intent_data.metadata,
+      payment_method: null,
+    });
+    this.setMethod(intent, method);
+    session.status = 'complete';
+    session.setup_intent = intent;
+    await this.emit('setup_intent.succeeded', intent.id);
+    await this.emit('checkout.session.completed', session.id);
+    return intent;
+  }
+
   private async subscribe(session: Item): Promise<Item> {
     const [{ price }] = Object.values<any>(session.request.line_items);
     const { metadata, trial_end } = session.request.subscription_data;
@@ -710,12 +734,17 @@ export class StripeSimulator {
               ['end', 'End now'],
               ['back', 'Go back'],
             ]
-          : [
-              ['card', 'Pay by card'],
-              ['sepa_debit', 'Pay by SEPA debit'],
-              ['refuse', 'Pay with a refused card'],
-              ['cancel', 'Go back'],
-            ];
+          : this.get(id).mode === 'setup'
+            ? [
+                ['card', 'Give a card'],
+                ['cancel', 'Go back'],
+              ]
+            : [
+                ['card', 'Pay by card'],
+                ['sepa_debit', 'Pay by SEPA debit'],
+                ['refuse', 'Pay with a refused card'],
+                ['cancel', 'Go back'],
+              ];
     const returnUrl = url.searchParams.get('return');
     const suffix = returnUrl ? `&return=${encodeURIComponent(returnUrl)}` : '';
     response

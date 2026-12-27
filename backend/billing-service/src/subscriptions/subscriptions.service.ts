@@ -303,6 +303,17 @@ export class SubscriptionsService {
     return this.toView(subscription);
   }
 
+  /** All those of a customer, the most recent first. */
+  async findByCustomer(customerId: number): Promise<SubscriptionView[]> {
+    const subscriptions = await this.prisma.subscription.findMany({
+      where: { customerId, tenantId: this.tenantContext.getTenantId() },
+      include: SUBSCRIPTION_LINKS,
+      orderBy: { id: 'desc' },
+    });
+
+    return subscriptions.map((subscription) => this.toView(subscription));
+  }
+
   private toView(subscription: LinkedSubscription): SubscriptionView {
     const nextStart = subscription.currentPeriodEnd;
     const nextPrice = priceOf(withWaitingChange(subscription), nextStart);
@@ -372,7 +383,7 @@ export class SubscriptionsService {
 
   private async scheduleCancellation(
     tx: Prisma.TransactionClient,
-    { id, status }: Subscription,
+    { id, status, cancelAtPeriodEnd }: Subscription,
     now: Date,
   ): Promise<void> {
     if (!BILLED_STATUSES.includes(status)) {
@@ -381,9 +392,16 @@ export class SubscriptionsService {
       );
     }
 
+    const isCanceledByCustomer = this.tenantContext.isCustomer();
+
+    // The decision of the company stays its own: the customer cannot undo it.
+    if (isCanceledByCustomer && cancelAtPeriodEnd) {
+      return;
+    }
+
     await tx.subscription.update({
       where: { id },
-      data: { cancelAtPeriodEnd: true, canceledAt: now },
+      data: { cancelAtPeriodEnd: true, canceledAt: now, isCanceledByCustomer },
     });
     await this.auditLogs.recordIn(tx, [
       {
@@ -445,6 +463,12 @@ export class SubscriptionsService {
         return;
       }
 
+      if (this.tenantContext.isCustomer() && !existing.isCanceledByCustomer) {
+        throw new ConflictException(
+          'Only the company can change this cancellation',
+        );
+      }
+
       if (currentPeriodEnd <= new Date()) {
         throw new ConflictException(
           'The last period of this subscription is over. Create a new one.',
@@ -453,7 +477,11 @@ export class SubscriptionsService {
 
       await tx.subscription.update({
         where: { id },
-        data: { cancelAtPeriodEnd: false, canceledAt: null },
+        data: {
+          cancelAtPeriodEnd: false,
+          canceledAt: null,
+          isCanceledByCustomer: false,
+        },
       });
       await this.auditLogs.recordIn(tx, [
         {

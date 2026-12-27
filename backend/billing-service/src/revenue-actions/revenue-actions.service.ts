@@ -113,6 +113,11 @@ export class RevenueActionsService {
         severity: RevenueActionSeverity.MEDIUM,
         build: () => this.buildFailedPaymentActions(tenantId),
       },
+      {
+        types: [RevenueActionType.CUSTOMER_CANCELLATION],
+        severity: RevenueActionSeverity.MEDIUM,
+        build: () => this.buildCustomerCancellationActions(tenantId),
+      },
     ];
     const actionGroups = await Promise.all(
       builders
@@ -390,6 +395,54 @@ export class RevenueActionsService {
           'Resume the service, then confirm the effective date here',
         createdFromRule: 'ready-to-resume',
         metadata: { customerId, planId },
+      }),
+    );
+  }
+
+  /** Until the last period ends, the customer can still change their mind. */
+  private async buildCustomerCancellationActions(
+    tenantId: number,
+  ): Promise<RevenueActionResponseDto[]> {
+    const subscriptions = await this.prisma.subscription.findMany({
+      where: {
+        tenantId,
+        status: { in: LIVE_STATUSES },
+        cancelAtPeriodEnd: true,
+        isCanceledByCustomer: true,
+      },
+      orderBy: [{ currentPeriodEnd: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        customerId: true,
+        planId: true,
+        currentPeriodEnd: true,
+        customer: { select: { name: true } },
+      },
+    });
+
+    return subscriptions.map(
+      ({
+        customer,
+        customerId,
+        currentPeriodEnd,
+        id,
+        planId,
+      }): RevenueActionResponseDto => ({
+        key: `customer-cancellation:subscription:${id}`,
+        severity: RevenueActionSeverity.MEDIUM,
+        type: RevenueActionType.CUSTOMER_CANCELLATION,
+        title: `${customer.name} canceled subscription #${id}`,
+        description: `The customer asked on the portal to end subscription #${id} on ${currentPeriodEnd.toISOString().slice(0, 10)}.`,
+        entityType: 'subscription',
+        entityId: id,
+        suggestedAction: 'Contact the customer before the last period ends',
+        createdFromRule: 'customer-cancellation',
+        metadata: {
+          customerId,
+          customerName: customer.name,
+          planId,
+          currentPeriodEnd: currentPeriodEnd.toISOString(),
+        },
       }),
     );
   }

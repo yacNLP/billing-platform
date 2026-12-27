@@ -21,7 +21,7 @@ import { PrismaService } from '../prisma.service';
 import { StripeClient } from '../stripe/stripe-client.service';
 import { SubscriptionRecoveryService } from '../subscriptions/subscription-recovery.service';
 import { failureCodeOf } from './online-payment-errors';
-import { describeMethod, isReusable } from './payment-method';
+import { isReusable, rememberMethod } from './payment-method';
 import { expanded, idOf } from './stripe-types';
 
 const FINISHED: OnlinePaymentStatus[] = [
@@ -356,23 +356,12 @@ export class PaymentSyncService {
         return;
       }
 
-      await tx.stripeCustomer.update({
-        where: { customerId, tenantId },
-        data: {
-          paymentMethodId: method.id,
-          paymentMethodType: method.type,
-          paymentMethodLabel: describeMethod(method),
-          autoPaySince: new Date(),
-        },
+      await rememberMethod(tx, this.auditLogs, {
+        method,
+        stripeAccountId: attempt.stripeAccountId,
+        customerId,
+        tenantId,
       });
-      await this.auditLogs.recordIn(tx, [
-        {
-          action: AuditLogAction.AutoPayAccepted,
-          entityType: AuditLogEntityType.Customer,
-          entityId: customerId,
-          metadata: { method: method.type },
-        },
-      ]);
     });
   }
 }

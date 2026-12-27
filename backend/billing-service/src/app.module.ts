@@ -14,6 +14,7 @@ import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { InvoicesModule } from './invoices/invoices.module';
 import { PaymentsModule } from './payments/payments.module';
 import { OnlinePaymentsModule } from './online-payments/online-payments.module';
+import { PortalModule } from './portal/portal.module';
 import { AdminJobsModule } from './admin-jobs/admin-jobs.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AuditLogsModule } from './audit-logs/audit-logs.module';
@@ -50,6 +51,7 @@ import { WorkspacePlanModule } from './workspace-plan/workspace-plan.module';
     InvoicesModule,
     PaymentsModule,
     OnlinePaymentsModule,
+    PortalModule,
     AdminJobsModule,
     AnalyticsModule,
     AuditLogsModule,

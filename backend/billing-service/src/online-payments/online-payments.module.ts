@@ -11,6 +11,7 @@ import { DisputesService } from './disputes.service';
 import { OnlinePaymentsController } from './online-payments.controller';
 import { OnlinePaymentsService } from './online-payments.service';
 import { OnlineRefundsService } from './online-refunds.service';
+import { PaymentMethodSetupsService } from './payment-method-setups.service';
 import { PaymentSyncService } from './payment-sync.service';
 import { PublicInvoiceController } from './public-invoice.controller';
 import { PublicInvoiceService } from './public-invoice.service';
@@ -36,11 +37,16 @@ import { StripeWebhookController } from './stripe-webhook.controller';
     DisputesService,
     OnlinePaymentsService,
     OnlineRefundsService,
+    PaymentMethodSetupsService,
     PaymentSyncService,
     PublicInvoiceService,
     StripeAccountService,
     StripeEventsService,
   ],
-  exports: [AutomaticCollectionService],
+  exports: [
+    AutomaticCollectionService,
+    OnlinePaymentsService,
+    PaymentMethodSetupsService,
+  ],
 })
 export class OnlinePaymentsModule {}

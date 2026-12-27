@@ -1,9 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { InvoiceStatus, OnlinePaymentStatus } from '@prisma/client';
 import { TenantWork } from '../common/tenant/tenant-work';
+import { getFrontendUrl } from '../config/env';
 import { toLocale } from '../email/email-template';
 import { InvoicePdfService } from '../invoices/invoice-pdf.service';
-import { remainingAmount } from '../invoices/invoice-settlement';
+import { portalUrl } from '../portal/portal-access';
 import { PrismaService } from '../prisma.service';
 import { PublicInvoiceDto } from './dto/public-invoice.dto';
 import { OnlinePaymentsService } from './online-payments.service';
@@ -25,20 +25,10 @@ export class PublicInvoiceService {
     // Back from the payment page, before the event of Stripe.
     await payments.refresh(found.id);
     const invoice = await this.find(token);
-    const [account, current, autoPay, contested] = await Promise.all([
-      payments.findActiveAccount(),
-      payments.findCurrent(invoice.id),
+    const [payment, autoPay] = await Promise.all([
+      payments.describe(invoice),
       payments.findAutoPay(invoice.customerId),
-      this.prisma.invoiceRegularization.count({
-        where: { invoiceId: invoice.id, resolvedAt: null },
-      }),
     ]);
-    const remaining = Math.max(remainingAmount(invoice), 0);
-    const isDue =
-      remaining > 0 &&
-      (invoice.status === InvoiceStatus.ISSUED ||
-        invoice.status === InvoiceStatus.OVERDUE);
-    const isProcessing = current?.status === OnlinePaymentStatus.PROCESSING;
 
     return {
       companyName: invoice.tenant.settings?.companyName ?? invoice.tenant.name,
@@ -51,12 +41,10 @@ export class PublicInvoiceService {
       amountDue: invoice.amountDue,
       amountPaid: invoice.amountPaid,
       amountCredited: invoice.amountCredited,
-      remainingAmount: remaining,
       issuedAt: invoice.issuedAt,
       dueAt: invoice.dueAt,
-      isPaymentProcessing: isProcessing,
-      canPay: account !== null && isDue && !isProcessing && contested === 0,
-      isTestMode: account !== null && !account.isLive,
+      ...payment,
+      portalUrl: invoice.tenant.settings && portalUrl(invoice.tenant.settings),
       autoPay: {
         isEnabled: autoPay.isAutoPayEnabled,
         method: autoPay.paymentMethodLabel,
@@ -76,7 +64,7 @@ export class PublicInvoiceService {
 
     return (await this.paymentsOf(invoice.tenantId)).startCheckout(
       invoice,
-      token,
+      (result) => `${getFrontendUrl()}/pay?result=${result}#${token}`,
       savesMethod,
     );
   }

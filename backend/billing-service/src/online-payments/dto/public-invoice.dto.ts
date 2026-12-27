@@ -32,5 +32,7 @@ export class PublicInvoiceDto {
   isPaymentProcessing!: boolean;
   canPay!: boolean;
   isTestMode!: boolean;
+  /** Where the customer sees all their invoices, when the company allows it. */
+  portalUrl!: string | null;
   autoPay!: { isEnabled: boolean; method: string | null };
 }

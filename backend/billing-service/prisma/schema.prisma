@@ -76,6 +76,8 @@ model Customer {
 
   // Their identity was erased, except from the invoices, which are kept.
   anonymizedAt DateTime?
+  // An admin refused them the portal: no link is sent any more.
+  portalBlockedAt DateTime?
 
   tenantId  Int
   tenant    Tenant   @relation(fields: [tenantId], references: [id])
@@ -86,6 +88,10 @@ model Customer {
   subscriptions Subscription[]
   invoices      Invoice[]
   stripeCustomer StripeCustomer?
+  portalLinks    PortalLink[]
+  portalSessions PortalSession[]
+  methodSetups   PaymentMethodSetup[]
+  emails         EmailMessage[]
 
   @@unique([tenantId, email])
   @@index([tenantId])
@@ -172,6 +178,8 @@ model Subscription {
   // reactivated nor resumed until an admin cancels it or keeps it.
   isReplaced            Boolean            @default(false)
   cancelAtPeriodEnd     Boolean            @default(false)
+  // They did it on the portal: only then can they change their mind there.
+  isCanceledByCustomer  Boolean            @default(false)
   canceledAt            DateTime?
 
   // The price of one unit for one period. What is billed also depends on the
@@ -635,6 +643,9 @@ model Tenant {
   subscriptionDiscounts SubscriptionDiscount[]
   accountingSettings  AccountingSettings?
   accountingExports   AccountingExport[]
+  portalLinks         PortalLink[]
+  portalSessions      PortalSession[]
+  methodSetups        PaymentMethodSetup[]
 
 }
 
@@ -703,6 +714,12 @@ model TenantSettings {
   reminderDays    Int[]    @default([])
   // Last change of reminderDays: the days that had already passed are skipped.
   remindersSince  DateTime?
+
+  // The portal where the customers see their invoices. Its key is in its
+  // address, and stays the same when it is closed then opened again.
+  isPortalEnabled    Boolean @default(false)
+  portalKey          String? @unique @db.VarChar(32)
+  canCustomersCancel Boolean @default(false)
 
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -869,6 +886,9 @@ model EmailMessage {
 
   invoiceId         Int?
   invoice           Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  // Of the emails about the portal: the others are linked by their invoice.
+  customerId        Int?
+  customer          Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
   // Of an automatic reminder: which one of TenantSettings.reminderDays.
   reminderDay       Int?
   requestedByUserId Int?
@@ -891,6 +911,7 @@ model EmailMessage {
   @@index([status, nextAttemptAt])
   @@index([tenantId, createdAt])
   @@index([invoiceId])
+  @@index([customerId])
 }
 
 enum JobTrigger {
@@ -1396,4 +1417,64 @@ model AccountingExport {
   createdAt     DateTime @default(now())
 
   @@index([tenantId, startsOn])
+}
+
+/// A link sent to a customer, that opens the portal once.
+model PortalLink {
+  id         Int      @id @default(autoincrement())
+
+  tenantId   Int
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  customerId Int
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([customerId, createdAt])
+}
+
+/// A browser where a customer opened the portal. Deleted when it is closed.
+model PortalSession {
+  id         Int      @id @default(autoincrement())
+
+  tenantId   Int
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  customerId Int
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  tokenHash  String   @unique
+  userAgent  String?  @db.VarChar(300)
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+
+  @@index([tenantId])
+  @@index([customerId])
+}
+
+/// A page of Stripe where a customer gives a payment method, without paying.
+model PaymentMethodSetup {
+  id                Int       @id @default(autoincrement())
+  // Sent to Stripe, and given back in its events.
+  reference         String    @unique @default(uuid())
+
+  tenantId          Int
+  tenant            Tenant    @relation(fields: [tenantId], references: [id])
+
+  customerId        Int
+  customer          Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  stripeAccountId   String
+  checkoutSessionId String?   @unique
+  createdAt         DateTime  @default(now())
+  // Used, replaced by a newer one, or refused by the customer afterwards.
+  closedAt          DateTime?
+
+  // And a partial unique index on customerId for the one that is open.
+  @@index([tenantId])
+  @@index([customerId])
 }

@@ -5,6 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { endPortalAccess } from '../portal/portal-access';
 import { PrismaService } from '../prisma.service';
 import { Customer, InvoiceStatus, Prisma, VatTreatment } from '@prisma/client';
 import { remainingAmount } from '../invoices/invoice-settlement';
@@ -219,6 +220,10 @@ export class CustomersService {
     const tenantId = this.tenantContext.getTenantId();
     try {
       const customer = await this.prisma.$transaction(async (tx) => {
+        const previous = await tx.customer.findFirst({
+          where: { id, tenantId },
+          select: { email: true },
+        });
         const customer = await tx.customer.update({
           where: {
             id,
@@ -232,6 +237,12 @@ export class CustomersService {
         }
 
         assertVatTreatment(customer);
+
+        // Somebody else reads this address: the portal is opened again from it.
+        if (previous && previous.email !== customer.email) {
+          await endPortalAccess(tx, { tenantId, customerId: id });
+        }
+
         await this.auditLogs.recordIn(tx, [
           {
             action: AuditLogAction.CustomerUpdated,

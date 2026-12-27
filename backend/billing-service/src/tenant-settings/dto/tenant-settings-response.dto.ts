@@ -28,6 +28,10 @@ export class TenantSettingsResponseDto {
   invoiceFooter!: string | null;
   isAutoSendEnabled!: boolean;
   reminderDays!: number[];
+  isPortalEnabled!: boolean;
+  /** The address to give to the customers. Null when the portal is closed. */
+  portalUrl!: string | null;
+  canCustomersCancel!: boolean;
   /** Whether this installation can send emails, and runs the jobs by itself. */
   areEmailsEnabled!: boolean;
   areJobsScheduled!: boolean;

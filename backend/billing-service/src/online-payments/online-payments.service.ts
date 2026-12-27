@@ -19,7 +19,6 @@ import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { errorMessage } from '../common/error.util';
 import { TenantContext } from '../common/tenant/tenant.context';
-import { getFrontendUrl } from '../config/env';
 import { toLocale } from '../email/email-template';
 import { lockInvoice, remainingAmount } from '../invoices/invoice-settlement';
 import { PrismaService } from '../prisma.service';
@@ -36,6 +35,7 @@ export const IN_PROGRESS: OnlinePaymentStatus[] = [
   OnlinePaymentStatus.PROCESSING,
 ];
 
+export type CheckoutResult = 'success' | 'canceled';
 export type PayableInvoice = Invoice & { customer: Customer };
 
 /** What a customer pays by themselves, on the page of their invoice. */
@@ -77,10 +77,39 @@ export class OnlinePaymentsService {
     });
   }
 
-  /** The address of the Stripe page where the customer pays what remains due. */
+  /** What can be paid now, for the page that shows the invoice. */
+  async describe(invoice: Invoice) {
+    const [account, current, contested] = await Promise.all([
+      this.findActiveAccount(),
+      this.findCurrent(invoice.id),
+      this.prisma.invoiceRegularization.count({
+        where: { invoiceId: invoice.id, resolvedAt: null },
+      }),
+    ]);
+    const remaining = Math.max(remainingAmount(invoice), 0);
+    const isDue =
+      remaining > 0 &&
+      (invoice.status === InvoiceStatus.ISSUED ||
+        invoice.status === InvoiceStatus.OVERDUE);
+    const isPaymentProcessing =
+      current?.status === OnlinePaymentStatus.PROCESSING;
+
+    return {
+      remainingAmount: remaining,
+      isPaymentProcessing,
+      canPay:
+        account !== null && isDue && !isPaymentProcessing && contested === 0,
+      isTestMode: account !== null && !account.isLive,
+    };
+  }
+
+  /**
+   * The address of the Stripe page where the customer pays what remains due.
+   * `returnUrl` is where they come back.
+   */
   async startCheckout(
     invoice: PayableInvoice,
-    token: string,
+    returnUrl: (result: CheckoutResult) => string,
     savesMethod: boolean,
   ): Promise<{ url: string }> {
     const account = await this.findActiveAccount();
@@ -101,8 +130,6 @@ export class OnlinePaymentsService {
     });
 
     try {
-      const returnUrl = (result: string) =>
-        `${getFrontendUrl()}/pay?result=${result}#${token}`;
       const metadata = { reference: attempt.reference };
       const session = await this.stripe.ask('checkout', (api) =>
         api.checkout.sessions.create(
@@ -217,6 +244,10 @@ export class OnlinePaymentsService {
       await tx.onlinePayment.updateMany({
         where: { tenantId, invoice: { customerId }, savesMethod: true },
         data: { savesMethod: false },
+      });
+      await tx.paymentMethodSetup.updateMany({
+        where: { tenantId, customerId, closedAt: null },
+        data: { closedAt: new Date() },
       });
 
       if (count > 0) {

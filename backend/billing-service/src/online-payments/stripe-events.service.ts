@@ -8,6 +8,7 @@ import { StripeEventJournal } from '../stripe/stripe-event-journal.service';
 import { StripeClient } from '../stripe/stripe-client.service';
 import { DisputesService } from './disputes.service';
 import { OnlineRefundsService } from './online-refunds.service';
+import { PaymentMethodSetupsService } from './payment-method-setups.service';
 import { PaymentSyncService } from './payment-sync.service';
 import { idOf } from './stripe-types';
 
@@ -63,12 +64,24 @@ export class StripeEventsService {
       case 'checkout.session.async_payment_succeeded':
       case 'checkout.session.async_payment_failed':
       case 'checkout.session.expired': {
-        const { client_reference_id } = event.data.object;
+        const { client_reference_id, mode } = event.data.object;
+
+        if (mode === 'setup') {
+          await this.syncMethodSetup(account, client_reference_id);
+          return;
+        }
+
         await this.syncPayment(
           await this.findByReference(account, client_reference_id),
         );
         return;
       }
+      case 'setup_intent.succeeded':
+        await this.syncMethodSetup(
+          account,
+          event.data.object.metadata?.reference,
+        );
+        return;
       case 'payment_intent.succeeded':
       case 'payment_intent.processing':
       case 'payment_intent.payment_failed':
@@ -112,6 +125,23 @@ export class StripeEventsService {
         return;
       }
       default:
+    }
+  }
+
+  private async syncMethodSetup(
+    { stripeAccountId, tenantId }: StripeAccount,
+    reference: string | null | undefined,
+  ): Promise<void> {
+    const setup = reference
+      ? await this.prisma.paymentMethodSetup.findFirst({
+          where: { reference, stripeAccountId, tenantId },
+        })
+      : null;
+
+    if (setup) {
+      await (
+        await this.tenantWork.resolve(PaymentMethodSetupsService, tenantId)
+      ).sync(setup);
     }
   }
 

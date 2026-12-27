@@ -18,6 +18,7 @@ export type EmailKind =
   | 'invoice'
   | 'invoice_reminder'
   | 'payment_failure'
+  | 'portal_access'
   | 'job_failure';
 
 export type OutgoingEmail = {
@@ -30,6 +31,7 @@ export type OutgoingEmail = {
   replyTo?: string;
   attachments?: EmailAttachment[];
   invoiceId?: number;
+  customerId?: number;
   /** Which automatic reminder of the invoice: each one is sent once. */
   reminderDay?: number;
   requestedByUserId?: number;

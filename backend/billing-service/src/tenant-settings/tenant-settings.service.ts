@@ -15,6 +15,11 @@ import { PrismaService } from '../prisma.service';
 import { isVatNumber } from '../common/validation/legal-identity.decorator';
 import { PLACEHOLDER_BILLING_EMAIL } from './default-settings';
 import { DEFAULT_PAYMENT_TERMS_DAYS } from './payment-terms';
+import {
+  endPortalAccess,
+  newPortalKey,
+  portalUrl,
+} from '../portal/portal-access';
 import { DEFAULT_CURRENCY, getTenantCurrency } from './tenant-currency';
 import { TenantSettingsResponseDto } from './dto/tenant-settings-response.dto';
 import { UpdateTenantSettingsDto } from './dto/update-tenant-settings.dto';
@@ -57,18 +62,32 @@ export class TenantSettingsService {
         reminderDays,
       });
 
-      if (automation.autoSendInvoicesSince || automation.reminderDays?.length) {
+      const opensPortal = fields.isPortalEnabled && !previous?.isPortalEnabled;
+
+      if (
+        automation.autoSendInvoicesSince ||
+        automation.reminderDays?.length ||
+        opensPortal
+      ) {
         // The emails leave in the name of the company: somebody answers for it.
         await this.emailVerification.assertVerified(
           this.tenantContext.getActorUserId(),
         );
       }
 
+      const portal = fields.isPortalEnabled
+        ? { portalKey: previous?.portalKey ?? newPortalKey() }
+        : {};
       const settings = await tx.tenantSettings.upsert({
         where: { tenantId },
-        create: { tenantId, ...fields, ...automation },
-        update: { ...fields, ...automation },
+        create: { tenantId, ...fields, ...automation, ...portal },
+        update: { ...fields, ...automation, ...portal },
       });
+
+      if (previous?.isPortalEnabled && !settings.isPortalEnabled) {
+        await endPortalAccess(tx, { tenantId });
+      }
+
       assertLegalIdentity(settings);
       await this.auditLogs.recordIn(tx, [
         {
@@ -168,6 +187,9 @@ export class TenantSettingsService {
       invoiceFooter: settings.invoiceFooter,
       isAutoSendEnabled: settings.autoSendInvoicesSince !== null,
       reminderDays: settings.reminderDays,
+      isPortalEnabled: settings.isPortalEnabled,
+      portalUrl: portalUrl(settings),
+      canCustomersCancel: settings.canCustomersCancel,
       areEmailsEnabled: areEmailsEnabled(),
       areJobsScheduled: getBillingJobsCron() !== null,
       createdAt: settings.createdAt,

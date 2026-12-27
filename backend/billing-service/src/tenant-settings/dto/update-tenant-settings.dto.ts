@@ -143,4 +143,14 @@ export class UpdateTenantSettingsDto {
   @Min(-30, { each: true })
   @Max(180, { each: true })
   reminderDays?: number[];
+
+  /** Opens the portal of the customers. Unchanged when absent. */
+  @NotNull()
+  @IsBoolean()
+  isPortalEnabled?: boolean;
+
+  /** Lets them end a subscription there, at the end of its period. */
+  @NotNull()
+  @IsBoolean()
+  canCustomersCancel?: boolean;
 }

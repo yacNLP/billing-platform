@@ -37,7 +37,7 @@ export class AuditLogsService {
           action: params.action,
           entityType: params.entityType,
           entityId: params.entityId,
-          metadata: params.metadata ?? Prisma.JsonNull,
+          metadata: this.metadataOf(params),
         },
       });
     } catch (e: unknown) {
@@ -65,9 +65,16 @@ export class AuditLogsService {
         action: entry.action,
         entityType: entry.entityType,
         entityId: entry.entityId,
-        metadata: entry.metadata ?? Prisma.JsonNull,
+        metadata: this.metadataOf(entry),
       })),
     });
+  }
+
+  /** Says when the customer did it, as they have no user account. */
+  private metadataOf({ metadata }: RecordAuditLogParams) {
+    return this.tenantContext.isCustomer()
+      ? { ...(metadata as Prisma.InputJsonObject), by: 'customer' }
+      : (metadata ?? Prisma.JsonNull);
   }
 
   async findAll(

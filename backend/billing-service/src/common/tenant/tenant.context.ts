@@ -5,12 +5,15 @@ import { Request } from 'express';
 import { AuthenticatedUser } from '../../auth/types/authenticated-user.type';
 
 export const SYSTEM_ACTOR = 'system';
+/** A customer of the company, signed in to the portal. */
+export const CUSTOMER_ACTOR = 'customer';
 
 interface TenantAwareRequest extends Request {
   tenantId?: number;
   user?: AuthenticatedUser;
-  // Set only by the billing scheduler, never from an HTTP request.
-  actor?: typeof SYSTEM_ACTOR;
+  // Set by the server only: for its own work, or once the session of the portal
+  // was checked. Never read from what the request contains.
+  actor?: typeof SYSTEM_ACTOR | typeof CUSTOMER_ACTOR;
 }
 
 @Injectable({ scope: Scope.REQUEST })
@@ -40,8 +43,13 @@ export class TenantContext {
     return this.request.user.sessionId;
   }
 
-  // Scheduled work has no user: its audit entries are attributed to the system.
+  // Scheduled work and the customers have no user account.
   getAuditActorUserId(): number | null {
-    return this.request.actor === SYSTEM_ACTOR ? null : this.getActorUserId();
+    return this.request.actor ? null : this.getActorUserId();
+  }
+
+  /** True for what a customer does on the portal. */
+  isCustomer(): boolean {
+    return this.request.actor === CUSTOMER_ACTOR;
   }
 }
