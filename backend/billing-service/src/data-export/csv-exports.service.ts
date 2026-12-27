@@ -16,7 +16,7 @@ import type {
   ExportInvoicesQueryDto,
   ExportPaymentsQueryDto,
 } from './dto/export-query.dto';
-import { readInBatches } from './read-in-batches';
+import { readInBatches } from '../common/read-in-batches';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FRENCH_COLUMNS = {

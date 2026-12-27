@@ -16,7 +16,7 @@ import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { TenantContext } from '../common/tenant/tenant.context';
-import { readInBatches } from '../data-export/read-in-batches';
+import { readInBatches } from '../common/read-in-batches';
 import type { PrintedDocument } from '../invoices/document-pdf';
 import { lockInvoice } from '../invoices/invoice-settlement';
 import { readCreditNote, readInvoice } from '../invoices/issued-documents';

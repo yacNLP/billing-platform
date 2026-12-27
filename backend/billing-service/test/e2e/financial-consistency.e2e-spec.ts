@@ -187,7 +187,7 @@ describe('Financial consistency e2e', () => {
     });
   });
 
-  it('tells which currencies the amounts add up', async () => {
+  it('gives the amounts of one currency, and tells which ones exist', async () => {
     expect((await summary()).currencies).toEqual(['EUR']);
 
     // New plans use the currency of the workspace, but older data can mix them.
@@ -200,6 +200,11 @@ describe('Financial consistency e2e', () => {
     expect((await summary()).currencies).toEqual(['USD']);
 
     await workspace.subscribe(await workspace.plan());
-    expect((await summary()).currencies).toEqual(['EUR', 'USD']);
+    // The amounts used to add up both. Now each one has its own summary.
+    expect(await summary()).toMatchObject({
+      currency: 'EUR',
+      currencies: ['EUR', 'USD'],
+      totalAmountDue: 1000,
+    });
   });
 });

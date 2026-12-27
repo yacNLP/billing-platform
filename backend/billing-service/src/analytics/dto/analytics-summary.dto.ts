@@ -6,7 +6,9 @@ export class SubscriptionsByPlanDto {
 }
 
 export class AnalyticsSummaryDto {
-  /** The amounts add up all of these, without any conversion. */
+  /** The one of the amounts. The numbers of records count all of them. */
+  currency!: string;
+  /** All those that the company used. */
   currencies!: string[];
   totalCustomers!: number;
   activeSubscriptions!: number;

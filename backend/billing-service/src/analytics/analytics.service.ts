@@ -8,8 +8,8 @@ import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
 import { LIVE_STATUSES } from '../subscriptions/live-statuses';
 import { hasStarted } from '../subscriptions/subscription-trial';
-import { getTenantCurrency } from '../tenant-settings/tenant-currency';
-import { getMrr, type Mrr } from './mrr';
+import { getReportCurrency } from './report-currency';
+import { getMrr } from './mrr';
 import { AnalyticsSummaryDto } from './dto/analytics-summary.dto';
 
 @Injectable()
@@ -21,7 +21,7 @@ export class AnalyticsService {
     private readonly tenantContext: TenantContext,
   ) {}
 
-  async getSummary(): Promise<AnalyticsSummaryDto> {
+  async getSummary(asked?: string): Promise<AnalyticsSummaryDto> {
     const tenantId = this.tenantContext.getTenantId();
     const now = new Date();
     const monthStart = new Date(
@@ -29,6 +29,12 @@ export class AnalyticsService {
     );
     const nextMonthStart = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
+    );
+
+    const { currency, currencies } = await getReportCurrency(
+      this.prisma,
+      tenantId,
+      asked,
     );
 
     this.logger.debug(`get analytics summary tenantId=${tenantId}`);
@@ -86,6 +92,7 @@ export class AnalyticsService {
       this.prisma.invoice.aggregate({
         where: {
           tenantId,
+          currency,
           status: { not: InvoiceStatus.VOID },
         },
         _sum: {
@@ -95,6 +102,7 @@ export class AnalyticsService {
       this.prisma.invoice.aggregate({
         where: {
           tenantId,
+          currency,
           status: {
             in: [InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE],
           },
@@ -108,6 +116,7 @@ export class AnalyticsService {
       this.prisma.invoice.aggregate({
         where: {
           tenantId,
+          currency,
           status: InvoiceStatus.OVERDUE,
         },
         _sum: {
@@ -147,7 +156,6 @@ export class AnalyticsService {
         select: {
           status: true,
           startDate: true,
-          currencySnapshot: true,
           planId: true,
           plan: {
             select: {
@@ -162,6 +170,7 @@ export class AnalyticsService {
     const totalRevenuePaid = collectedAmounts._sum.amountPaid ?? 0;
     const revenueThisMonth = await this.getCollected(
       tenantId,
+      currency,
       monthStart,
       nextMonthStart,
     );
@@ -184,11 +193,11 @@ export class AnalyticsService {
         : 0;
 
     const mrr = await getMrr(this.prisma, tenantId, now);
-    const sum = (field: Exclude<keyof Mrr, 'currency'>) =>
-      mrr.reduce((total, item) => total + item[field], 0);
-    const activeMrr = sum('activeMrr');
-    const pastDueMrr = sum('pastDueMrr');
-    const suspendedMrr = sum('suspendedMrr');
+    const {
+      activeMrr = 0,
+      pastDueMrr = 0,
+      suspendedMrr = 0,
+    } = mrr.find((each) => each.currency === currency) ?? {};
     const activeSubscriptionSnapshots = liveSubscriptions.filter(
       (item) =>
         item.status === SubscriptionStatus.ACTIVE && hasStarted(item, now),
@@ -224,10 +233,8 @@ export class AnalyticsService {
     );
 
     return {
-      currencies: await this.getCurrencies(
-        tenantId,
-        liveSubscriptions.map(({ currencySnapshot }) => currencySnapshot),
-      ),
+      currency,
+      currencies,
       totalCustomers,
       activeSubscriptions,
       pastDueSubscriptions,
@@ -252,34 +259,10 @@ export class AnalyticsService {
     };
   }
 
-  /**
-   * The amounts are not converted, so they are only meaningful when there is a
-   * single currency.
-   */
-  private async getCurrencies(
-    tenantId: number,
-    subscribed: string[],
-  ): Promise<string[]> {
-    const invoiced = await this.prisma.invoice.findMany({
-      where: { tenantId, status: { not: InvoiceStatus.VOID } },
-      distinct: ['currency'],
-      select: { currency: true },
-    });
-    const currencies = new Set([
-      ...subscribed,
-      ...invoiced.map(({ currency }) => currency),
-    ]);
-
-    if (currencies.size === 0) {
-      currencies.add(await getTenantCurrency(this.prisma, tenantId));
-    }
-
-    return [...currencies].sort();
-  }
-
   /** Payments received in a period, less the money given back. */
   private async getCollected(
     tenantId: number,
+    currency: string,
     from: Date,
     to: Date,
   ): Promise<number> {
@@ -287,6 +270,7 @@ export class AnalyticsService {
       this.prisma.payment.aggregate({
         where: {
           tenantId,
+          currency,
           status: PaymentStatus.SUCCESS,
           canceledAt: null,
           paidAt: { gte: from, lt: to },
@@ -296,6 +280,7 @@ export class AnalyticsService {
       this.prisma.refund.aggregate({
         where: {
           tenantId,
+          currency,
           canceledAt: null,
           refundedAt: { gte: from, lt: to },
         },
@@ -305,6 +290,7 @@ export class AnalyticsService {
       this.prisma.invoice.aggregate({
         where: {
           tenantId,
+          currency,
           status: InvoiceStatus.PAID,
           paidAt: { gte: from, lt: to },
           payments: { none: { status: PaymentStatus.SUCCESS } },

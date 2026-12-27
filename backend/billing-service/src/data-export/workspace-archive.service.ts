@@ -14,7 +14,7 @@ import { toLocale } from '../email/email-template';
 import { InvoicePdfService } from '../invoices/invoice-pdf.service';
 import { PrismaService } from '../prisma.service';
 import { CsvExportsService } from './csv-exports.service';
-import { readInBatches } from './read-in-batches';
+import { readInBatches } from '../common/read-in-batches';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_PER_DAY = 10;

@@ -1,12 +1,9 @@
-import {
-  BillingInterval,
-  Prisma,
-  Subscription,
-  SubscriptionStatus,
-} from '@prisma/client';
+import { Prisma, SubscriptionStatus } from '@prisma/client';
 import { LIVE_STATUSES } from '../subscriptions/live-statuses';
 import { priceOf } from '../subscriptions/subscription-terms';
 import { hasStarted, isTrialPeriod } from '../subscriptions/subscription-trial';
+
+import { monthlyAmount } from './monthly-amount';
 
 export type Mrr = {
   currency: string;
@@ -89,24 +86,3 @@ const MRR_FIELDS: Record<
   CANCELED: 'suspendedMrr',
   EXPIRED: 'suspendedMrr',
 };
-
-function monthlyAmount(
-  amount: number,
-  {
-    intervalSnapshot,
-    intervalCountSnapshot,
-  }: Pick<Subscription, 'intervalSnapshot' | 'intervalCountSnapshot'>,
-): number {
-  const count = Math.max(intervalCountSnapshot, 1);
-
-  switch (intervalSnapshot) {
-    case BillingInterval.DAY:
-      return (amount * (365 / 12)) / count;
-    case BillingInterval.WEEK:
-      return (amount * (52 / 12)) / count;
-    case BillingInterval.MONTH:
-      return amount / count;
-    case BillingInterval.YEAR:
-      return amount / (12 * count);
-  }
-}
