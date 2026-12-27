@@ -35,8 +35,12 @@ test("sign in returns to the requested page", async ({ page }) => {
   await expect(page).toHaveURL(/\/customers\?page=1$/);
 });
 
+/** Only the API: Next also loads its page from /customers, with _rsc. */
+const isCustomersRequest = ({ pathname, searchParams }: URL) =>
+  pathname.endsWith("/customers") && searchParams.has("pageSize");
+
 const refuseCustomers = (page: Page) =>
-  page.route("**/customers?*", (route) =>
+  page.route(isCustomersRequest, (route) =>
     route.fulfill({
       status: 401,
       headers: {
