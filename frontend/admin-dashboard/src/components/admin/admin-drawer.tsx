@@ -1,6 +1,7 @@
 "use client";
 
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { useI18n } from "@/i18n/i18n";
 
@@ -65,7 +66,8 @@ function OpenDrawer({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [requestClose]);
 
-  return (
+  // Out of its parent: a blurred card would keep it inside itself.
+  return createPortal(
     <div
       aria-labelledby="admin-drawer-title"
       aria-modal="true"
@@ -142,7 +144,8 @@ function OpenDrawer({
           {children}
         </div>
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
