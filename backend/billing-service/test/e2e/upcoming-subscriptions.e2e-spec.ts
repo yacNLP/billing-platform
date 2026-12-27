@@ -15,6 +15,9 @@ type Summary = {
 
 const inDays = (days: number) => new Date(Date.now() + days * DAY_MS);
 
+// A scheduled run bills every company of the database, not only this one.
+jest.setTimeout(60_000);
+
 describe('Upcoming subscriptions e2e', () => {
   let app: INestApplication;
   let prisma: PrismaService;

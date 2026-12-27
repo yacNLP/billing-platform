@@ -94,6 +94,12 @@ describe('Revenue actions e2e', () => {
   });
 
   afterAll(async () => {
+    // Impossible periods, which only put these actions first in the list. The
+    // jobs of the other files would fail on them.
+    await prisma.subscription.updateMany({
+      where: { currentPeriodEnd: { lt: new Date('1901-01-01') } },
+      data: { status: 'CANCELED', canceledAt: new Date() },
+    });
     await app.close();
   });
 
