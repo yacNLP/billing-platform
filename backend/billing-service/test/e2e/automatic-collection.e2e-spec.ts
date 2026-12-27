@@ -1,5 +1,7 @@
 import type { TestInvoice } from '../utils/e2e-billing';
 import { DAY_MS } from '../utils/e2e-billing';
+import { Mailbox } from '../utils/e2e-mailbox';
+import { waitFor } from '../utils/e2e-wait';
 import { StripeTestApp, StripeWorkspace } from '../utils/e2e-stripe';
 import { AutomaticCollectionService } from '../../src/online-payments/automatic-collection.service';
 import { TenantWork } from '../../src/common/tenant/tenant-work';
@@ -154,6 +156,32 @@ describe('Automatic collection (e2e)', () => {
     // The customer can still pay with another card, which starts again.
     await company.payOnline(invoice.id, { savesMethod: true });
     expect((await company.find(invoice.id)).status).toBe('PAID');
+  });
+
+  it('tells the customer once, with a link to pay in another way', async () => {
+    const { company, customerId, invoice } = await withDueInvoice();
+    const { email } = await test.prisma.customer.findUniqueOrThrow({
+      where: { id: customerId },
+    });
+    process.env.EMAIL_MODE = 'resend';
+    const mailbox = new Mailbox(test.app);
+    test.stripe.nextCharge = 'expired_card';
+    await collectOn(company, 0);
+    await waitFor(() => expect(mailbox.to(email)).toHaveLength(1));
+    // The event says the same thing again.
+    await test.deliver(
+      await test.stripe.emit(
+        'payment_intent.payment_failed',
+        (await company.attempts(invoice.id))[0].paymentIntentId!,
+      ),
+    );
+    test.stripe.events.length = 0;
+    process.env.EMAIL_MODE = 'noop';
+    const [message] = mailbox.to(email);
+
+    expect(mailbox.to(email)).toHaveLength(1);
+    expect(message.subject).toContain('a échoué');
+    expect(message.text).toContain(`/pay#${await company.token(invoice.id)}`);
   });
 
   it('does not insist with a stolen card', async () => {

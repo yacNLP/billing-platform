@@ -255,6 +255,12 @@ export class StripeSimulator {
       return;
     }
 
+    // What a browser asks by itself, such as an icon.
+    if (!url.pathname.startsWith('/v1/')) {
+      send(response, 404, {});
+      return;
+    }
+
     const chunks: Buffer[] = [];
 
     for await (const chunk of request) {

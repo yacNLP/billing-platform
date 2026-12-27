@@ -239,7 +239,7 @@ export class OnlinePaymentsService {
     });
 
     if (!customer) {
-      throw new NotFoundException(`Customer with id=${customerId} not found`);
+      throw new NotFoundException(`Customer with id ${customerId} not found`);
     }
 
     const method = customer.stripeCustomer?.autoPaySince

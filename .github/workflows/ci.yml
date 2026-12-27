@@ -163,6 +163,7 @@ jobs:
       - name: Start the API
         run: |
           npm run build
+          nohup npm run stripe:simulator > "$RUNNER_TEMP/stripe.log" 2>&1 &
           nohup node dist/src/main.js > "$RUNNER_TEMP/api.log" 2>&1 &
           curl --fail --silent --retry 30 --retry-delay 1 --retry-connrefused \
             http://localhost:3000/readyz
@@ -173,6 +174,10 @@ jobs:
           AUTH_THROTTLE_DISABLED: true
           EMAIL_MODE: file
           FRONTEND_URL: http://localhost:3001
+          # An imitation of Stripe, see test/utils/stripe-simulator.ts
+          STRIPE_API_URL: http://127.0.0.1:12112
+          STRIPE_SECRET_KEY: sk_test_simulator
+          STRIPE_WEBHOOK_SECRET: whsec_simulator
         working-directory: backend/billing-service
 
       - name: Install dashboard dependencies
