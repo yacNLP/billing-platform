@@ -72,10 +72,10 @@ High-value next improvements:
 
 ## Known Limits Of The Billing
 
-- partial payments are refused: a payment has to match the amount due
-- a refund made outside RevenueOps is recorded as a decision with a note, without an amount, so the collected revenue is not reduced. Needs credit notes
+- a payment settles one invoice: an excess is given back, and cannot be moved to another invoice
+- quantities are whole numbers, and there are no discounts yet
 - the analytics add up amounts without converting currencies. The dashboard says so when there are several
-- invoices marked as paid by hand have no payment row, so payment counts and collected revenue can differ
+- invoices marked as paid by hand by an earlier version have no payment row. They count in the collected revenue, not in the number of payments
 
 ## Before Enabling The Scheduled Jobs
 
@@ -91,7 +91,7 @@ Potential product improvements:
 - email reminders for overdue invoices
 - real payment provider integration
 - webhook handling
-- refunds, credit notes, and proration
+- proration
 - coupons or discounts
 - tax/VAT handling
 - richer revenue analytics

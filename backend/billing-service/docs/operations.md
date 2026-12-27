@@ -196,11 +196,13 @@ An older version is not safe on this database by itself, though:
 - its jobs, run by hand or not, bill a free trial in progress at the full price
 - its renewals move a billing day at the end of a month: 31 Oct, 30 Nov, then 30 Dec instead of 31 Dec
 
-The scripts of `prisma/rollback` solve the first point, and make the database refuse the others.
+- it does not know the VAT, the credit notes, nor the partial payments: it bills a company without its VAT, voids an invoice without a credit note, and shows a balance without what was credited
+
+The scripts of `prisma/rollback` solve the first point, and make the database refuse the wrong writes of the others.
 
 | Script | Effect |
 | --- | --- |
-| `billing-guard-install.sql` | Adds triggers that refuse only the wrong writes: billing a trial or a suspended period, a wrong end of period, renewing or reactivating a suspended subscription |
+| `billing-guard-install.sql` | Adds triggers that refuse only the wrong writes: billing a trial or a suspended period, a wrong end of period, renewing or reactivating a suspended subscription, an invoice without the VAT, an invoice void without a credit note |
 | `billing-guard-remove.sql` | Removes them |
 | `suspended-subscriptions-down.sql` | `SUSPENDED` becomes `PAST_DUE`, which older versions do not bill. Refuses to run without the guard |
 | `suspended-subscriptions-up.sql` | Restores the `SUSPENDED` status from the suspensions, which were kept |
@@ -218,6 +220,7 @@ While it runs:
 
 - the database keeps the rule of one live subscription per customer and product: a second one gets a `409`, late subscriptions included. Subscriptions to several products are accepted
 - its jobs can be run. They skip what the guard refuses, go on with the other subscriptions, and still count a skipped renewal as `updated`. A refused manual invoice gets a `409`
+- a company that chose a VAT regime is not billed at all, and its partly settled invoices can no longer be paid: these requests fail with a `409` or a `500`
 - the skipped periods are not lost: the current version bills them afterwards, through a catch-up if there are several
 - it does not bill `PAST_DUE` subscriptions, and does not ask to confirm a replacement
 
@@ -228,7 +231,7 @@ To come back:
 3. Look at the action center for the replaced subscriptions and the catch-ups.
 4. Run `billing-guard-remove.sql`, or keep the guard.
 
-The guard changes nothing for the current version, whose e2e suite passes with it installed. It can therefore be installed as soon as the migrations are applied, so that a rollback done in a hurry is already protected. Remove it, or update it, before a change of the billing rules (proration, for instance).
+The guard changes nothing for the current version, whose e2e suite passes with it installed, except two tests that void an invoice directly in the database, which it is meant to refuse. It can therefore be installed as soon as the migrations are applied, so that a rollback done in a hurry is already protected. Remove it, or update it, before a change of the billing rules (proration, for instance).
 
 ## Subscriptions To Decide On
 

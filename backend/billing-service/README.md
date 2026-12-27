@@ -18,8 +18,8 @@ Implemented backend domains:
 - **products** — product CRUD, active/inactive state, search, pagination
 - **plans** — pricing plans, billing interval, soft delete, filters, pagination
 - **subscriptions** — subscription creation, periods, cancellation, renewal logic
-- **invoices** — invoice creation, numbering, statuses, paid/void/overdue actions
-- **payments** — success/failed payment recording linked to invoices
+- **invoices** — lines, VAT, numbering, statuses, credit notes, refunds, stored PDF
+- **payments** — full and partial payment recording, and cancellation
 - **admin-jobs** — billing jobs, run by an admin or by the scheduler
 - **analytics** — billing metrics, MRR estimation, revenue and overdue KPIs
 - **common** — shared DTOs, transformers, logging, tenant utilities
@@ -30,7 +30,8 @@ Implemented backend domains:
 - All business data is scoped by `tenantId`.
 - A customer can have only one live subscription (`ACTIVE`, `PAST_DUE`, or `SUSPENDED`) to each product.
 - Creating a subscription creates the initial invoice for the current period.
-- A successful payment marks the linked invoice as `PAID`.
+- An invoice is `PAID` once its payments cover what was not credited.
+- An issued invoice never changes: a credit note corrects it.
 - Issued invoices past their due date can be marked `OVERDUE`.
 - Subscriptions with unpaid overdue invoices can move to `PAST_DUE`, and return to `ACTIVE` once these invoices are settled. They are still billed.
 - An admin confirms the suspension and the resumption of a subscription. A `SUSPENDED` one is not billed.
@@ -377,8 +378,8 @@ The backend does not currently implement:
 - webhooks
 - email reminders (dunning)
 - coupons or discounts
-- advanced tax/VAT handling
-- refunds
+- electronic invoicing (Factur-X, approved platforms)
+- automatic refunds: a refund is recorded, the money is given back outside
 - accounting export
 - advanced revenue forecasting
 

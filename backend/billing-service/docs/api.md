@@ -88,7 +88,8 @@ List filters:
 Rules:
 
 - email is unique per tenant
-- the summary counts all the subscriptions and invoices of the customer, and gives what is paid, due and overdue in each currency
+- the summary counts all the subscriptions and invoices of the customer, and gives what is paid, due, overdue and to refund in each currency
+- the legal identity, address, `vatTreatment` and `locale` are optional. They are copied on each invoice when it is issued
 - write operations are ADMIN-only
 
 ## Products
@@ -207,6 +208,12 @@ POST  /invoices
 PATCH /invoices/:id/paid
 PATCH /invoices/:id/void
 PATCH /invoices/:id/overdue
+GET   /invoices/:id/pdf
+POST  /invoices/:id/credit-notes/preview
+POST  /invoices/:id/credit-notes
+GET   /invoices/:id/credit-notes/:creditNoteId/pdf
+POST  /invoices/:id/refunds
+PATCH /invoices/:id/refunds/:refundId/cancel
 GET   /invoices/:id/regularizations
 PATCH /invoices/:id/regularization
 ```
@@ -232,7 +239,11 @@ Rules:
 - invoice numbers are tenant-scoped
 - overlapping invoices for the same subscription period are rejected
 - paid and void invoices are not modified by overdue jobs
-- an invoice with a recorded amount paid cannot be voided (`409`)
+- a manual invoice takes `lines` (`description`, `quantity`, `unitAmount` without VAT, `vatRate` in basis points), or `amountDue` when the company did not choose a VAT regime
+- an issued invoice never changes. `void` creates a full credit note, and is refused once something was paid (`409`): use a credit note, then a refund
+- `amountDue` is the total with VAT. The balance is `amountDue - amountCredited - amountPaid`; when negative, that money is to give back
+- a credit note without `lines` nor `amount` is for all that is left. A refund cannot exceed what was paid in excess
+- `remainingAfter`, on payments, credit notes and refunds, is the balance that the caller expects afterwards, 0 by default. Absent and wrong: `400`. Sent and wrong: `409`, because something changed in the meantime. The same request sent twice is therefore recorded once
 - write operations are ADMIN-only
 
 ## Payments
@@ -241,6 +252,7 @@ Rules:
 GET  /payments
 GET  /payments/:id
 POST /payments
+PATCH /payments/:id/cancel
 ```
 
 List filters:
@@ -261,7 +273,9 @@ Rules:
 
 - payment currency must match invoice currency
 - `paidAt` cannot be in the future
-- successful payment marks the linked invoice as `PAID`
+- the amount may differ from the balance when `remainingAfter` says so: partial payment, or overpayment
+- an invoice is `PAID` once nothing is left to pay
+- a canceled payment stays in the history with its reason, and its invoice is due again
 - failed payment is recorded without paying the invoice
 - provider fields are metadata only
 - create is ADMIN-only

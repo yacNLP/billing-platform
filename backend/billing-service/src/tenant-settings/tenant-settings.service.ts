@@ -162,9 +162,15 @@ function assertLegalIdentity(settings: TenantSettings): void {
     return;
   }
 
-  const missing = (
-    ['siren', 'addressLine1', 'postalCode', 'city', 'country'] as const
-  ).filter((field) => !settings[field]?.trim());
+  const missing = Object.entries({
+    SIREN: settings.siren,
+    address: settings.addressLine1,
+    'postal code': settings.postalCode,
+    city: settings.city,
+    country: settings.country,
+  })
+    .filter(([, value]) => !value?.trim())
+    .map(([label]) => label);
 
   if (missing.length > 0) {
     throw new BadRequestException(
@@ -177,7 +183,7 @@ function assertLegalIdentity(settings: TenantSettings): void {
     !isVatNumber((settings.vatNumber ?? '').replace(/[\s.-]/g, ''))
   ) {
     throw new BadRequestException(
-      'A valid vatNumber is needed to bill the VAT, like FR40303265045',
+      'A valid VAT number is needed to bill the VAT, like FR40303265045',
     );
   }
 }

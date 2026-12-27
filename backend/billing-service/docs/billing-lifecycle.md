@@ -78,7 +78,8 @@ Rules:
 - an invoice belongs to a customer and subscription
 - an invoice has a period start/end
 - overlapping invoices for the same subscription are rejected
-- the system must not create duplicate invoices for the same subscription period
+- the system must not create duplicate invoices for the same subscription period. Once voided or credited in full, an invoice can be replaced by hand for the same period; the jobs never do it
+- once the company chose a VAT regime, the plan prices are without VAT, and it is added to each invoice. See [invoicing.md](invoicing.md)
 - a period that starts while the service is suspended is not billed, even by hand
 - an invoice is in the currency of its subscription
 - numbers follow each other without a gap in each tenant (`Tenant.lastInvoiceNumber`), whatever happens at the same time
@@ -96,8 +97,10 @@ Payment statuses:
 Rules:
 
 - payment currency must match the invoice currency
-- a successful payment marks the invoice as `PAID`
-- an invoice accepts a single successful payment, even with concurrent requests
+- an invoice can be paid in several times, and is `PAID` once nothing is left to pay
+- two concurrent payments never record the same money twice: each one says what must be left after it
+- a payment recorded by mistake is canceled with a reason, never deleted
+- a payment above the balance leaves money to give back, which the action center shows until a refund is recorded
 - settling the last overdue invoice moves a `PAST_DUE` subscription back to `ACTIVE`, but never resumes a `SUSPENDED` one
 - a failed payment is recorded but does not mark the invoice paid
 - provider fields are metadata only

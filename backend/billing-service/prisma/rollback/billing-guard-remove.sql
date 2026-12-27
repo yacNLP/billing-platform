@@ -4,6 +4,8 @@ BEGIN;
 DROP TRIGGER IF EXISTS billing_guard_note_renewal ON "Subscription";
 DROP TRIGGER IF EXISTS billing_guard_check_subscription ON "Subscription";
 DROP TRIGGER IF EXISTS billing_guard_check_invoice ON "Invoice";
+DROP TRIGGER IF EXISTS billing_guard_check_settlement ON "Invoice";
+DROP FUNCTION IF EXISTS billing_guard_check_settlement();
 DROP FUNCTION IF EXISTS billing_guard_note_renewal();
 DROP FUNCTION IF EXISTS billing_guard_check_subscription();
 DROP FUNCTION IF EXISTS billing_guard_check_invoice();

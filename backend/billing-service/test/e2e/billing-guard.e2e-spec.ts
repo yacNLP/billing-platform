@@ -9,6 +9,7 @@ import {
   periodsStartedBefore,
 } from '../../src/subscriptions/billing-period';
 import { createE2eApp } from '../utils/e2e-app';
+import { chooseVat } from '../utils/e2e-legal';
 import { DAY_MS, TestWorkspace } from '../utils/e2e-billing';
 
 jest.setTimeout(60_000);
@@ -198,6 +199,49 @@ describe('Billing guard e2e', () => {
       prisma.subscription.update({ where: { id }, data: { status: 'ACTIVE' } }),
     ).rejects.toThrow('billing guard');
     expect(await find(id)).toEqual(suspended);
+  });
+
+  it('refuses what a version without the VAT and the credit notes would write', async () => {
+    await chooseVat(workspace);
+    const { id } = await workspace.subscribe(await workspace.plan());
+    const subscription = await find(id);
+    const next = new Date(subscription.currentPeriodEnd.getTime() + DAY_MS);
+
+    await expect(
+      createInvoice(prisma, subscription, subscription.currentPeriodEnd, next),
+    ).rejects.toMatchObject(DUPLICATE_PERIOD);
+
+    const invoice = await prisma.invoice.findFirstOrThrow({
+      where: { subscriptionId: id },
+    });
+    const update = (data: object) =>
+      prisma.invoice.update({ where: { id: invoice.id }, data });
+    await expect(update({ status: 'VOID' })).rejects.toThrow(
+      'void without a credit note',
+    );
+
+    await workspace.admin
+      .post('/payments', {
+        invoiceId: invoice.id,
+        amount: 100,
+        currency: 'EUR',
+        status: 'SUCCESS',
+        paidAt: new Date().toISOString(),
+        remainingAfter: invoice.amountDue - 100,
+      })
+      .expect(201);
+    await expect(
+      update({ status: 'PAID', amountPaid: invoice.amountDue }),
+    ).rejects.toThrow('already partly settled');
+
+    // The current version still settles it, then corrects it.
+    await workspace.admin.patch(`/invoices/${invoice.id}/paid`).expect(200);
+    await workspace.admin
+      .post(`/invoices/${invoice.id}/credit-notes`, {
+        reason: 'Correction',
+        remainingAfter: -invoice.amountDue,
+      })
+      .expect(201);
   });
 
   it('computes the same periods as the application', async () => {

@@ -1,0 +1,75 @@
+# Invoicing, VAT And Credit Notes
+
+What the invoicing does, the tax assumptions behind it, and what a professional still has to validate.
+
+> The rules below were read in public sources, on 2026-12-27. **No accountant or lawyer validated them.** Have the points of [To Validate](#to-validate-before-real-use) checked before a real company bills with RevenueOps.
+
+## Choosing A VAT Regime
+
+A company starts without a regime: its invoices do not mention the VAT, as before. It chooses one in its settings, once its SIREN and address are there.
+
+| Regime | Effect |
+| --- | --- |
+| `STANDARD` | Needs a VAT number. The prices of the plans become amounts **without** VAT, and the VAT is added to the next invoices |
+| `EXEMPT` | Small business exemption: no VAT, and the mention of article 293 B |
+
+It can be changed, not removed. Invoices already issued do not change.
+
+The customer decides too, with `vatTreatment`: `DOMESTIC` has the VAT of the company, `REVERSE_CHARGE` (needs a VAT number of another EU country) and `OUTSIDE_EU` have none, with the matching mention.
+
+## Computing
+
+- Amounts are integers, in the smallest unit of the currency. Rates are in basis points: 2000 is 20%.
+- The VAT is computed **once for each rate, on the sum of its lines**, rounded half up. Rounding each line would make the total drift.
+- Several partial credit notes are computed by difference with the total credited so far. They always add up to exactly the invoice.
+
+## An Issued Invoice Never Changes
+
+The invoice keeps a copy of the seller, the buyer and the mentions of that day (`snapshot`). PostgreSQL triggers refuse to change it, its lines, its credit notes, and the stored PDF.
+
+- **Wrong invoice**: full credit note, then a new invoice for the same period.
+- **Discount afterwards, or a part not due**: partial credit note.
+- `void` is a full credit note, for an invoice on which nothing was paid.
+
+Credit notes have their own sequence without a gap, and mention the invoice that they correct.
+
+The PDF is made at its first download or email, from the frozen data, then stored in the database with its SHA-256. Invoices older than the snapshot are rendered from the current settings, and are not stored.
+
+## Money
+
+`balance = amountDue - amountCredited - amountPaid`
+
+Positive, it is due. Negative, it is to give back: the action center shows it until a refund is recorded. RevenueOps moves no money: a refund records a transfer made elsewhere. Payments and refunds are canceled with a reason, never deleted.
+
+## Limits
+
+- Fonts cover the Latin, Greek and Cyrillic alphabets, not Chinese nor Arabic.
+- Dates are in UTC, so an invoice issued just after midnight in Paris carries the previous day.
+- Whole quantities only, no discount, no delivery address, one VAT rate for the subscriptions of a company.
+- Sales to consumers, deposits, self-billing and the margin scheme are not covered.
+- A SIREN and the format of a VAT number are checked, not their existence (INSEE, VIES).
+
+## Sources
+
+| Topic | Source |
+| --- | --- |
+| Mentions of an invoice | economie.gouv.fr, "Mentions obligatoires d'une facture" |
+| Continuous numbers, rate for each line, totals for each rate | BOFiP, BOI-TVA-DECLA-30-20-20-10 |
+| Corrective invoices, which refer to the original | BOFiP, BOI-TVA-DECLA-30-20-20-20 and 30; CGI, article 289 I-5 |
+| Electronic invoicing | impots.gouv.fr: every company receives since 2026-09-01, small and medium ones issue by 2027-09-01 |
+
+## Ready For Electronic Invoicing
+
+The data asked by the reform is stored in fields, not only printed: SIREN of the customer, category of the operation, VAT on debits, address, rate of each line. **RevenueOps does not issue electronic invoices**: a PDF is not one. The format (UBL, CII or Factur-X) and an approved platform remain to do.
+
+## To Validate Before Real Use
+
+With an accountant:
+
+1. Rounding on the total of each rate. No BOFiP rule was found that requires or forbids it.
+2. A separate sequence for the credit notes. No rule was found on this point either.
+3. The French wording of the exemption, the reverse charge, the sales outside the EU, and the late payment penalties.
+4. The VAT on debits: the mention is printed, but the date when the VAT is due is not computed.
+5. The treatment of a payment canceled after a VAT return.
+6. How long the documents are kept, and where. There is no certified archive.
+7. Whether the law on cash register software (`logiciel de caisse`) applies: it targets sales to consumers.

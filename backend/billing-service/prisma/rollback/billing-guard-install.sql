@@ -4,7 +4,10 @@
 --   * bill a free trial, or a period that starts while the service is suspended;
 --   * renew with a wrong period end, which moves a billing day at the end of a
 --     month (31 Oct -> 30 Nov -> 30 Dec instead of 31 Dec);
---   * renew or reactivate a subscription whose service is suspended.
+--   * renew or reactivate a subscription whose service is suspended;
+--   * issue an invoice without the VAT of a company that chose a VAT regime;
+--   * void an invoice without its credit note, or pay one that is partly settled
+--     as if nothing had been.
 --
 -- Everything else, correct renewals included, goes through. The current version
 -- never does any of this, so the guard changes nothing for it and can stay.
@@ -88,6 +91,11 @@ BEGIN
       AND (x."endedAt" IS NULL OR x."endedAt" > NEW."periodStart")
   ) THEN
     reason := 'suspended service';
+  ELSIF NEW."snapshot" IS NULL AND EXISTS (
+    SELECT 1 FROM "TenantSettings" t
+    WHERE t."tenantId" = NEW."tenantId" AND t."vatRegime" IS NOT NULL
+  ) THEN
+    reason := 'VAT missing';
   ELSE
     RETURN NEW;
   END IF;
@@ -131,6 +139,46 @@ BEGIN
 
   RETURN NULL;
 END $$;
+
+-- At the end of the transaction too: a payment comes before or after its invoice.
+CREATE OR REPLACE FUNCTION billing_guard_check_settlement()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  invoice "Invoice";
+  paid bigint;
+BEGIN
+  SELECT * INTO invoice FROM "Invoice" WHERE "id" = NEW."id";
+
+  IF invoice."status" = 'VOID' AND invoice."amountCredited" < invoice."amountDue" THEN
+    RAISE EXCEPTION 'billing guard: invoice % is void without a credit note', NEW."id"
+    USING ERRCODE = 'check_violation';
+  END IF;
+
+  SELECT
+    COALESCE((SELECT sum(p."amount") FROM "Payment" p
+      WHERE p."invoiceId" = NEW."id" AND p."status" = 'SUCCESS' AND p."canceledAt" IS NULL), 0)
+    - COALESCE((SELECT sum(r."amount") FROM "Refund" r
+      WHERE r."invoiceId" = NEW."id" AND r."canceledAt" IS NULL), 0)
+  INTO paid;
+
+  -- Marked as paid by hand, an older version records no payment: only wrong when
+  -- something was already paid or credited.
+  IF invoice."amountPaid" <> paid AND (paid <> 0 OR invoice."amountCredited" > 0) THEN
+    RAISE EXCEPTION 'billing guard: invoice % is already partly settled', NEW."id"
+    USING ERRCODE = 'check_violation';
+  END IF;
+
+  RETURN NULL;
+END $$;
+
+DROP TRIGGER IF EXISTS billing_guard_check_settlement ON "Invoice";
+CREATE CONSTRAINT TRIGGER billing_guard_check_settlement
+AFTER UPDATE ON "Invoice"
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW WHEN (
+  NEW."snapshot" IS NOT NULL
+  AND (OLD."status", OLD."amountPaid") IS DISTINCT FROM (NEW."status", NEW."amountPaid")
+) EXECUTE FUNCTION billing_guard_check_settlement();
 
 DROP TRIGGER IF EXISTS billing_guard_note_renewal ON "Subscription";
 CREATE TRIGGER billing_guard_note_renewal

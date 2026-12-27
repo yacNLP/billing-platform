@@ -172,7 +172,9 @@ Important fields:
 - `subscriptionId`
 - `status`
 - `amountDue`
-- `amountPaid`
+- `amountExclTax`, `amountTax`: empty when the VAT is not specified
+- `amountPaid`, `amountCredited`
+- `snapshot`: the seller, the buyer and the VAT rules on the day of the issue
 - `currency`
 - `periodStart`
 - `periodEnd`
@@ -191,7 +193,8 @@ Statuses:
 Rules:
 
 - invoice numbers are tenant-scoped
-- no duplicate invoice should be created for the same subscription period
+- no duplicate invoice is created for the same subscription period, unless the first one is voided or credited in full
+- the database refuses to change an issued invoice, its lines, its credit notes, and their PDF
 - overlapping invoice periods for a subscription are blocked
 - paid and void invoices are not changed by overdue jobs
 
@@ -218,8 +221,18 @@ Statuses:
 Rules:
 
 - currency must match the invoice currency
-- successful payments mark the invoice as `PAID`
+- successful payments mark the invoice as `PAID` once nothing is left to pay
+- a canceled payment keeps its row, with `canceledAt` and `cancelReason`
 - failed payments are recorded without marking the invoice paid
+
+### InvoiceLine, CreditNote, Refund, StoredDocument
+
+- `InvoiceLine`: what an invoice bills, with its VAT rate
+- `CreditNote`, with its own lines and its own numbers (`CN-<tenant>-000001`): corrects an invoice, in full or in part
+- `Refund`: money given back outside RevenueOps, for what was paid in excess
+- `StoredDocument`: the PDF of an invoice or a credit note, made once, with its SHA-256
+
+See [invoicing.md](invoicing.md).
 
 ## Relationship Overview
 
