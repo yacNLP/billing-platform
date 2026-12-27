@@ -3,6 +3,7 @@ import { AnalyticsModule } from '../analytics/analytics.module';
 import { TenantModule } from '../common/tenant/tenant.module';
 import { EmailModule } from '../email/email.module';
 import { InvoicesModule } from '../invoices/invoices.module';
+import { OnlinePaymentsModule } from '../online-payments/online-payments.module';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 import { AdminJobsController } from './admin-jobs.controller';
 import { BillingJobsService } from './billing-jobs.service';
@@ -17,6 +18,7 @@ import { JobRunsService } from './job-runs.service';
     AnalyticsModule,
     EmailModule,
     InvoicesModule,
+    OnlinePaymentsModule,
     SubscriptionsModule,
   ],
   controllers: [AdminJobsController],

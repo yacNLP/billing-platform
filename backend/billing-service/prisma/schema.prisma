@@ -83,6 +83,7 @@ model Customer {
 
   subscriptions Subscription[]
   invoices      Invoice[]
+  stripeCustomer StripeCustomer?
 
   @@unique([tenantId, email])
   @@index([tenantId])
@@ -241,6 +242,8 @@ model Invoice {
   document       StoredDocument?
   regularizations InvoiceRegularization[]
   emails         EmailMessage[]
+  link           InvoiceLink?
+  onlinePayments OnlinePayment[]
 
   @@unique([tenantId, invoiceNumber])
   // And a partial unique index on (tenantId, subscriptionId, periodStart,
@@ -427,6 +430,10 @@ model Refund {
   refundedAt   DateTime
   canceledAt   DateTime?
   cancelReason String?   @db.Text
+  // Null when the money was given back outside RevenueOps.
+  onlineStatus   OnlineRefundStatus?
+  stripeRefundId String?  @unique
+  dispute        PaymentDispute?
 
   createdAt    DateTime  @default(now())
 
@@ -477,6 +484,8 @@ model Payment {
   canceledAt        DateTime?
   cancelReason      String?       @db.Text
   refunds           Refund[]
+  onlinePayment     OnlinePayment?
+  disputes          PaymentDispute[]
 
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
@@ -517,6 +526,11 @@ model Tenant {
   refunds         Refund[]
   documents       StoredDocument[]
   jobRuns         JobRun[]
+  stripeAccount   StripeAccount?
+  stripeCustomers StripeCustomer[]
+  invoiceLinks    InvoiceLink[]
+  onlinePayments  OnlinePayment[]
+  disputes        PaymentDispute[]
 }
 
 /// The MRR on a day, by currency: it cannot be computed afterwards.
@@ -811,4 +825,170 @@ model JobRun {
 model JobSchedule {
   name       String   @id @db.VarChar(60)
   lastSlotAt DateTime
+}
+
+/// The Stripe account of a company, which receives the money directly.
+model StripeAccount {
+  id                 Int       @id @default(autoincrement())
+
+  tenantId           Int       @unique
+  tenant             Tenant    @relation(fields: [tenantId], references: [id])
+
+  stripeAccountId    String    @unique
+  isLive             Boolean
+  // What Stripe last said. Customers can pay only with chargesEnabled.
+  chargesEnabled     Boolean   @default(false)
+  payoutsEnabled     Boolean   @default(false)
+  detailsSubmitted   Boolean   @default(false)
+  // Set by an admin, or when the company removed RevenueOps in Stripe.
+  disconnectedAt     DateTime?
+
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}
+
+/// A customer in the Stripe account of their company, and the payment method
+/// that they allowed to charge automatically.
+model StripeCustomer {
+  id                 Int       @id @default(autoincrement())
+
+  tenantId           Int
+  tenant             Tenant    @relation(fields: [tenantId], references: [id])
+
+  customerId         Int       @unique
+  customer           Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  stripeAccountId    String
+  stripeCustomerId   String
+  paymentMethodId    String?
+  // "card" or "sepa_debit", and what the customer recognizes: "visa 4242".
+  paymentMethodType  String?
+  paymentMethodLabel String?
+  // When the customer agreed. Null: nothing is charged automatically.
+  autoPaySince       DateTime?
+
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([tenantId])
+}
+
+/// The secret address where the customer sees and pays an invoice.
+model InvoiceLink {
+  id        Int      @id @default(autoincrement())
+
+  tenantId  Int
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+
+  invoiceId Int      @unique
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  token     String   @unique
+  createdAt DateTime @default(now())
+
+  @@index([tenantId])
+}
+
+enum OnlinePaymentStatus {
+  // Waiting for the customer.
+  OPEN
+  // Accepted, the money is not there yet: several days for a direct debit.
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  CANCELED
+}
+
+enum OnlinePaymentOrigin {
+  PAGE
+  AUTOMATIC
+}
+
+enum OnlineRefundStatus {
+  PENDING
+  SUCCEEDED
+}
+
+/// One attempt to collect an invoice with Stripe. The Payment exists only once
+/// the money is received, or once an attempt failed for good.
+model OnlinePayment {
+  id                Int                 @id @default(autoincrement())
+  // Sent to Stripe, to ask again without collecting twice.
+  reference         String              @unique @default(uuid())
+
+  tenantId          Int
+  tenant            Tenant              @relation(fields: [tenantId], references: [id])
+
+  invoiceId         Int
+  invoice           Invoice             @relation(fields: [invoiceId], references: [id])
+
+  paymentId         Int?                @unique
+  payment           Payment?            @relation(fields: [paymentId], references: [id])
+
+  origin            OnlinePaymentOrigin
+  status            OnlinePaymentStatus @default(OPEN)
+  amount            Int
+  currency          String              @db.VarChar(3)
+  // The customer agreed to be charged automatically from now on.
+  savesMethod       Boolean             @default(false)
+
+  stripeAccountId   String
+  checkoutSessionId String?             @unique
+  expiresAt         DateTime?
+  paymentIntentId   String?             @unique
+  paymentMethodType String?
+  failureCode       String?
+  failureMessage    String?             @db.Text
+  // What Stripe kept, once known.
+  feeAmount         Int?
+
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  // And a partial unique index on invoiceId for the attempts that are open or
+  // processing: an invoice is never collected twice at the same time.
+  @@index([tenantId, status])
+  @@index([invoiceId])
+}
+
+/// A payment contested by the customer with their bank.
+model PaymentDispute {
+  id              Int       @id @default(autoincrement())
+
+  tenantId        Int
+  tenant          Tenant    @relation(fields: [tenantId], references: [id])
+
+  paymentId       Int
+  payment         Payment   @relation(fields: [paymentId], references: [id])
+
+  stripeDisputeId String    @unique
+  amount          Int
+  currency        String    @db.VarChar(3)
+  reason          String
+  // As Stripe names it: needs_response, under_review, won, lost...
+  status          String
+  respondBy       DateTime?
+  // The money taken back, once the dispute is lost.
+  refundId        Int?      @unique
+  refund          Refund?   @relation(fields: [refundId], references: [id])
+
+  openedAt        DateTime
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([tenantId, status])
+  @@index([paymentId])
+}
+
+/// Each event received from Stripe, which sends some of them several times. The
+/// content is not kept: the current state is read from Stripe.
+model StripeEvent {
+  id              String    @id
+  stripeAccountId String?
+  type            String
+  attempts        Int       @default(1)
+  processedAt     DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([createdAt])
 }

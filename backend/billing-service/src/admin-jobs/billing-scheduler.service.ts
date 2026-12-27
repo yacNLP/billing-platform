@@ -100,6 +100,12 @@ export class BillingSchedulerService
         },
       });
 
+      await tx.stripeEvent.deleteMany({
+        where: {
+          createdAt: { lt: new Date(now.getTime() - JOURNAL_DAYS * DAY_MS) },
+        },
+      });
+
       return this.queueForAllTenants(tx, now);
     });
   }

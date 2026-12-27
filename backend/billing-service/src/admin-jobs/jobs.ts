@@ -1,11 +1,13 @@
 /**
- * In execution order. Debts are evaluated first, so that statuses are up to
+ * In execution order. The due invoices are charged first, so that one paid
+ * today is never late. Debts are evaluated first, so that statuses are up to
  * date. The current periods are billed before a subscription ends or moves to
  * the next one, and ended subscriptions expire before the renewals. A late
  * payment does not stop billing: only a suspension confirmed by an admin does.
  * The emails and the figures of the day come once everything is billed.
  */
 export const BILLING_JOBS = [
+  'collect-payments',
   'mark-overdue-invoices',
   'update-past-due-subscriptions',
   'generate-due-invoices',

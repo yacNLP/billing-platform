@@ -30,6 +30,7 @@ import { CancelMoneyDto } from './dto/cancel-money.dto';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { paymentFilter } from './payment-filter';
 import { PaymentsQueryDto } from './dto/payments-query.dto';
+import { OpenCheckoutsService } from '../stripe/open-checkouts.service';
 import { recordPayment } from './record-payment';
 
 const PAYMENT_LINKS = {
@@ -56,6 +57,7 @@ export class PaymentsService {
     private readonly tenantContext: TenantContext,
     private readonly auditLogs: AuditLogsService,
     private readonly subscriptionRecovery: SubscriptionRecoveryService,
+    private readonly openCheckouts: OpenCheckoutsService,
   ) {}
 
   async create(dto: CreatePaymentDto): Promise<Payment> {
@@ -118,6 +120,7 @@ export class PaymentsService {
     );
 
     if (payment.status === PaymentStatus.SUCCESS) {
+      await this.openCheckouts.closeFor(tenantId, invoice.id);
       await this.subscriptionRecovery.recoverIfSettled(invoice.subscriptionId);
     }
 
@@ -135,6 +138,16 @@ export class PaymentsService {
     return this.prisma.$transaction(async (tx) => {
       const { invoiceId } = await this.findOne(id, tx);
       const invoice = await lockInvoice(tx, tenantId, invoiceId);
+      const online = await tx.onlinePayment.count({
+        where: { tenantId, paymentId: id },
+      });
+
+      if (online > 0) {
+        throw new ConflictException(
+          'A payment made online cannot be canceled: refund it',
+        );
+      }
+
       const { count } = await tx.payment.updateMany({
         where: {
           id,

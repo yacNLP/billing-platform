@@ -16,6 +16,7 @@ export type EmailKind =
   | 'security_notice'
   | 'invoice'
   | 'invoice_reminder'
+  | 'payment_failure'
   | 'job_failure';
 
 export type OutgoingEmail = {

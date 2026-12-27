@@ -10,6 +10,7 @@ export function validateRuntimeEnv(): void {
   const emailMode = getEmailMode();
   getBillingJobsCron();
   getTrustedProxyHops();
+  getStripeConfig();
 
   if (process.env.NODE_ENV !== 'production') {
     return;
@@ -60,9 +61,7 @@ export function getFrontendUrl(): string {
 
 /** Cron expression of the billing jobs, or null when scheduling is disabled. */
 export function getBillingJobsCron(): string | null {
-  const enabled = process.env.BILLING_JOBS_ENABLED?.trim().toLowerCase() ?? '';
-
-  if (!TRUE_VALUES.includes(enabled)) {
+  if (!isTrue(process.env.BILLING_JOBS_ENABLED)) {
     return null;
   }
 
@@ -74,6 +73,49 @@ export function getBillingJobsCron(): string | null {
   }
 
   return expression;
+}
+
+export type StripeConfig = {
+  secretKey: string;
+  webhookSecret: string;
+  isLive: boolean;
+  /** Another server than Stripe, for the tests only. */
+  apiUrl?: URL;
+};
+
+/** Null when the online payments are off. */
+export function getStripeConfig(): StripeConfig | null {
+  const secretKey = process.env.STRIPE_SECRET_KEY?.trim();
+
+  if (!secretKey) {
+    return null;
+  }
+
+  const mode = /^(?:sk|rk)_(test|live)_/.exec(secretKey)?.[1];
+
+  if (!mode) {
+    throw new Error('STRIPE_SECRET_KEY must be a secret key of Stripe.');
+  }
+
+  // Real money needs a second, explicit decision.
+  if (mode === 'live' && !isTrue(process.env.STRIPE_LIVE_MODE_ENABLED)) {
+    throw new Error(
+      'A live STRIPE_SECRET_KEY needs STRIPE_LIVE_MODE_ENABLED=true.',
+    );
+  }
+
+  const apiUrl = process.env.STRIPE_API_URL?.trim();
+
+  if (apiUrl && (process.env.NODE_ENV === 'production' || mode === 'live')) {
+    throw new Error('STRIPE_API_URL is for development only.');
+  }
+
+  return {
+    secretKey,
+    webhookSecret: requireEnv('STRIPE_WEBHOOK_SECRET'),
+    isLive: mode === 'live',
+    apiUrl: apiUrl ? new URL(apiUrl) : undefined,
+  };
 }
 
 /**
@@ -102,6 +144,10 @@ export function getCorsOrigins(): string[] {
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
+}
+
+function isTrue(value: string | undefined): boolean {
+  return TRUE_VALUES.includes(value?.trim().toLowerCase() ?? '');
 }
 
 function requireEnv(name: string): string {

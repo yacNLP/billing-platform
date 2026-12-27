@@ -11,6 +11,8 @@ import { TenantModule } from 'src/common/tenant/tenant.module';
 import { TenantSettingsModule } from 'src/tenant-settings/tenant-settings.module';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 import { InvoiceEmailService } from './invoice-email.service';
+import { InvoiceLinksService } from './invoice-links.service';
+import { StripeClientModule } from '../stripe/stripe-client.module';
 import { InvoicePdfService } from './invoice-pdf.service';
 
 @Module({
@@ -21,6 +23,7 @@ import { InvoicePdfService } from './invoice-pdf.service';
     EmailModule,
     SubscriptionsModule,
     PaymentsModule,
+    StripeClientModule,
   ],
   controllers: [InvoicesController],
   providers: [
@@ -29,8 +32,15 @@ import { InvoicePdfService } from './invoice-pdf.service';
     CreditNotesService,
     InvoicePdfService,
     InvoiceEmailService,
+    InvoiceLinksService,
     InvoiceRegularizationService,
   ],
-  exports: [InvoicesService, AutomaticEmailsService, InvoicePdfService],
+  exports: [
+    InvoicesService,
+    AutomaticEmailsService,
+    InvoiceEmailService,
+    InvoiceLinksService,
+    InvoicePdfService,
+  ],
 })
 export class InvoicesModule {}

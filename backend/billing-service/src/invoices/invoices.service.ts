@@ -22,6 +22,7 @@ import type { JobSummary } from '../admin-jobs/job-summary.type';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
+import { OpenCheckoutsService } from '../stripe/open-checkouts.service';
 import { SubscriptionRecoveryService } from '../subscriptions/subscription-recovery.service';
 import { InvoiceRegularizationService } from './invoice-regularization.service';
 import { recordPayment } from '../payments/record-payment';
@@ -52,6 +53,16 @@ const INVOICE_LINKS = {
   },
 } satisfies Prisma.InvoiceInclude;
 
+export const ONLINE_PAYMENT_SUMMARY = {
+  origin: true,
+  status: true,
+  amount: true,
+  currency: true,
+  paymentMethodType: true,
+  feeAmount: true,
+  createdAt: true,
+} satisfies Prisma.OnlinePaymentSelect;
+
 /** What happened to the amount of an invoice since its issue. */
 const INVOICE_DETAILS = {
   ...INVOICE_LINKS,
@@ -61,8 +72,18 @@ const INVOICE_DETAILS = {
     omit: { snapshot: true },
     include: { lines: { orderBy: { position: 'asc' } } },
   },
-  payments: { orderBy: { id: 'asc' } },
+  payments: {
+    orderBy: { id: 'asc' },
+    include: {
+      onlinePayment: { select: ONLINE_PAYMENT_SUMMARY },
+      disputes: { orderBy: { id: 'asc' } },
+    },
+  },
   refunds: { orderBy: { id: 'asc' } },
+  onlinePayments: {
+    where: { status: { in: ['OPEN', 'PROCESSING'] } },
+    select: ONLINE_PAYMENT_SUMMARY,
+  },
 } satisfies Prisma.InvoiceInclude;
 
 export type InvoiceView = Prisma.InvoiceGetPayload<{
@@ -92,6 +113,7 @@ export class InvoicesService {
     private readonly subscriptionRecovery: SubscriptionRecoveryService,
     private readonly regularization: InvoiceRegularizationService,
     private readonly creditNotes: CreditNotesService,
+    private readonly openCheckouts: OpenCheckoutsService,
   ) {}
 
   async create(dto: CreateInvoiceDto): Promise<Invoice> {
@@ -336,6 +358,7 @@ export class InvoicesService {
       return updated;
     });
 
+    await this.openCheckouts.closeFor(tenantId, id);
     await this.subscriptionRecovery.recoverIfSettled(updated.subscriptionId);
 
     return updated;
@@ -345,7 +368,7 @@ export class InvoicesService {
   async markAsVoid(id: number): Promise<Invoice> {
     const tenantId = this.tenantContext.getTenantId();
 
-    return this.prisma.$transaction(async (tx) => {
+    const voided = await this.prisma.$transaction(async (tx) => {
       const invoice = await lockInvoice(tx, tenantId, id);
 
       if (invoice.status !== InvoiceStatus.ISSUED) {
@@ -357,6 +380,9 @@ export class InvoicesService {
 
       return this.findInvoiceOrThrow(id, tenantId, tx);
     });
+    await this.openCheckouts.closeFor(tenantId, id);
+
+    return voided;
   }
 
   /** The decision of an admin on an invoice issued for a suspended period. */
@@ -463,6 +489,8 @@ export class InvoicesService {
         dueAt: {
           lt: now,
         },
+        // A direct debit takes several days: the customer did pay.
+        onlinePayments: { none: { status: 'PROCESSING' } },
       },
       data: {
         status: InvoiceStatus.OVERDUE,

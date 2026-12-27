@@ -139,6 +139,8 @@ export class AutomaticEmailsService {
       tenantId,
       status: { in: [InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE] },
       regularizations: { none: { resolvedAt: null } },
+      // Nor one whose payment is on its way.
+      onlinePayments: { none: { status: 'PROCESSING' } },
     } satisfies Prisma.InvoiceWhereInput;
   }
 }

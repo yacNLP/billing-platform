@@ -5,6 +5,7 @@ import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { AutomaticEmailsService } from '../invoices/automatic-emails.service';
 import { InvoicesService } from '../invoices/invoices.service';
+import { AutomaticCollectionService } from '../online-payments/automatic-collection.service';
 import { SubscriptionBillingService } from '../subscriptions/subscription-billing.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import type { JobSummary } from './job-summary.type';
@@ -18,6 +19,7 @@ export class BillingJobsService {
     private readonly subscriptionsService: SubscriptionsService,
     private readonly subscriptionBilling: SubscriptionBillingService,
     private readonly automaticEmails: AutomaticEmailsService,
+    private readonly automaticCollection: AutomaticCollectionService,
     private readonly mrrSnapshots: MrrSnapshotsService,
     private readonly auditLogs: AuditLogsService,
   ) {}
@@ -53,6 +55,8 @@ export class BillingJobsService {
     { catchUpConfirmation }: JobOptions,
   ): Promise<JobSummary> {
     switch (job) {
+      case 'collect-payments':
+        return this.automaticCollection.run();
       case 'mark-overdue-invoices':
         return this.invoicesService.runMarkOverdueInvoicesJob();
       case 'update-past-due-subscriptions':

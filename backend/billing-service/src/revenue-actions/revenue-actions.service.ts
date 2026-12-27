@@ -63,6 +63,11 @@ export class RevenueActionsService {
         build: () => this.buildOverdueInvoiceActions(tenantId),
       },
       {
+        types: [RevenueActionType.PAYMENT_DISPUTE],
+        severity: RevenueActionSeverity.HIGH,
+        build: () => this.buildDisputeActions(tenantId),
+      },
+      {
         types: [RevenueActionType.INVOICE_REGULARIZATION],
         severity: RevenueActionSeverity.HIGH,
         build: () => this.buildRegularizationActions(tenantId),
@@ -173,6 +178,44 @@ export class RevenueActionsService {
         dueAt: invoice.dueAt.toISOString(),
       },
     }));
+  }
+
+  /** The bank decides against the company when it does not answer in time. */
+  private async buildDisputeActions(
+    tenantId: number,
+  ): Promise<RevenueActionResponseDto[]> {
+    const disputes = await this.prisma.paymentDispute.findMany({
+      where: {
+        tenantId,
+        status: { in: ['needs_response', 'warning_needs_response'] },
+      },
+      orderBy: [{ respondBy: 'asc' }, { id: 'asc' }],
+      include: {
+        payment: {
+          select: { invoice: { select: { id: true, invoiceNumber: true } } },
+        },
+      },
+    });
+
+    return disputes.map(
+      ({ payment: { invoice }, ...dispute }): RevenueActionResponseDto => ({
+        key: `payment-dispute:${dispute.id}`,
+        severity: RevenueActionSeverity.HIGH,
+        type: RevenueActionType.PAYMENT_DISPUTE,
+        title: `Contested payment of ${invoice.invoiceNumber}`,
+        description: `The customer contests a payment of ${invoice.invoiceNumber} with their bank.`,
+        entityType: 'invoice',
+        entityId: invoice.id,
+        amount: dispute.amount,
+        currency: dispute.currency,
+        suggestedAction: 'Answer in Stripe with your evidence',
+        createdFromRule: 'payment-dispute',
+        metadata: {
+          reason: dispute.reason,
+          respondBy: dispute.respondBy?.toISOString() ?? null,
+        },
+      }),
+    );
   }
 
   /** One action per subscription: the most useful one for its situation. */

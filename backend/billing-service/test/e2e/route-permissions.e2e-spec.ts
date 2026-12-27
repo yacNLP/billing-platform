@@ -42,6 +42,13 @@ const PUBLIC_ROUTES = [
   'POST /auth/verify-email',
   'POST /auth/invitations/preview',
   'POST /auth/invitations/accept',
+  // With the secret token of the invoice in the body.
+  'POST /public/invoice',
+  'POST /public/invoice/pdf',
+  'POST /public/invoice/checkout',
+  'POST /public/invoice/stop-auto-pay',
+  // With the signature of Stripe.
+  'POST /stripe/webhook',
 ];
 
 function findRoutes(app: INestApplication): Route[] {
@@ -188,6 +195,11 @@ describe('Route permissions e2e', () => {
       'POST /invoices/:id/refunds': {
         amount: 1,
         refundedAt: effectiveAt,
+        reason: 'Reason',
+      },
+      'POST /invoices/:id/online-refunds': {
+        amount: 1,
+        paymentId: 1,
         reason: 'Reason',
       },
       'PATCH /invoices/:id/refunds/:refundId/cancel': { reason: 'Reason' },

@@ -7,6 +7,7 @@ import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { isPasswordValid } from '../auth/password';
+import { OpenCheckoutsService } from '../stripe/open-checkouts.service';
 import { SessionsService } from '../auth/sessions.service';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
@@ -20,6 +21,7 @@ export class WorkspaceService {
     private readonly tenantContext: TenantContext,
     private readonly auditLogs: AuditLogsService,
     private readonly sessions: SessionsService,
+    private readonly openCheckouts: OpenCheckoutsService,
   ) {}
 
   /**
@@ -70,5 +72,6 @@ export class WorkspaceService {
         },
       ]);
     });
+    await this.openCheckouts.closeAll(tenantId);
   }
 }

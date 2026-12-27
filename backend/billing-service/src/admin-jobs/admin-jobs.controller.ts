@@ -25,6 +25,11 @@ export class AdminJobsController {
     private readonly subscriptionBilling: SubscriptionBillingService,
   ) {}
 
+  @Post('collect-payments')
+  collectPayments() {
+    return this.jobRuns.run('collect-payments');
+  }
+
   @Post('mark-overdue-invoices')
   markOverdueInvoices() {
     return this.jobRuns.run('mark-overdue-invoices');

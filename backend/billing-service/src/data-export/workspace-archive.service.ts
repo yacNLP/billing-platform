@@ -157,6 +157,11 @@ export class WorkspaceArchiveService {
       ),
       payments: read((args) => prisma.payment.findMany(args)),
       refunds: read((args) => prisma.refund.findMany(args)),
+      'online-payments': read((args) => prisma.onlinePayment.findMany(args)),
+      disputes: read((args) => prisma.paymentDispute.findMany(args)),
+      'automatic-payments': read((args) =>
+        prisma.stripeCustomer.findMany(args),
+      ),
       'mrr-history': read((args) => prisma.mrrSnapshot.findMany(args)),
       emails: read((args) =>
         prisma.emailMessage.findMany({

@@ -5,10 +5,9 @@ import {
   OnApplicationBootstrap,
   OnApplicationShutdown,
 } from '@nestjs/common';
-import { ContextIdFactory, ModuleRef } from '@nestjs/core';
 import { JobRun, Prisma } from '@prisma/client';
 import { errorMessage } from '../common/error.util';
-import { SYSTEM_ACTOR } from '../common/tenant/tenant.context';
+import { TenantWork } from '../common/tenant/tenant-work';
 import { reportError } from '../monitoring/error-reporting';
 import { PrismaService } from '../prisma.service';
 import { BillingJobsService } from './billing-jobs.service';
@@ -45,7 +44,7 @@ export class JobRunnerService
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly moduleRef: ModuleRef,
+    private readonly tenantWork: TenantWork,
     private readonly notifier: JobFailureNotifier,
   ) {}
 
@@ -195,7 +194,11 @@ export class JobRunnerService
     }, LEASE_MS / 4);
 
     try {
-      const billingJobs = await this.resolveFor(run);
+      const billingJobs = await this.tenantWork.resolve(
+        BillingJobsService,
+        run.tenantId,
+        run.requestedByUserId ?? undefined,
+      );
       const summary = await billingJobs.run(
         run.job as BillingJob,
         run.trigger === 'MANUAL' ? 'manual' : 'schedule',
@@ -211,25 +214,6 @@ export class JobRunnerService
     } finally {
       clearInterval(heartbeat);
     }
-  }
-
-  /**
-   * The billing services are request-scoped and read their tenant from the
-   * request, so each run gets its own context and its own instances.
-   */
-  private async resolveFor(run: JobRun): Promise<BillingJobsService> {
-    const contextId = ContextIdFactory.create();
-    this.moduleRef.registerRequestByContextId(
-      {
-        tenantId: run.tenantId,
-        ...(run.requestedByUserId === null
-          ? { actor: SYSTEM_ACTOR }
-          : { user: { id: run.requestedByUserId, tenantId: run.tenantId } }),
-      },
-      contextId,
-    );
-
-    return this.moduleRef.resolve(BillingJobsService, contextId);
   }
 
   private async fail(run: JobRun, error: unknown): Promise<void> {

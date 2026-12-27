@@ -30,7 +30,10 @@ export class RefundsService {
     private readonly auditLogs: AuditLogsService,
   ) {}
 
-  async create(invoiceId: number, dto: CreateRefundDto): Promise<Refund> {
+  async create(
+    invoiceId: number,
+    dto: CreateRefundDto & Pick<Partial<Refund>, 'onlineStatus'>,
+  ): Promise<Refund> {
     const tenantId = this.tenantContext.getTenantId();
 
     return this.prisma.$transaction(async (tx) => {
@@ -61,6 +64,7 @@ export class RefundsService {
           currency: invoice.currency,
           reason: dto.reason,
           reference: dto.reference,
+          onlineStatus: dto.onlineStatus,
           refundedAt,
         },
       });
@@ -85,13 +89,19 @@ export class RefundsService {
       const invoice = await lockInvoice(tx, tenantId, invoiceId);
       const canceledAt = new Date();
       const { count } = await tx.refund.updateMany({
-        where: { id: refundId, tenantId, invoiceId, canceledAt: null },
+        where: {
+          id: refundId,
+          tenantId,
+          invoiceId,
+          canceledAt: null,
+          onlineStatus: null,
+        },
         data: { canceledAt, cancelReason: reason },
       });
 
       if (count === 0) {
         throw new ConflictException(
-          'This invoice has no such refund, or it is already canceled',
+          'This invoice has no such refund, it was made online, or it is already canceled',
         );
       }
 

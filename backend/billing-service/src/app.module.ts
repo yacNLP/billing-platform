@@ -11,6 +11,7 @@ import { PrismaModule } from './prisma.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { InvoicesModule } from './invoices/invoices.module';
 import { PaymentsModule } from './payments/payments.module';
+import { OnlinePaymentsModule } from './online-payments/online-payments.module';
 import { AdminJobsModule } from './admin-jobs/admin-jobs.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AuditLogsModule } from './audit-logs/audit-logs.module';
@@ -40,6 +41,7 @@ import { RolesGuard } from './auth/roles.guard';
     SubscriptionsModule,
     InvoicesModule,
     PaymentsModule,
+    OnlinePaymentsModule,
     AdminJobsModule,
     AnalyticsModule,
     AuditLogsModule,

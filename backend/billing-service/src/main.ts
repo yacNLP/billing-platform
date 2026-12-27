@@ -16,6 +16,8 @@ async function bootstrap() {
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     // One JSON object per line, that a log service can filter.
+    // The signature of the events of Stripe is on the exact bytes received.
+    rawBody: true,
     logger: new ConsoleLogger({ json: process.env.NODE_ENV === 'production' }),
   });
 

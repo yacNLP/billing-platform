@@ -11,6 +11,7 @@ import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { remainingAmount } from '../invoices/invoice-settlement';
 import { PrismaService } from '../prisma.service';
+import { StripeCustomersService } from '../stripe/stripe-customers.service';
 import { LIVE_STATUSES } from '../subscriptions/live-statuses';
 
 const ERASED = 'anonymized';
@@ -22,6 +23,7 @@ export class CustomerPrivacyService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContext,
     private readonly auditLogs: AuditLogsService,
+    private readonly stripeCustomers: StripeCustomersService,
   ) {}
 
   /** All that is known about a customer, to hand over to them. */
@@ -30,6 +32,14 @@ export class CustomerPrivacyService {
     const customer = await this.prisma.customer.findFirst({
       where: { id, tenantId },
       include: {
+        stripeCustomer: {
+          select: {
+            stripeCustomerId: true,
+            paymentMethodType: true,
+            paymentMethodLabel: true,
+            autoPaySince: true,
+          },
+        },
         subscriptions: {
           orderBy: { id: 'asc' },
           include: { plan: { select: { code: true, name: true } } },
@@ -39,7 +49,7 @@ export class CustomerPrivacyService {
           include: {
             lines: true,
             creditNotes: { include: { lines: true } },
-            payments: true,
+            payments: { include: { disputes: true } },
             refunds: true,
             emails: {
               select: {
@@ -76,7 +86,7 @@ export class CustomerPrivacyService {
   async anonymize(id: number, confirmedEmail: string): Promise<Customer> {
     const tenantId = this.tenantContext.getTenantId();
 
-    return this.prisma.$transaction(async (tx) => {
+    const erased = await this.prisma.$transaction(async (tx) => {
       await lockTenant(tx, tenantId);
       const customer = await tx.customer.findFirst({ where: { id, tenantId } });
 
@@ -122,6 +132,10 @@ export class CustomerPrivacyService {
 
       return anonymized;
     });
+    // When Stripe does not answer, the next job does it.
+    await this.stripeCustomers.eraseAnonymized(tenantId);
+
+    return erased;
   }
 
   private async assertNothingInProgress(
@@ -171,6 +185,9 @@ export class CustomerPrivacyService {
           SELECT "id" FROM "Invoice" WHERE "customerId" = ${customerId}
         )
         AND "metadata" IS NOT NULL`;
+    await tx.invoiceLink.deleteMany({
+      where: { tenantId, invoice: { customerId } },
+    });
     const emails = { tenantId, invoice: { customerId } };
     await tx.emailMessage.updateMany({
       where: { ...emails, status: 'PENDING' },

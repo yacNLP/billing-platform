@@ -15,6 +15,7 @@ import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { TenantContext } from '../common/tenant/tenant.context';
 import { PrismaService } from '../prisma.service';
+import { OpenCheckoutsService } from '../stripe/open-checkouts.service';
 import { SubscriptionRecoveryService } from '../subscriptions/subscription-recovery.service';
 import { nextCreditNoteNumber } from './credit-note-number';
 import {
@@ -54,6 +55,7 @@ export class CreditNotesService {
     private readonly auditLogs: AuditLogsService,
     private readonly regularization: InvoiceRegularizationService,
     private readonly subscriptionRecovery: SubscriptionRecoveryService,
+    private readonly openCheckouts: OpenCheckoutsService,
   ) {}
 
   async preview(
@@ -98,6 +100,7 @@ export class CreditNotesService {
       },
     );
 
+    await this.openCheckouts.closeFor(tenantId, invoiceId);
     await this.subscriptionRecovery.recoverIfSettled(subscriptionId);
 
     return creditNote;
