@@ -91,6 +91,7 @@ export const fr = {
     "Ajoutez des clients depuis un tableau enregistré en CSV.",
   "Add the company": "Ajouter l'entreprise",
   "Added {createdAt}": "Ajouté le {createdAt}",
+  "Additional mentions": "Mentions complémentaires",
   Address: "Adresse",
   address: "l'adresse",
   "Address confirmed": "Adresse confirmée",
@@ -158,6 +159,7 @@ export const fr = {
   Anonymize: "Anonymiser",
   "Anonymize for good": "Anonymiser définitivement",
   "Anonymize this customer": "Anonymiser ce client",
+  "Another color": "Autre couleur",
   "Another subscription of the customer replaced this one. Cancel it, or keep it if the service still runs.":
     "Un autre abonnement du client a remplacé celui-ci. Résiliez-le, ou conservez-le si le service continue.",
   "Answer of the platform: {error}": "Réponse de la plateforme\u00a0: {error}",
@@ -225,6 +227,9 @@ export const fr = {
   "Billing of your subscriptions": "Vos abonnements, facturés",
   "Billing operations": "Facturation",
   "Billing period": "Période facturée",
+  Black: "Noir",
+  Blue: "Bleu",
+  Burgundy: "Bordeaux",
   "Business overview": "Vue d'ensemble",
   "Business-oriented view of recurring revenue, collection risk, and subscription activity.":
     "Revenus récurrents, risques d'impayés et activité des abonnements.",
@@ -321,6 +326,7 @@ export const fr = {
   "Collection position for this invoice.":
     "Ce qui a été payé sur cette facture.",
   "Collection risk": "Risque d'impayés",
+  "Color of the titles": "Couleur des titres",
   "Coming soon.": "Bientôt disponible.",
   "Compact view of the catalog plans currently attached to this product.":
     "Les offres rattachées à ce produit.",
@@ -476,6 +482,7 @@ export const fr = {
     "Part des clients perdus chaque mois, en moyenne",
   "Customers without a SIREN or a full address: {customersToComplete}. Complete them before their next invoice.":
     "Clients sans SIREN ou sans adresse complète\u00a0: {customersToComplete}. Complétez-les avant leur prochaine facture.",
+  "Customize the invoices": "Personnaliser les factures",
   Dashboard: "Tableau de bord",
   "Data exported": "Données exportées",
   "Data processing agreement": "Accord de sous-traitance",
@@ -718,6 +725,10 @@ export const fr = {
   "For a website, an installation or any service outside a subscription. It never counts in the recurring revenue.":
     "Pour un site internet, une installation ou toute prestation hors abonnement. Elle ne compte jamais dans le revenu récurrent.",
   "For each period, without VAT.": "Par période, hors taxes.",
+  "For example a deposit on order. Printed before the late payment terms.":
+    "Par exemple un acompte à la commande. Imprimées avant les pénalités de retard.",
+  "For example an insurance or an approval of your profession. Also printed on the credit notes.":
+    "Par exemple une assurance ou un agrément de votre profession. Imprimées aussi sur les avoirs.",
   "For the customers billed without VAT because they are abroad.":
     "Pour les clients facturés sans TVA parce qu’ils sont à l’étranger.",
   "Forget this change": "Annuler ce changement",
@@ -748,6 +759,7 @@ export const fr = {
   "Good to know before you start": "Bon à savoir avant de commencer",
   Goods: "Des biens",
   "Goods and services": "Des biens et des services",
+  Green: "Vert",
   "Have your accountant check the first export. These entries only cover what RevenueOps knows: they are not the complete accounts of your company, nor its legal FEC.":
     "Faites vérifier le premier export par votre comptable. Ces écritures ne couvrent que ce que RevenueOps connaît\u00a0: ce n’est ni la comptabilité complète de votre entreprise, ni son FEC légal.",
   Hidden: "Masquée",
@@ -967,7 +979,13 @@ export const fr = {
   "Loading the reports...": "Chargement des analyses...",
   "Loading the settings...": "Chargement des paramètres...",
   "Loading...": "Chargement...",
+  Logo: "Logo",
+  "Logo of the company": "Logo de l'entreprise",
+  "Logo removed.": "Logo retiré.",
+  "Logo saved.": "Logo enregistré.",
   Logout: "Se déconnecter",
+  "Look of the invoices": "Apparence des factures",
+  "Look of the invoices saved.": "Apparence des factures enregistrée.",
   "Lost contracts": "Contrats perdus",
   "Lost customers": "Clients perdus",
   LOW: "Basse",
@@ -1075,6 +1093,7 @@ export const fr = {
   "No later period is billed until a resumption is confirmed.":
     "Aucune période suivante n'est facturée tant qu'une reprise n'est pas confirmée.",
   "No line yet": "Aucune ligne",
+  "No logo": "Aucun logo",
   "No longer needed": "N’est plus utile",
   "No number": "Sans numéro",
   "No offer": "Aucune offre",
@@ -1276,6 +1295,7 @@ export const fr = {
   "Payment #{id}": "Paiement n°\u00a0{id}",
   "Payment canceled": "Paiement annulé",
   "Payment canceled.": "Paiement annulé.",
+  "Payment conditions": "Conditions de paiement",
   "Payment contested": "Paiement contesté",
   "Payment created": "Paiement enregistré",
   "Payment created.": "Paiement enregistré.",
@@ -1351,12 +1371,16 @@ export const fr = {
   "Please select a product.": "Choisissez un produit.",
   "Please select a subscription.": "Choisissez un abonnement.",
   "Please select an invoice.": "Choisissez une facture.",
+  "PNG or JPEG, up to 512 KB and 2000 pixels a side. Saved at once, for the next invoices.":
+    "PNG ou JPEG, jusqu'à 512 Ko et 2000 pixels de côté. Enregistré aussitôt, pour les prochaines factures.",
   "Portal opened by the customer": "Espace client ouvert par le client",
   Position: "Position",
   "Postal code": "Code postal",
   "postal code": "le code postal",
   "Prepare an export": "Préparer un export",
   "Preparing the entries...": "Préparation des écritures...",
+  "Preparing...": "Préparation...",
+  "Preview an invoice": "Prévisualiser une facture",
   "Preview consequences": "Voir les conséquences",
   "Preview the PDF": "Prévisualiser le PDF",
   Previous: "Précédent",
@@ -1404,6 +1428,7 @@ export const fr = {
   "Public company identity shown on billing documents.":
     "L'identité affichée sur vos factures.",
   Published: "Publiée",
+  Purple: "Violet",
   "QR code for the app": "QR code pour l'application",
   Quantity: "Quantité",
   "Quantity *": "Quantité *",
@@ -1484,6 +1509,7 @@ export const fr = {
   "Remove the access": "Retirer l’accès",
   "Remove the access to the portal?":
     "Retirer l’accès à l’espace client\u00a0?",
+  "Remove the logo": "Retirer le logo",
   "Renew active and past due subscriptions whose current period has ended. Review what will be billed first, above all for those that missed several periods. Suspended ones are never billed.":
     "Renouvelle les abonnements actifs et impayés dont la période est terminée. Vérifiez d'abord ce qui sera facturé, surtout pour ceux qui ont manqué plusieurs périodes. Les abonnements suspendus ne sont jamais facturés.",
   "Renew due subscriptions": "Renouveler les abonnements",
@@ -1770,6 +1796,7 @@ export const fr = {
   "Taken in charge": "Prise en charge",
   "Tax ID / SIRET": "N°\u00a0fiscal / SIRET",
   "Tax information": "Informations fiscales",
+  Teal: "Bleu-vert",
   Team: "Équipe",
   "Team member": "Membre de l'équipe",
   "Team member created": "Membre ajouté",
@@ -1836,6 +1863,8 @@ export const fr = {
     "La première ligne nomme les colonnes, en français ou en anglais. Seuls le nom et l'e-mail sont obligatoires. Un client dont l'e-mail existe déjà n'est pas modifié.",
   "The first payment is on {date}, at the end of the free trial.":
     "Le premier paiement a lieu le {date}, à la fin de l'essai gratuit.",
+  "The footer, the bank details and the late payment terms are in the settings of the company.":
+    "Le pied de page, les coordonnées bancaires et les pénalités de retard sont dans les paramètres de l'entreprise.",
   "The free trial ends on {date}. Without a subscription, this workspace then becomes read-only.":
     "L'essai gratuit se termine le {date}. Sans abonnement, cet espace passera alors en lecture seule.",
   "The free trial goes on until its end.":
@@ -1860,6 +1889,10 @@ export const fr = {
     "Le dernier paiement de RevenueOps a échoué. Sans paiement, cet espace passera en lecture seule le {date}.",
   "The link may be old, or incomplete.":
     "Le lien est peut-être ancien, ou incomplet.",
+  "The logo, the color and the texts of your next invoices and credit notes. Those already issued never change.":
+    "Le logo, la couleur et les textes de vos prochaines factures et prochains avoirs. Ceux déjà émis ne changent jamais.",
+  "The mandatory mentions are always printed, whatever you write here.":
+    "Les mentions obligatoires sont toujours imprimées, quoi que vous écriviez ici.",
   "The members without it see nothing of this company until they turn it on.":
     "Les membres qui ne l'ont pas ne verront plus rien de cette entreprise tant qu'ils ne l'auront pas activée.",
   "The payment method, the invoices of RevenueOps, a change of offer and the cancellation are on a secure page of Stripe.":
@@ -2171,6 +2204,8 @@ export const fr = {
   "Unable to send the invitation again.":
     "Impossible de renvoyer l'invitation.",
   "Unable to send the invitation.": "Impossible d'envoyer l'invitation.",
+  "Unable to show the preview. Try again.":
+    "Impossible d'afficher l'aperçu. Réessayez.",
   "Unable to sign in with these credentials.":
     "E-mail ou mot de passe incorrect.",
   "Unable to sign out. Check your connection.":

@@ -96,6 +96,18 @@ export class WorkspaceArchiveService {
       );
     }
 
+    const settings = await this.prisma.tenantSettings.findUnique({
+      where: { tenantId },
+      select: { logo: { select: { content: true, contentType: true } } },
+    });
+
+    if (settings?.logo) {
+      const { content, contentType } = settings.logo;
+      add(`logo.${contentType === 'image/png' ? 'png' : 'jpg'}`, () =>
+        once(() => Promise.resolve(Buffer.from(content))),
+      );
+    }
+
     const sentFiles = await this.prisma.eInvoiceFlow.findMany({
       where: { tenantId, kind: 'DOCUMENT', sentAt: { not: null } },
       orderBy: { id: 'asc' },

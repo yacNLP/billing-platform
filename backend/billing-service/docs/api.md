@@ -256,6 +256,22 @@ Rules:
 - `remainingAfter`, on payments, credit notes and refunds, is the balance that the caller expects afterwards, 0 by default. Absent and wrong: `400`. Sent and wrong: `409`, because something changed in the meantime. The same request sent twice is therefore recorded once
 - write operations are ADMIN-only
 
+### Look Of The Documents
+
+```text
+GET    /tenant-settings/document-look
+PUT    /tenant-settings/document-look
+GET    /tenant-settings/document-look/logo
+PUT    /tenant-settings/document-look/logo
+DELETE /tenant-settings/document-look/logo
+POST   /tenant-settings/document-look/preview
+```
+
+- `accentColor` (`#1d4ed8`, `null` for black), `paymentTermsText` (500 characters) and `documentNote` (1000): an absent field does not change
+- the logo is sent as `multipart/form-data`, in the field `file`: PNG or JPEG, 512 KB (`413` above). It is read back by the members of the company only
+- the preview answers a PDF, with the settings and the fields of the body on top of them, in the `locale` of the body. It writes nothing
+- everybody in the company reads, `settings.manage` changes and previews. See [invoicing.md](invoicing.md#look-of-the-documents)
+
 ## Payments
 
 ```text

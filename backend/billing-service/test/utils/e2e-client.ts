@@ -64,6 +64,11 @@ export class E2EClient {
     return req;
   }
 
+  /** Sends a file as the form of a browser does, in the field `file`. */
+  upload(url: string, file: Buffer, filename: string) {
+    return this.withAuth(this.client.put(url)).attach('file', file, filename);
+  }
+
   delete(url: string) {
     return this.withAuth(this.client.delete(url));
   }

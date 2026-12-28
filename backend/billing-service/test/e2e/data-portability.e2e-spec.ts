@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import type { Server } from 'http';
 import request from 'supertest';
@@ -242,6 +244,11 @@ describe('Import, exports and personal data e2e', () => {
       const stranger = await TestWorkspace.create(server);
       await stranger.customer();
 
+      const logo = readFileSync(join(__dirname, '../fixtures/logo.png'));
+      await workspace.admin
+        .upload('/tenant-settings/document-look/logo', logo, 'any-name')
+        .expect(200);
+
       const res = await workspace.admin
         .get('/exports/workspace')
         .buffer(true)
@@ -249,6 +256,7 @@ describe('Import, exports and personal data e2e', () => {
         .expect(200);
       const files = await unzip(res.body as Buffer);
 
+      expect(files.get('logo.png')).toEqual(logo);
       expect([...files.keys()]).toEqual(
         expect.arrayContaining([
           'csv/customers.csv',

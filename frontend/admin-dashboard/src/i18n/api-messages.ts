@@ -184,6 +184,23 @@ const messages: Record<string, string> = {
     "Cette facture est déjà payée",
   "The company does not bill the VAT: no line can have a rate":
     "L'entreprise ne facture pas la TVA\u00a0: aucune ligne ne peut avoir de taux",
+  "Choose a picture to send": "Choisissez une image à envoyer",
+  "The logo must be a PNG or JPEG picture":
+    "Le logo doit être une image PNG ou JPEG",
+  "This picture is damaged or incomplete":
+    "Cette image est endommagée ou incomplète",
+  "Save this PNG with 8 bits per channel and without interlacing, or as a JPEG":
+    "Enregistrez ce PNG avec 8 bits par canal et sans entrelacement, ou en JPEG",
+  "Save this JPEG in RGB or in gray, with 8 bits per channel":
+    "Enregistrez ce JPEG en RVB ou en gris, avec 8 bits par canal",
+  "This picture is stored on its side: save it upright, then send it again":
+    "Cette image est enregistrée couchée\u00a0: redressez-la, enregistrez-la, puis renvoyez-la",
+  "File too large": "Ce fichier est trop lourd",
+  "The company has no logo": "L'entreprise n'a pas de logo",
+  "This color cannot be read on white paper: choose a darker one":
+    "Cette couleur est illisible sur du papier blanc\u00a0: choisissez-en une plus foncée",
+  "accentColor must be like #1d4ed8":
+    "La couleur doit être de la forme #1d4ed8",
   "Choose the lines to credit instead of an amount":
     "Choisissez les lignes de l'avoir plutôt qu'un montant",
   "Code already exists": "Ce code existe déjà",
@@ -375,6 +392,10 @@ const patterns: [RegExp, string][] = [
   [
     /^Draft with id=(\d+) not found$/,
     "Le brouillon n°\u00a0$1 est introuvable",
+  ],
+  [
+    /^Each side of the logo must have between (\d+) and (\d+) pixels$/,
+    "Chaque côté du logo doit avoir entre $1 et $2 pixels",
   ],
   [
     /^(.+) canceled subscription #(\d+)$/,

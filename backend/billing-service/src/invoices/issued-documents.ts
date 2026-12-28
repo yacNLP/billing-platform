@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type { PrintedDocument } from './document-pdf';
+import type { PrintedDocument, PrintedLogo } from './document-pdf';
 import { SAMPLE_PREFIX } from './invoice-number';
 import { DocumentSnapshot, getDocumentContext } from './invoice-snapshot';
 import { creditTotals, totalsOf } from './invoice-tax';
@@ -68,11 +68,27 @@ export async function readInvoice(
       periodLastDay: lastDayOf(invoice),
       currency: invoice.currency,
       snapshot,
+      logo: await readLogo(client, tenantId, snapshot),
       lines,
       totals: totalsOf(lines),
     },
     isFrozen: invoice.snapshot !== null,
   };
+}
+
+async function readLogo(
+  client: Client,
+  tenantId: number,
+  { look }: DocumentSnapshot,
+): Promise<PrintedLogo | null> {
+  if (!look?.logoId) {
+    return null;
+  }
+
+  return client.documentLogo.findUniqueOrThrow({
+    where: { id: look.logoId, tenantId },
+    select: { content: true, width: true, height: true },
+  });
 }
 
 export async function readCreditNote(
@@ -90,6 +106,7 @@ export async function readCreditNote(
   }
 
   const { invoice } = creditNote;
+  const snapshot = creditNote.snapshot as DocumentSnapshot;
   // The tax by rate depends on the credit notes before this one, which share
   // the same rounding.
   const earlier = await client.creditNoteLine.findMany({
@@ -107,7 +124,8 @@ export async function readCreditNote(
       periodStart: invoice.periodStart,
       periodLastDay: lastDayOf(invoice),
       currency: creditNote.currency,
-      snapshot: creditNote.snapshot as DocumentSnapshot,
+      snapshot,
+      logo: await readLogo(client, tenantId, snapshot),
       lines: creditNote.lines.map((line) => ({
         ...line,
         quantity: null,
