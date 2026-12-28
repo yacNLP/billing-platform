@@ -2325,7 +2325,7 @@ export const fr = {
   Value: "Valeur",
   VAT: "TVA",
   "VAT credited": "TVA des avoirs",
-  "VAT number": "numéro de TVA",
+  "VAT number": "N°\u00a0de TVA",
   "VAT on their invoices": "TVA sur ses factures",
   "VAT paid on debits": "TVA acquittée sur les débits",
   "VAT rate (%) *": "Taux de TVA (%) *",
