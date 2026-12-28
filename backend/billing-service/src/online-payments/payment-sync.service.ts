@@ -300,7 +300,9 @@ export class PaymentSyncService {
     try {
       const invoice = await this.prisma.invoice.findUniqueOrThrow({
         where: { id: invoiceId },
-        include: { customer: { select: { email: true, locale: true } } },
+        include: {
+          customer: { select: { email: true, locale: true, name: true } },
+        },
       });
       this.outbox.deliverSoon(
         await this.invoiceEmails.queue(invoice, { isPaymentFailure: true }),

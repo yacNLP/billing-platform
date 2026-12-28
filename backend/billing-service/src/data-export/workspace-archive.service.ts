@@ -96,6 +96,18 @@ export class WorkspaceArchiveService {
       );
     }
 
+    const settings = await this.prisma.tenantSettings.findUnique({
+      where: { tenantId },
+      select: { logo: { select: { content: true, contentType: true } } },
+    });
+
+    if (settings?.logo) {
+      const { content, contentType } = settings.logo;
+      add(`logo.${contentType === 'image/png' ? 'png' : 'jpg'}`, () =>
+        once(() => Promise.resolve(Buffer.from(content))),
+      );
+    }
+
     const sentFiles = await this.prisma.eInvoiceFlow.findMany({
       where: { tenantId, kind: 'DOCUMENT', sentAt: { not: null } },
       orderBy: { id: 'asc' },
@@ -204,6 +216,7 @@ export class WorkspaceArchiveService {
       invoices: read((args) =>
         prisma.invoice.findMany({ ...args, include: { lines: true } }),
       ),
+      'invoice-drafts': read((args) => prisma.invoiceDraft.findMany(args)),
       'credit-notes': read((args) =>
         prisma.creditNote.findMany({ ...args, include: { lines: true } }),
       ),
@@ -225,6 +238,10 @@ export class WorkspaceArchiveService {
         }),
       ),
       'mrr-history': read((args) => prisma.mrrSnapshot.findMany(args)),
+      'terms-acceptances': read((args) =>
+        prisma.termsAcceptance.findMany(args),
+      ),
+      'email-wordings': read((args) => prisma.emailWording.findMany(args)),
       emails: read((args) =>
         prisma.emailMessage.findMany({
           ...args,

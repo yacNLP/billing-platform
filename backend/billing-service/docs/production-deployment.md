@@ -133,6 +133,7 @@ The older version is not a safe place to go back to when one of these is true:
 
 - step 5 lists a company that has to work: its admins use the second factor, or it requires it
 - people work in several companies, or with roles that become read-only: `BILLING` cannot bill any more
+- a one-off invoice was issued: that version expects a subscription behind each invoice, and its lists of invoices fail
 - a company chose a VAT regime: the guard refuses all its invoices meanwhile
 - customers pay online: that version ignores what Stripe announces, so an invoice paid on a page still open looks due
 - invoices are exchanged with an e-invoicing platform, or customers use the portal: nothing is sent, followed, nor shown

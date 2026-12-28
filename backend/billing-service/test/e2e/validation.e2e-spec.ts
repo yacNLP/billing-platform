@@ -4,6 +4,7 @@ import request from 'supertest';
 import { PrismaService } from '../../src/prisma.service';
 import { createE2eApp } from '../utils/e2e-app';
 import { DAY_MS, PASSWORD, TestWorkspace, unique } from '../utils/e2e-billing';
+import { TERMS_VERSION } from '../../src/terms/terms';
 
 describe('Validation e2e', () => {
   let app: INestApplication;
@@ -28,6 +29,7 @@ describe('Validation e2e', () => {
         companyName: 'Company',
         email: `v_${unique()}@example.com`,
         password: PASSWORD,
+        acceptedTerms: TERMS_VERSION,
         ...overrides,
       });
 

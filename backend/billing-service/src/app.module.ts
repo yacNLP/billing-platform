@@ -19,6 +19,7 @@ import { AdminJobsModule } from './admin-jobs/admin-jobs.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AuditLogsModule } from './audit-logs/audit-logs.module';
 import { RevenueActionsModule } from './revenue-actions/revenue-actions.module';
+import { NumberingModule } from './numbering/numbering.module';
 import { TenantSettingsModule } from './tenant-settings/tenant-settings.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { AccountModule } from './account/account.module';
@@ -57,6 +58,7 @@ import { WorkspacePlanModule } from './workspace-plan/workspace-plan.module';
     AuditLogsModule,
     RevenueActionsModule,
     TenantSettingsModule,
+    NumberingModule,
     OnboardingModule,
     TeamModule,
     AccountModule,

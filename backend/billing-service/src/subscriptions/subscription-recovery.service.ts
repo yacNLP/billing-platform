@@ -26,7 +26,12 @@ export class SubscriptionRecoveryService {
    * Called after a payment is committed. It never throws: a recovery problem
    * must not make a recorded payment look failed. The past due job retries it.
    */
-  async recoverIfSettled(subscriptionId: number): Promise<void> {
+  async recoverIfSettled(subscriptionId: number | null): Promise<void> {
+    // A one-off invoice.
+    if (subscriptionId === null) {
+      return;
+    }
+
     try {
       await this.recover(subscriptionId);
     } catch (e: unknown) {

@@ -114,3 +114,7 @@ function hasAddress(party: Party): boolean {
     /^[A-Z]{2}$/.test(party.country ?? ''),
   );
 }
+
+/** A number can have a slash, unlike a file name. */
+export const xmlNameOf = (number: string) =>
+  `${number.replace(/\//g, '_')}.xml`;

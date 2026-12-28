@@ -72,6 +72,12 @@ export class CustomersController {
     return this.customersService.getSummary(id);
   }
 
+  @Requires('customers.contact')
+  @Get(':id/emails')
+  findEmails(@Param('id', ParseIntPipe) id: number) {
+    return this.customersService.findEmails(id);
+  }
+
   @Requires('customers.manage')
   @Post()
   create(@Body() body: CreateCustomerDto) {

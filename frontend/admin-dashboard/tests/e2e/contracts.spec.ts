@@ -93,7 +93,7 @@ test("the delay of the suspension decision is a setting", async ({
   const field = page.getByLabel(/Days late before a suspension decision/);
   await expect(field).toHaveValue("15");
 
-  await page.getByRole("button", { name: /Edit/ }).click();
+  await page.getByRole("button", { name: "Edit settings" }).click();
   for (const label of [/Address line 1/, /City/, /Postal code/]) {
     await page.getByLabel(label).fill("Paris");
   }

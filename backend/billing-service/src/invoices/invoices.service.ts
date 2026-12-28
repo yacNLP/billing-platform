@@ -30,12 +30,14 @@ import { CreditNotesService } from './credit-notes.service';
 import { ResolveRegularizationDto } from './dto/resolve-regularization.dto';
 import { lockInvoice, remainingAmount } from './invoice-settlement';
 import {
+  type InvoiceInput,
   InvoiceLineInput,
   issueInvoice,
   subscriptionLineText,
 } from './issue-invoice';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
 import { findMissingDetails, isComplete } from './invoice-requirements';
+import { assertLines } from './invoice-lines';
 import { invoiceFilter } from './invoice-filter';
 import { InvoicesQueryDto } from './dto/invoices-query.dto';
 
@@ -246,23 +248,7 @@ export class InvoicesService {
             ),
           ),
         });
-        await this.auditLogs.recordIn(tx, [
-          {
-            action: AuditLogAction.InvoiceCreated,
-            entityType: AuditLogEntityType.Invoice,
-            entityId: created.id,
-            metadata: {
-              customerId: created.customerId,
-              subscriptionId: created.subscriptionId,
-              invoiceNumber: created.invoiceNumber,
-              amountDue: created.amountDue,
-              amountTax: created.amountTax,
-              currency: created.currency,
-              periodStart: created.periodStart.toISOString(),
-              periodEnd: created.periodEnd.toISOString(),
-            },
-          },
-        ]);
+        await this.recordCreation(tx, created);
 
         return created;
       });
@@ -278,6 +264,36 @@ export class InvoicesService {
       );
       throw e;
     }
+  }
+
+  /**
+   * An invoice of its own, for a website or an installation: no subscription, so
+   * it never counts in the MRR. The caller holds the lock of the tenant.
+   */
+  async issueOneOff(
+    tx: Prisma.TransactionClient,
+    input: Omit<InvoiceInput, 'tenantId' | 'subscriptionId'>,
+  ): Promise<Invoice> {
+    const tenantId = this.tenantContext.getTenantId();
+    const settings = await tx.tenantSettings.findUnique({
+      where: { tenantId },
+      select: { vatRegime: true },
+    });
+    assertLines(input.lines, settings?.vatRegime ?? null);
+
+    if (input.dueAt < startOfUtcDay(input.issuedAt)) {
+      throw new BadRequestException('The due date is before the issue date');
+    }
+
+    await this.assertChronological(tx, input.issuedAt);
+    const created = await issueInvoice(tx, {
+      ...input,
+      tenantId,
+      subscriptionId: null,
+    });
+    await this.recordCreation(tx, created);
+
+    return created;
   }
 
   /** What to complete before an invoice of a customer can be issued. */
@@ -524,6 +540,29 @@ export class InvoicesService {
     };
   }
 
+  private async recordCreation(
+    tx: Prisma.TransactionClient,
+    created: Invoice,
+  ): Promise<void> {
+    await this.auditLogs.recordIn(tx, [
+      {
+        action: AuditLogAction.InvoiceCreated,
+        entityType: AuditLogEntityType.Invoice,
+        entityId: created.id,
+        metadata: {
+          customerId: created.customerId,
+          subscriptionId: created.subscriptionId,
+          invoiceNumber: created.invoiceNumber,
+          amountDue: created.amountDue,
+          amountTax: created.amountTax,
+          currency: created.currency,
+          periodStart: created.periodStart.toISOString(),
+          periodEnd: created.periodEnd.toISOString(),
+        },
+      },
+    ]);
+  }
+
   /** The numbers follow the dates, as the tax rules require. */
   private async assertChronological(
     tx: Prisma.TransactionClient,
@@ -600,25 +639,7 @@ function linesOf(
       throw new BadRequestException('Send either lines or amountDue');
     }
 
-    if (
-      dto.lines.some(({ vatRate }) => vatRate) &&
-      vatRegime !== VatRegime.STANDARD
-    ) {
-      throw new BadRequestException(
-        'The company does not bill the VAT: no line can have a rate',
-      );
-    }
-
-    if (
-      dto.lines.some(
-        ({ discountAmount = 0, quantity, unitAmount }) =>
-          discountAmount >= quantity * unitAmount,
-      )
-    ) {
-      throw new BadRequestException(
-        'The discount must be lower than the price of the line',
-      );
-    }
+    assertLines(dto.lines, vatRegime);
 
     return dto.lines;
   }

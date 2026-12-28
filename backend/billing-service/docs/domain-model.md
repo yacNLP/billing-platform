@@ -191,7 +191,7 @@ Important fields:
 - `amountDue`
 - `amountExclTax`, `amountTax`: empty when the VAT is not specified
 - `amountPaid`, `amountCredited`
-- `snapshot`: the seller, the buyer and the VAT rules on the day of the issue
+- `snapshot`: the seller, the buyer, the VAT rules and the look (`DocumentLogo`, color, texts) on the day of the issue
 - `currency`
 - `periodStart`
 - `periodEnd`

@@ -26,6 +26,7 @@ const auditLogEntityTypes: [AuditLogEntityType, MessageKey][] = [
   ["invoice", "Invoice"],
   ["payment", "Payment"],
   ["e_invoicing", "Electronic invoicing"],
+  ["numbering_series", "Numbering"],
   ["admin_job", "Admin job"],
   ["tenant_settings", "Settings of the company"],
   ["team_member", "Team member"],

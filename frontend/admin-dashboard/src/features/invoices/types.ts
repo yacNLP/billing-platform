@@ -5,13 +5,19 @@ import type { OneOrTwo } from "@/lib/query-params";
 
 export type InvoiceEmail = {
   id: number;
-  kind: "invoice" | "invoice_reminder" | "payment_failure";
+  kind: "invoice" | "invoice_reminder" | "payment_failure" | "portal_access";
   recipient: string;
+  subject: string;
   status: "PENDING" | "SENT" | "SKIPPED" | "FAILED";
   attempts: number;
   lastError: string | null;
   createdAt: string;
   sentAt: string | null;
+};
+
+/** The portal has no invoice. */
+export type CustomerEmail = InvoiceEmail & {
+  invoice: { id: number; invoiceNumber: string } | null;
 };
 
 export type SendInvoiceEmailResult = {
@@ -35,7 +41,8 @@ export type InvoicesQueryParams = {
 export type Invoice = {
   id: number;
   tenantId: number;
-  subscriptionId: number;
+  /** Null for a one-off invoice. */
+  subscriptionId: number | null;
   customerId: number;
   customer: CustomerSummary;
   subscription: Pick<
@@ -48,7 +55,7 @@ export type Invoice = {
     | "intervalSnapshot"
     | "intervalCountSnapshot"
     | "plan"
-  >;
+  > | null;
   invoiceNumber: string;
   status: InvoiceStatus;
   currency: string;

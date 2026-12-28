@@ -18,6 +18,7 @@ import { EmailOutboxService } from '../email/email-outbox.service';
 import { toLocale } from '../email/email-template';
 import { PrismaService } from '../prisma.service';
 import { auditAccount } from './account-audit';
+import { acceptTerms } from '../terms/terms';
 import { createWorkspace, ownerOf } from './create-workspace';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
@@ -75,6 +76,11 @@ export class AuthService {
             tenantId,
             memberships: { create: ownerOf(tenantId) },
           },
+        });
+        await acceptTerms(tx, {
+          tenantId,
+          userId: user.id,
+          version: dto.acceptedTerms,
         });
         const emailId = await this.emailVerification.request(
           tx,

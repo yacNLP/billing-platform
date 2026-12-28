@@ -206,7 +206,7 @@ async function createSubscriptionFixture(
     invoice: {
       id: invoice.id,
       tenantId: invoice.tenantId,
-      subscriptionId: invoice.subscriptionId,
+      subscriptionId: subscription.id,
       customerId: invoice.customerId,
       invoiceNumber: invoice.invoiceNumber,
       status: invoice.status,

@@ -3,6 +3,22 @@
  * shown in English: a test reads the sources of the API to find those.
  */
 const messages: Record<string, string> = {
+  'The prefix has 1 to 15 characters: capital letters, digits, "-" or "/", with at least one letter':
+    "Le préfixe a de 1 à 15 caractères\u00a0: majuscules, chiffres, «\u00a0-\u00a0» ou «\u00a0/\u00a0», avec au moins une lettre",
+  "The prefix cannot end with a digit: it would be mistaken for the number":
+    "Le préfixe ne peut pas finir par un chiffre\u00a0: on le confondrait avec le numéro",
+  "Do not write the year in the prefix: choose the option that adds it, which follows the year of each invoice":
+    "N'écrivez pas l'année dans le préfixe\u00a0: choisissez l'option qui l'ajoute et suit l'année de chaque facture",
+  "This prefix is reserved for the sample data":
+    "Ce préfixe est réservé aux données d'exemple",
+  "The first number has more digits than the format":
+    "Le premier numéro a plus de chiffres que le format",
+  "This prefix is already used by your invoices or credit notes, or too close to one of them: choose another one":
+    "Ce préfixe est déjà utilisé par vos factures ou vos avoirs, ou trop proche de l'un d'eux\u00a0: choisissez-en un autre",
+  "The numbering already changed this year: the next change is possible next year":
+    "La numérotation a déjà changé cette année\u00a0: le prochain changement sera possible l'année prochaine",
+  "Say why the numbering changes: it is kept with the history":
+    "Indiquez pourquoi la numérotation change\u00a0: le motif est conservé dans l'historique",
   "Your invoices are blocked: the settings are incomplete":
     "Vos factures sont bloquées\u00a0: les paramètres sont incomplets",
   "Complete them: the next run of the automatic tasks bills what waited":
@@ -21,7 +37,7 @@ const messages: Record<string, string> = {
   "Turn on two-factor authentication for your own account first":
     "Activez d'abord la double authentification sur votre propre compte",
   "This invitation is for another email address":
-    "Cette invitation est pour une autre adresse email",
+    "Cette invitation est pour une autre adresse e-mail",
   "You are already in this workspace": "Vous faites déjà partie de cet espace",
   "You are not a member of any workspace":
     "Vous ne faites partie d'aucun espace",
@@ -157,6 +173,15 @@ const messages: Record<string, string> = {
     "Un numéro de TVA valide, comme FR40303265045, est nécessaire pour facturer la TVA",
   "A void invoice already exists for exactly this period. Confirm the resumption at another date.":
     "Une facture annulée existe déjà pour cette même période. Confirmez la reprise à une autre date.",
+  "An email needs a subject and a text":
+    "Un e-mail a besoin d'un objet et d'un texte",
+  "The subject must be on one line": "L'objet doit tenir sur une ligne",
+  "A variable is not closed: write it between {{ and }}":
+    "Une valeur n'est pas fermée\u00a0: écrivez-la entre {{ et }}",
+  "The text has invisible characters":
+    "Le texte contient des caractères invisibles",
+  "Links are not allowed: the email adds the one of the invoice itself":
+    "Les liens ne sont pas autorisés\u00a0: l'e-mail ajoute lui-même celui de la facture",
   "An email was just sent. Wait a minute before asking for another one.":
     "Un e-mail vient de partir. Attendez une minute avant d'en demander un autre.",
   "An ended subscription cannot be kept":
@@ -167,6 +192,14 @@ const messages: Record<string, string> = {
     "Les avoirs ne peuvent pas dépasser le total de la facture",
   "An invoice cannot be dated in the future":
     "Une facture ne peut pas être datée dans le futur",
+  "Read and accept the current terms of service first":
+    "Lisez et acceptez d'abord les conditions générales en vigueur",
+  "The service ends before it starts":
+    "La prestation se termine avant d'avoir commencé",
+  "The due date is before the issue date":
+    "L'échéance est antérieure à la date d'émission",
+  "This draft changed in the meantime: open it again":
+    "Ce brouillon a changé entre-temps\u00a0: ouvrez-le à nouveau",
   "An invoice needs at least one line":
     "Une facture a besoin d'au moins une ligne",
   "An invoice with a recorded payment cannot be voided":
@@ -178,6 +211,23 @@ const messages: Record<string, string> = {
     "Cette facture est déjà payée",
   "The company does not bill the VAT: no line can have a rate":
     "L'entreprise ne facture pas la TVA\u00a0: aucune ligne ne peut avoir de taux",
+  "Choose a picture to send": "Choisissez une image à envoyer",
+  "The logo must be a PNG or JPEG picture":
+    "Le logo doit être une image PNG ou JPEG",
+  "This picture is damaged or incomplete":
+    "Cette image est endommagée ou incomplète",
+  "Save this PNG with 8 bits per channel and without interlacing, or as a JPEG":
+    "Enregistrez ce PNG avec 8 bits par canal et sans entrelacement, ou en JPEG",
+  "Save this JPEG in RGB or in gray, with 8 bits per channel":
+    "Enregistrez ce JPEG en RVB ou en gris, avec 8 bits par canal",
+  "This picture is stored on its side: save it upright, then send it again":
+    "Cette image est enregistrée couchée\u00a0: redressez-la, enregistrez-la, puis renvoyez-la",
+  "File too large": "Ce fichier est trop lourd",
+  "The company has no logo": "L'entreprise n'a pas de logo",
+  "This color cannot be read on white paper: choose a darker one":
+    "Cette couleur est illisible sur du papier blanc\u00a0: choisissez-en une plus foncée",
+  "accentColor must be like #1d4ed8":
+    "La couleur doit être de la forme #1d4ed8",
   "Choose the lines to credit instead of an amount":
     "Choisissez les lignes de l'avoir plutôt qu'un montant",
   "Code already exists": "Ce code existe déjà",
@@ -362,6 +412,27 @@ const messages: Record<string, string> = {
 
 /** $1 and $2 are the parts that vary. */
 const patterns: [RegExp, string][] = [
+  [/^Unknown variable: (.+)$/, "Valeur inconnue\u00a0: $1"],
+  [
+    /^The signature has (\d+) characters at most$/,
+    "La signature a $1 caractères au plus",
+  ],
+  [
+    /^Issue or delete drafts first: a company keeps at most (\d+)$/,
+    "Émettez ou supprimez d'abord des brouillons\u00a0: une entreprise en garde au plus $1",
+  ],
+  [
+    /^Draft with id=(\d+) not found$/,
+    "Le brouillon n°\u00a0$1 est introuvable",
+  ],
+  [
+    /^Each side of the logo must have between (\d+) and (\d+) pixels$/,
+    "Chaque côté du logo doit avoir entre $1 et $2 pixels",
+  ],
+  [
+    /^The numbers follow the dates: this document cannot be older than the last one, nor than the year (.+) of the numbering$/,
+    "Les numéros suivent les dates\u00a0: ce document ne peut pas être antérieur au dernier émis, ni à l'année $1 de la numérotation",
+  ],
   [
     /^(.+) canceled subscription #(\d+)$/,
     "$1 a résilié l'abonnement n°\u00a0$2",

@@ -27,6 +27,7 @@ import {
   PlatformFlow,
 } from './platform-client.service';
 import { CANCELING, isInForce, REJECTED } from './statuses';
+import { xmlNameOf } from './readiness';
 
 const MINUTE_MS = 60_000;
 /** Minutes before each new attempt, the last one being repeated for ever. */
@@ -241,8 +242,8 @@ export class EInvoiceExchangeService {
         (await this.platform.submit(credentials, {
           trackingId: flow.trackingId,
           name: isDocument
-            ? `${number}.xml`
-            : `${number}-${flow.sourceKey.replace(/:/g, '-')}.xml`,
+            ? xmlNameOf(number)
+            : xmlNameOf(`${number}-${flow.sourceKey.replace(/:/g, '-')}`),
           syntax: isDocument ? 'CII' : 'CDAR',
           processing: processingOf(snapshot),
           content: flow.content,

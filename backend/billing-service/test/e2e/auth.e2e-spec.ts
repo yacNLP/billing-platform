@@ -10,6 +10,7 @@ import { createE2eApp, TestApp } from '../utils/e2e-app';
 import { E2EClient } from '../utils/e2e-client';
 import { loginAsAdmin } from '../utils/e2e-auth';
 import { waitFor } from '../utils/e2e-wait';
+import { TERMS_VERSION } from '../../src/terms/terms';
 
 type SignupResponse = {
   accessToken: string;
@@ -50,6 +51,7 @@ function signupPayload(overrides: Record<string, unknown> = {}) {
     companyName: `Signup Tenant ${suffix}`,
     email: `signup_${suffix}@example.com`,
     password: 'password123',
+    acceptedTerms: TERMS_VERSION,
     billingEmail: `billing_${suffix}@example.com`,
     defaultCurrency: 'EUR',
     ...overrides,

@@ -290,6 +290,7 @@ describe('Account e2e', () => {
     });
 
     expect(logs.map(({ action }) => action)).toEqual([
+      'workspace.terms_accepted',
       'auth.email_verified',
       'auth.password_changed',
     ]);

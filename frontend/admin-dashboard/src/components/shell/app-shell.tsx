@@ -8,6 +8,7 @@ import { Topbar } from "@/components/navigation/topbar";
 import { AccountLocale } from "@/features/account/components/account-locale";
 import { TwoFactorGate } from "@/features/account/components/two-factor-gate";
 import { SupportBanner } from "@/features/platform/components/support-banner";
+import { TermsBanner } from "@/features/workspace/components/terms-banner";
 import { PlanBanner } from "@/features/workspace-plan/components/plan-banner";
 import { EmailVerificationBanner } from "@/features/account/components/email-verification-banner";
 
@@ -30,6 +31,7 @@ export function AppShell({ children }: PropsWithChildren) {
           <Topbar />
           <SupportBanner />
           <PlanBanner />
+          <TermsBanner />
           <EmailVerificationBanner />
           <TwoFactorGate>{children}</TwoFactorGate>
         </div>

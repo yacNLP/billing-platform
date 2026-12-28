@@ -12,11 +12,14 @@ import {
   EmailOutboxService,
   type EmailText,
 } from '../email/email-outbox.service';
+import { EMAIL_SUMMARY } from '../email/email-history';
 import { toLocale } from '../email/email-template';
 import { EmailProvider } from '../email/email.types';
 import { PrismaService } from '../prisma.service';
 import { TenantSettingsService } from '../tenant-settings/tenant-settings.service';
+import { EmailWordingsService } from './email-wordings.service';
 import {
+  EmailContext,
   invoiceEmail,
   invoiceReminderEmail,
   paymentFailureEmail,
@@ -39,17 +42,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_PER_INVOICE_PER_DAY = 5;
 const MAX_PER_TENANT_PER_DAY = 500;
 
-const EMAIL_SUMMARY = {
-  id: true,
-  kind: true,
-  recipient: true,
-  status: true,
-  attempts: true,
-  lastError: true,
-  createdAt: true,
-  sentAt: true,
-} satisfies Prisma.EmailMessageSelect;
-
 @Injectable()
 export class InvoiceEmailService {
   constructor(
@@ -60,6 +52,7 @@ export class InvoiceEmailService {
     private readonly invoicePdfService: InvoicePdfService,
     private readonly tenantSettingsService: TenantSettingsService,
     private readonly invoiceLinks: InvoiceLinksService,
+    private readonly wordings: EmailWordingsService,
   ) {}
 
   async sendInvoiceEmail(invoiceId: number): Promise<SendInvoiceEmailResult> {
@@ -93,7 +86,9 @@ export class InvoiceEmailService {
    * says what remains to pay.
    */
   async queue(
-    invoice: Invoice & { customer: Pick<Customer, 'email' | 'locale'> },
+    invoice: Invoice & {
+      customer: Pick<Customer, 'email' | 'locale' | 'name'>;
+    },
     {
       isPaymentFailure = false,
       reminderDay,
@@ -135,28 +130,37 @@ export class InvoiceEmailService {
     });
   }
 
-  /** What the email says, with what remains to pay now. */
+  /** What the email says, with what remains to pay and the wordings of now. */
   async write(
-    invoice: Invoice & { customer: Pick<Customer, 'locale'> },
+    invoice: Invoice & { customer: Pick<Customer, 'locale' | 'name'> },
     {
       isPaymentFailure,
       reminderDay,
     }: { isPaymentFailure: boolean; reminderDay?: number },
   ): Promise<EmailText> {
     const statedAmount = remainingAmount(invoice);
-    const [{ companyName }, payUrl, method] = await Promise.all([
+    const locale = toLocale(invoice.customer.locale);
+    const [{ companyName }, payUrl, method, wordings] = await Promise.all([
       this.tenantSettingsService.getCurrentTenantSettingsEntity(),
       this.invoiceLinks.getPaymentUrl(invoice),
       statedAmount > 0 ? this.findAutoPayMethod(invoice.customerId) : null,
+      this.wordings.findCustom(locale),
     ]);
-    const locale = toLocale(invoice.customer.locale);
+    const context: EmailContext = {
+      locale,
+      sender: companyName,
+      customerName: invoice.customer.name,
+      invoice,
+      wordings,
+      payUrl,
+    };
 
     return {
       ...(isPaymentFailure
-        ? paymentFailureEmail(locale, companyName, invoice, payUrl)
+        ? paymentFailureEmail(context)
         : reminderDay !== undefined
-          ? invoiceReminderEmail(locale, companyName, invoice, payUrl)
-          : invoiceEmail(locale, companyName, invoice, payUrl, method)),
+          ? invoiceReminderEmail(context)
+          : invoiceEmail(context, method)),
       statedAmount,
     };
   }

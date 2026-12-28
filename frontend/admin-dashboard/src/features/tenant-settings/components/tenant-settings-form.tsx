@@ -19,7 +19,6 @@ import {
   AutomationWarning,
   ReminderDays,
 } from "@/features/tenant-settings/components/automation-fields";
-import { WorkspaceData } from "@/features/workspace/components/workspace-data";
 import type {
   OperationCategory,
   TenantSettings,
@@ -771,9 +770,6 @@ export function TenantSettingsForm() {
           ) : null}
         </form>
       </section>
-      {canEdit && data ? (
-        <WorkspaceData companyName={data.companyName} />
-      ) : null}
     </main>
   );
 }

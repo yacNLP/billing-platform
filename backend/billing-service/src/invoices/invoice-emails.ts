@@ -1,6 +1,13 @@
 import type { Invoice } from '@prisma/client';
 import { minorUnitDigits } from '../common/currencies';
 import { Locale, renderEmail } from '../email/email-template';
+import {
+  DEFAULT_WORDINGS,
+  fillWording,
+  Wording,
+  WordingKind,
+  WordingValues,
+} from './email-wordings';
 import { remainingAmount } from './invoice-settlement';
 
 type RenderedEmail = { subject: string; text: string; html: string };
@@ -12,167 +19,144 @@ type BilledInvoice = Pick<
   | 'amountPaid'
   | 'amountCredited'
   | 'currency'
+  | 'issuedAt'
   | 'dueAt'
 >;
 
-/** `payUrl` is where the customer can pay online, when they can. */
+/** What the company wrote itself, by kind. The others keep the default text. */
+export type CustomWordings = Partial<Record<WordingKind, Wording>>;
+
+export type EmailContext = {
+  locale: Locale;
+  /** The company, always shown at the top and at the end. */
+  sender: string;
+  customerName: string;
+  invoice: BilledInvoice;
+  wordings: CustomWordings;
+  /** Where the customer can see and pay the invoice, when they can. */
+  payUrl: string | null;
+};
+
+const CHARGE_NOTICE: Record<
+  Locale,
+  (amount: string, date: string, method: string) => string
+> = {
+  fr: (amount, date, method) =>
+    `Comme convenu, ${amount} seront prélevés automatiquement à partir du ${date} avec votre moyen de paiement ${method}. Vous n'avez rien à faire.`,
+  en: (amount, date, method) =>
+    `As agreed, ${amount} will be charged automatically from ${date} with your payment method ${method}. There is nothing to do.`,
+};
+
 export function invoiceEmail(
-  locale: Locale,
-  sender: string,
-  invoice: BilledInvoice,
-  payUrl: string | null,
+  context: EmailContext,
   autoPayMethod: string | null,
 ): RenderedEmail {
-  const { invoiceNumber } = invoice;
-  const { amount, date } = describe(locale, invoice);
-  const isCharged = payUrl !== null && autoPayMethod !== null;
+  const { locale, payUrl, wordings } = context;
+  const { amountDue, dueDate } = valuesOf(context);
 
-  return locale === 'fr'
-    ? build(
-        locale,
-        sender,
-        `Facture ${invoiceNumber}`,
-        [
-          'Bonjour,',
-          `Vous trouverez ci-jointe la facture ${invoiceNumber} de ${sender}.`,
-          ...(isCharged
-            ? [
-                `Comme convenu, ${amount} seront prélevés automatiquement à partir du ${date} avec votre moyen de paiement ${autoPayMethod}. Vous n'avez rien à faire.`,
-              ]
-            : [`Montant à régler : ${amount}, au plus tard le ${date}.`]),
-          'Merci.',
-        ],
-        payUrl,
-      )
-    : build(
-        locale,
-        sender,
-        `Invoice ${invoiceNumber}`,
-        [
-          'Hello,',
-          `Please find invoice ${invoiceNumber} from ${sender} attached.`,
-          ...(isCharged
-            ? [
-                `As agreed, ${amount} will be charged automatically from ${date} with your payment method ${autoPayMethod}. There is nothing to do.`,
-              ]
-            : [`Amount to pay: ${amount}, by ${date}.`]),
-          'Thank you.',
-        ],
-        payUrl,
-      );
-}
+  return write(
+    context,
+    'invoice',
+    payUrl !== null && autoPayMethod !== null
+      ? (paragraphs) => {
+          const notice = CHARGE_NOTICE[locale](
+            amountDue,
+            dueDate,
+            autoPayMethod,
+          );
 
-export function paymentFailureEmail(
-  locale: Locale,
-  sender: string,
-  invoice: BilledInvoice,
-  payUrl: string | null,
-): RenderedEmail {
-  const { invoiceNumber } = invoice;
-  const { amount } = describe(locale, invoice);
-
-  return locale === 'fr'
-    ? build(
-        locale,
-        sender,
-        `Le paiement de la facture ${invoiceNumber} a échoué`,
-        [
-          'Bonjour,',
-          `Votre paiement de la facture ${invoiceNumber} n'a pas abouti. Il reste ${amount} à payer.`,
-          'Vérifiez votre moyen de paiement, ou utilisez-en un autre.',
-          'Merci.',
-        ],
-        payUrl,
-      )
-    : build(
-        locale,
-        sender,
-        `The payment of invoice ${invoiceNumber} failed`,
-        [
-          'Hello,',
-          `Your payment of invoice ${invoiceNumber} did not go through. ${amount} remains to be paid.`,
-          'Check your payment method, or use another one.',
-          'Thank you.',
-        ],
-        payUrl,
-      );
+          // The company cannot forget to announce it. The default text says it
+          // in place of how to pay.
+          return wordings.invoice
+            ? [...paragraphs, notice]
+            : [...paragraphs.slice(0, 2), notice, ...paragraphs.slice(3)];
+        }
+      : undefined,
+  );
 }
 
 export function invoiceReminderEmail(
-  locale: Locale,
-  sender: string,
-  invoice: BilledInvoice,
-  payUrl: string | null,
+  context: EmailContext,
   now = new Date(),
 ): RenderedEmail {
-  const { dueAt, invoiceNumber } = invoice;
-  const { amount, date } = describe(locale, invoice);
-  const isLate = dueAt < now;
-
-  return locale === 'fr'
-    ? build(
-        locale,
-        sender,
-        isLate
-          ? `Rappel : facture ${invoiceNumber} en attente de règlement`
-          : `Facture ${invoiceNumber} à régler le ${date}`,
-        [
-          'Bonjour,',
-          isLate
-            ? `Sauf erreur de notre part, la facture ${invoiceNumber}, échue le ${date}, n'est pas entièrement réglée. Il reste ${amount} à payer.`
-            : `La facture ${invoiceNumber} arrive à échéance le ${date}. Il reste ${amount} à payer.`,
-          'Vous la trouverez en pièce jointe. Si votre règlement est en cours, ne tenez pas compte de ce message.',
-          'Merci.',
-        ],
-        payUrl,
-      )
-    : build(
-        locale,
-        sender,
-        isLate
-          ? `Reminder: invoice ${invoiceNumber} is awaiting payment`
-          : `Invoice ${invoiceNumber} is due on ${date}`,
-        [
-          'Hello,',
-          isLate
-            ? `Unless we are mistaken, invoice ${invoiceNumber}, due on ${date}, is not fully paid. ${amount} remains to be paid.`
-            : `Invoice ${invoiceNumber} is due on ${date}. ${amount} remains to be paid.`,
-          'You will find it attached. If your payment is on its way, please ignore this message.',
-          'Thank you.',
-        ],
-        payUrl,
-      );
+  return write(
+    context,
+    context.invoice.dueAt < now ? 'reminder_after_due' : 'reminder_before_due',
+  );
 }
 
-function describe(
-  locale: Locale,
-  invoice: BilledInvoice,
-): { amount: string; date: string } {
-  const { currency, dueAt } = invoice;
+export function paymentFailureEmail(context: EmailContext): RenderedEmail {
+  const { invoiceNumber } = context.invoice;
+  const { amountDue } = valuesOf(context);
+
+  return context.locale === 'fr'
+    ? build(context, `Le paiement de la facture ${invoiceNumber} a échoué`, [
+        'Bonjour,',
+        `Votre paiement de la facture ${invoiceNumber} n'a pas abouti. Il reste ${amountDue} à payer.`,
+        'Vérifiez votre moyen de paiement, ou utilisez-en un autre.',
+        'Merci.',
+      ])
+    : build(context, `The payment of invoice ${invoiceNumber} failed`, [
+        'Hello,',
+        `Your payment of invoice ${invoiceNumber} did not go through. ${amountDue} remains to be paid.`,
+        'Check your payment method, or use another one.',
+        'Thank you.',
+      ]);
+}
+
+function write(
+  context: EmailContext,
+  kind: WordingKind,
+  adapt = (paragraphs: string[]) => paragraphs,
+): RenderedEmail {
+  const { locale, wordings } = context;
+  const { subject, paragraphs } = fillWording(
+    wordings[kind] ?? DEFAULT_WORDINGS[locale][kind],
+    valuesOf(context),
+  );
+
+  return build(context, subject, adapt(paragraphs));
+}
+
+function valuesOf({
+  customerName,
+  invoice,
+  locale,
+  sender,
+}: EmailContext): WordingValues {
+  const { amountDue, currency, dueAt, invoiceNumber, issuedAt } = invoice;
   const digits = minorUnitDigits(currency);
   const intlLocale = locale === 'fr' ? 'fr-FR' : 'en-GB';
-
-  return {
-    amount: new Intl.NumberFormat(intlLocale, {
+  const money = (amount: number) =>
+    new Intl.NumberFormat(intlLocale, {
       style: 'currency',
       currency,
       minimumFractionDigits: digits,
       maximumFractionDigits: digits,
-    }).format(remainingAmount(invoice) / 10 ** digits),
-    date: new Intl.DateTimeFormat(intlLocale, {
+    }).format(amount / 10 ** digits);
+  const day = (date: Date) =>
+    new Intl.DateTimeFormat(intlLocale, {
       dateStyle: 'long',
       timeZone: 'UTC',
-    }).format(dueAt),
+    }).format(date);
+
+  return {
+    customerName,
+    companyName: sender,
+    invoiceNumber,
+    amountDue: money(remainingAmount(invoice)),
+    invoiceTotal: money(amountDue),
+    issueDate: day(issuedAt),
+    dueDate: day(dueAt),
   };
 }
 
 function build(
-  locale: Locale,
-  sender: string,
+  context: EmailContext,
   title: string,
   paragraphs: string[],
-  payUrl: string | null,
 ): RenderedEmail {
+  const { locale, payUrl, sender, wordings } = context;
   const label = locale === 'fr' ? 'Voir la facture en ligne' : 'View online';
 
   return {
@@ -183,6 +167,11 @@ function build(
       title,
       paragraphs,
       action: payUrl ? { label, url: payUrl } : undefined,
+      signature: wordings.signature
+        ? fillWording(wordings.signature, valuesOf(context)).paragraphs.join(
+            '\n\n',
+          )
+        : undefined,
     }),
   };
 }

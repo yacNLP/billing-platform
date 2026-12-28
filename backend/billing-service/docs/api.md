@@ -72,6 +72,7 @@ Returns a JWT access token used by the admin dashboard.
 GET    /customers
 GET    /customers/:id
 GET    /customers/:id/summary
+GET    /customers/:id/emails
 POST   /customers
 PATCH  /customers/:id
 DELETE /customers/:id
@@ -248,12 +249,37 @@ Rules:
 - paid and void invoices are not modified by overdue jobs
 - a manual invoice takes `lines` (`description`, `quantity`, `unitAmount` without VAT, `discountAmount` for the whole line, `vatRate` in basis points), or `amountDue` when the company is exempted from the VAT
 - `422` with `missing` when a mandatory detail of the company or of the customer lacks. `GET /invoices/requirements?customerId=` tells it beforehand. See [invoicing.md](invoicing.md#mandatory-details)
+- `subscriptionId` and `subscription` are null on a one-off invoice, which is prepared in `/invoice-drafts` (`GET`, `POST`, `PUT :id`, `DELETE :id?version=`, `GET :id/pdf`, `POST :id/issue`), for `invoices.manage`. See [invoicing.md](invoicing.md#one-off-invoices)
 - an issued invoice never changes. `void` creates a full credit note, and is refused once something was paid (`409`): use a credit note, then a refund
 - `amountDue` is the total with VAT. The balance is `amountDue - amountCredited - amountPaid`; when negative, that money is to give back
 - `amountPaid` is less the refunds, including those asked online and not confirmed yet (`onlineStatus: PENDING`), whose money is reserved. The analytics and the accounting entries only count the confirmed ones
 - a credit note without `lines` nor `amount` is for all that is left. A refund cannot exceed what was paid in excess
 - `remainingAfter`, on payments, credit notes and refunds, is the balance that the caller expects afterwards, 0 by default. Absent and wrong: `400`. Sent and wrong: `409`, because something changed in the meantime. The same request sent twice is therefore recorded once
 - write operations are ADMIN-only
+
+### Look Of The Documents
+
+```text
+GET    /tenant-settings/document-look
+PUT    /tenant-settings/document-look
+GET    /tenant-settings/document-look/logo
+PUT    /tenant-settings/document-look/logo
+DELETE /tenant-settings/document-look/logo
+POST   /tenant-settings/document-look/preview
+```
+
+- `accentColor` (`#1d4ed8`, `null` for black), `paymentTermsText` (500 characters) and `documentNote` (1000): an absent field does not change
+- the logo is sent as `multipart/form-data`, in the field `file`: PNG or JPEG, 512 KB (`413` above). It is read back by the members of the company only
+- the preview answers a PDF, with the settings and the fields of the body on top of them, in the `locale` of the body. It writes nothing
+- everybody in the company reads, `settings.manage` changes and previews. See [invoicing.md](invoicing.md#look-of-the-documents)
+
+### Numbering
+
+- `GET /numbering`: the format, the last and the next number of the invoices and of the credit notes, and the history of the choices
+- `POST /numbering/preview`: `kind` (`INVOICE` or `CREDIT_NOTE`), `prefix`, `hasYear`, `digits`, `startNumber`. Writes nothing. Gives the next numbers, whether a reason is needed, and a `confirmation`
+- `PUT /numbering`: the same, with the `confirmation`, and a `reason` once the current series is used. `409` when the consequences changed since the preview, when the prefix is too close to a used one, or for a second change in the year
+
+Changes need `settings.manage`. See [invoicing.md](invoicing.md#numbering).
 
 ## Payments
 
@@ -335,6 +361,17 @@ Run them in this order: the renewal reports a subscription whose current period 
 The previews are dry runs. The renewal job bills several missed periods of a subscription only with `{ "catchUpConfirmation": "..." }`, the `confirmation` of its preview. It answers `409` if anything changed since, and skips a subscription that changes during the run.
 
 The same jobs can run on a schedule. See the backend README.
+
+## Texts Of The Emails
+
+| Route | Use |
+| --- | --- |
+| `GET /email-wordings` | the values that can be inserted, and for each `kind` (`invoice`, `reminder_before_due`, `reminder_after_due`, `signature`) and `locale` (`fr`, `en`) the text in use, `isCustom`, and the default one |
+| `PUT /email-wordings/:kind/:locale` | `subject` (not for the signature) and `text`. `400` with the reason: unknown value, link, invisible character, subject on two lines |
+| `DELETE /email-wordings/:kind/:locale` | back to the default text |
+| `POST /email-wordings/:kind/:locale/preview` | the same body, answered with `subject`, `text` and `html`. Saves and sends nothing |
+
+ADMIN only. The rules are in [automation.md](automation.md#the-texts-of-the-emails). `GET /customers/:id/emails` and `GET /invoices/:id/emails` need the right to write to the customers.
 
 ## Import, Exports And Personal Data
 

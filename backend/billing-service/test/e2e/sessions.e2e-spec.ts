@@ -11,6 +11,7 @@ import {
   signUp,
   uniqueEmail,
 } from '../utils/e2e-signup';
+import { TERMS_VERSION } from '../../src/terms/terms';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -63,6 +64,7 @@ describe('Sessions e2e', () => {
         companyName: 'Acme',
         email: uniqueEmail('cookie'),
         password: PASSWORD,
+        acceptedTerms: TERMS_VERSION,
       })
       .expect(201);
     const [cookie] = res.headers['set-cookie'] as unknown as string[];

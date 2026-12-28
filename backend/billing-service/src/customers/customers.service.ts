@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { endPortalAccess } from '../portal/portal-access';
 import { RESERVED_REFUND } from '../payments/refund-states';
+import { EMAIL_SUMMARY } from '../email/email-history';
 import { PrismaService } from '../prisma.service';
 import { Customer, InvoiceStatus, Prisma, VatTreatment } from '@prisma/client';
 import { remainingAmount } from '../invoices/invoice-settlement';
@@ -43,6 +44,8 @@ export type CustomerSummary = {
   invoices: Record<InvoiceStatus, number>;
   balances: CustomerBalance[];
 };
+
+const MAX_EMAILS = 50;
 
 @Injectable()
 export class CustomersService {
@@ -99,6 +102,25 @@ export class CustomersService {
   }
 
   /** Computed on all the invoices, however many there are. */
+  /** The last ones written to the customer, about their invoices or the portal. */
+  async findEmails(id: number) {
+    const tenantId = this.tenantContext.getTenantId();
+    await this.get(id);
+
+    return this.prisma.emailMessage.findMany({
+      where: {
+        tenantId,
+        OR: [{ customerId: id }, { invoice: { customerId: id } }],
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: MAX_EMAILS,
+      select: {
+        ...EMAIL_SUMMARY,
+        invoice: { select: { id: true, invoiceNumber: true } },
+      },
+    });
+  }
+
   async getSummary(id: number): Promise<CustomerSummary> {
     const tenantId = this.tenantContext.getTenantId();
     await this.get(id);

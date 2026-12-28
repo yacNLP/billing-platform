@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { Server } from 'http';
 import { PrismaService } from '../../src/prisma.service';
+import { TERMS_VERSION } from '../../src/terms/terms';
 
 export const PASSWORD = 'password123';
 let counter = 0;
@@ -30,7 +31,13 @@ export async function signUp(
   const email = uniqueEmail('account');
   const res = await request(server)
     .post('/auth/signup')
-    .send({ companyName: 'Acme', email, password: PASSWORD, ...overrides })
+    .send({
+      companyName: 'Acme',
+      email,
+      password: PASSWORD,
+      acceptedTerms: TERMS_VERSION,
+      ...overrides,
+    })
     .expect(201);
 
   return {

@@ -9,6 +9,7 @@ import {
 import { IsCurrency } from '../../common/validation/is-currency.decorator';
 import { IsNewPassword } from '../../common/validation/is-password.decorator';
 import { NormalizeEmail, Trim } from '../../common/validation/transforms';
+import { IsCurrentTerms } from '../../terms/terms';
 import { LOCALES } from '../../email/email-template';
 import type { Locale } from '../../email/email-template';
 
@@ -30,6 +31,10 @@ export class SignupDto {
 
   @IsNewPassword()
   password!: string;
+
+  /** The version of the terms of service that was read and accepted. */
+  @IsCurrentTerms()
+  acceptedTerms!: string;
 
   @IsOptional()
   @IsEmail()

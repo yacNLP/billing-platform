@@ -53,6 +53,8 @@ export type ResetPasswordRequest = {
 };
 
 export type SignupRequest = {
+  /** The version of the terms of service on the screen. */
+  acceptedTerms: string;
   billingEmail?: string;
   /** The code of the offer to try. */
   offer?: string;

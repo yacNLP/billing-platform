@@ -3,6 +3,7 @@ import request from 'supertest';
 import { Server } from 'http';
 
 import { PrismaService } from '../../src/prisma.service';
+import { TERMS_VERSION } from '../../src/terms/terms';
 import { createE2eApp } from '../utils/e2e-app';
 import { PASSWORD, TestWorkspace } from '../utils/e2e-billing';
 import { E2EClient } from '../utils/e2e-client';
@@ -256,7 +257,11 @@ describe('One account in several workspaces e2e', () => {
       where: { email },
       data: { emailVerifiedAt: null },
     });
-    const body = { companyName: 'Second', defaultCurrency: 'usd' };
+    const body = {
+      companyName: 'Second',
+      defaultCurrency: 'usd',
+      acceptedTerms: TERMS_VERSION,
+    };
     await admin.post('/account/workspaces', body).expect(403);
     await verifyWithoutEmail(prisma, email);
     use(admin, await admin.post('/account/workspaces', body).expect(201));

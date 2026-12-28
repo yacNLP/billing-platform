@@ -77,6 +77,15 @@ The migrations copy the role and the ownership of each user to a membership, and
 
 The last one renames `User.password` to `passwordHash`. From then on, **no version older than the memberships can sign anybody in**. During a deploy, that is the time for the new version to start: whoever is signed in goes on working, a new sign-in waits. If the new version does not start, see [production-deployment.md](production-deployment.md#rollback).
 
+## Terms Of Service
+
+Whoever opens a company accepts the terms for it: at the sign-up, and for each company added later. `TermsAcceptance` keeps the company, the person and their address, the version and the time, even once the account is deleted. It is written once: PostgreSQL refuses to change it. The audit log says it too, and the archive of the company contains it.
+
+- The version is `TERMS_VERSION`, in `src/terms/terms.ts` and in the dashboard next to the text (`src/features/legal/documents.ts`). Change both with the text. The API refuses another version than its own, so nobody accepts a text that was not on the screen.
+- A company that has not accepted the current version sees a banner, for those who manage it (`GET` and `POST /workspace/terms`). Nothing is blocked meanwhile: whether it should be, and after what notice, is a decision for the contract.
+- Deploy the API and the dashboard together: between the two, a sign-up is refused.
+- The text is still a draft. A lawyer has to complete it before the first sale. The version then changes, and the companies are asked again.
+
 ## Rollback
 
 An older version runs on the migrated database, but it knows one role per user, as it was on the day of the migration, and neither the second factor, the closed companies, nor the companies that somebody left. Left to itself, it would give all of that back. So:

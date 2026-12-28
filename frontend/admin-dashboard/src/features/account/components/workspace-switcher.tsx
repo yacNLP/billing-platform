@@ -17,6 +17,8 @@ import {
 } from "@/features/account/account-api";
 import { roleLabels } from "@/features/auth/permissions";
 import { useOpenSession } from "@/features/auth/use-open-session";
+import { AcceptTermsField } from "@/features/legal/accept-terms-field";
+import { TERMS_VERSION } from "@/features/legal/documents";
 import { useI18n } from "@/i18n/i18n";
 
 /** Goes from one company to another, or adds one. */
@@ -144,12 +146,14 @@ function CreateWorkspaceForm({ onCreated }: { onCreated: () => void }) {
   const openSession = useOpenSession();
   const [companyName, setCompanyName] = useState("");
   const [currency, setCurrency] = useState("EUR");
+  const [isAccepted, setIsAccepted] = useState(false);
   const [create, { isLoading }] = useCreateWorkspaceMutation();
   const { errorMessage, handleSubmit } = useFormSubmit(
     async () => {
       const { accessToken } = await create({
         companyName: companyName.trim(),
         defaultCurrency: currency.trim().toUpperCase(),
+        acceptedTerms: TERMS_VERSION,
       }).unwrap();
       return accessToken;
     },
@@ -178,6 +182,7 @@ function CreateWorkspaceForm({ onCreated }: { onCreated: () => void }) {
         required
         value={currency}
       />
+      <AcceptTermsField isAccepted={isAccepted} onChange={setIsAccepted} />
       <FormError message={errorMessage} />
       <SubmitButton isLoading={isLoading}>{t("Add the company")}</SubmitButton>
     </form>

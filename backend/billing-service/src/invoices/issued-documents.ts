@@ -1,7 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type { PrintedDocument } from './document-pdf';
-import { SAMPLE_PREFIX } from './invoice-number';
+import type { PrintedDocument, PrintedLogo } from './document-pdf';
+import { SAMPLE_PREFIX } from '../numbering/number-format';
 import { DocumentSnapshot, getDocumentContext } from './invoice-snapshot';
 import { creditTotals, totalsOf } from './invoice-tax';
 import { lastDayOf, subscriptionLineText } from './issue-invoice';
@@ -41,7 +41,8 @@ export async function readInvoice(
       : [
           {
             description: subscriptionLineText(
-              invoice.subscription.plan.name,
+              // Only the invoices older than the lines have none.
+              invoice.subscription?.plan.name ?? invoice.invoiceNumber,
               invoice,
               snapshot.locale,
             ),
@@ -62,15 +63,33 @@ export async function readInvoice(
       number: invoice.invoiceNumber,
       issuedAt: invoice.issuedAt,
       dueAt: invoice.dueAt,
+      isOneOff: invoice.subscriptionId === null,
       periodStart: invoice.periodStart,
       periodLastDay: lastDayOf(invoice),
       currency: invoice.currency,
       snapshot,
+      logo: await readLogo(client, tenantId, snapshot),
       lines,
       totals: totalsOf(lines),
     },
     isFrozen: invoice.snapshot !== null,
   };
+}
+
+/** The logo that a document prints, null without any. */
+export async function readLogo(
+  client: Client,
+  tenantId: number,
+  { look }: DocumentSnapshot,
+): Promise<PrintedLogo | null> {
+  if (!look?.logoId) {
+    return null;
+  }
+
+  return client.documentLogo.findUniqueOrThrow({
+    where: { id: look.logoId, tenantId },
+    select: { content: true, width: true, height: true },
+  });
 }
 
 export async function readCreditNote(
@@ -88,6 +107,7 @@ export async function readCreditNote(
   }
 
   const { invoice } = creditNote;
+  const snapshot = creditNote.snapshot as DocumentSnapshot;
   // The tax by rate depends on the credit notes before this one, which share
   // the same rounding.
   const earlier = await client.creditNoteLine.findMany({
@@ -105,7 +125,8 @@ export async function readCreditNote(
       periodStart: invoice.periodStart,
       periodLastDay: lastDayOf(invoice),
       currency: creditNote.currency,
-      snapshot: creditNote.snapshot as DocumentSnapshot,
+      snapshot,
+      logo: await readLogo(client, tenantId, snapshot),
       lines: creditNote.lines.map((line) => ({
         ...line,
         quantity: null,

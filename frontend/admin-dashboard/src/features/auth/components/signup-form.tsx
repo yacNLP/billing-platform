@@ -9,6 +9,8 @@ import { useI18n } from "@/i18n/i18n";
 import { applyAuthenticatedSession } from "@/features/auth/auth-actions";
 import { useSignupMutation } from "@/features/auth/auth-api";
 import { buildSessionFromToken } from "@/features/auth/session";
+import { AcceptTermsField } from "@/features/legal/accept-terms-field";
+import { TERMS_VERSION } from "@/features/legal/documents";
 import { useGetPublicOffersQuery } from "@/features/workspace-plan/workspace-plan-api";
 import { useAppDispatch } from "@/store/hooks";
 
@@ -41,6 +43,7 @@ export function SignupForm() {
   const [password, setPassword] = useState("");
   const [billingEmail, setBillingEmail] = useState("");
   const [defaultCurrency, setDefaultCurrency] = useState("EUR");
+  const [isAccepted, setIsAccepted] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -62,6 +65,7 @@ export function SignupForm() {
         name: name.trim(),
         email: email.trim().toLowerCase(),
         password,
+        acceptedTerms: TERMS_VERSION,
         locale,
         ...(offer ? { offer: offer.code } : {}),
         ...(billingEmail.trim()
@@ -212,6 +216,8 @@ export function SignupForm() {
           </label>
         </div>
 
+        <AcceptTermsField isAccepted={isAccepted} onChange={setIsAccepted} />
+
         {errorMessage ? (
           <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {errorMessage}
@@ -237,10 +243,6 @@ export function SignupForm() {
         </Link>
       </p>
       <p className="mt-3 text-center text-sm text-slate-600">
-        <Link className="hover:underline" href="/legal/terms">
-          {t("Terms of service")}
-        </Link>{" "}
-        ·{" "}
         <Link className="hover:underline" href="/legal/privacy">
           {t("Privacy")}
         </Link>

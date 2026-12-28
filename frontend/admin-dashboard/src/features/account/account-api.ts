@@ -101,7 +101,11 @@ export const accountApi = baseApi
       }),
       createWorkspace: build.mutation<
         LoginResponse,
-        { companyName: string; defaultCurrency: string }
+        {
+          acceptedTerms: string;
+          companyName: string;
+          defaultCurrency: string;
+        }
       >({
         query: (body) => ({ url: "/account/workspaces", method: "POST", body }),
       }),

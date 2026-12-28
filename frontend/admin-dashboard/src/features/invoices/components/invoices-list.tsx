@@ -36,6 +36,8 @@ const statusClassNameMap: Record<InvoiceStatus, string> = {
 
 type InvoicesListProps = {
   action?: ReactNode;
+  /** Above the list. */
+  drafts?: ReactNode;
 };
 
 function getQueryParams(searchParams: URLSearchParams): InvoicesQueryParams {
@@ -69,7 +71,7 @@ function hasActiveFilters(queryParams: InvoicesQueryParams): boolean {
   );
 }
 
-export function InvoicesList({ action }: InvoicesListProps) {
+export function InvoicesList({ action, drafts }: InvoicesListProps) {
   const { formatDate, formatMoney, t } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
@@ -192,12 +194,15 @@ export function InvoicesList({ action }: InvoicesListProps) {
 
   if (isEmptyDataset && !hasFilters) {
     return (
-      <StatePanel
-        action={action}
-        eyebrow={t("Invoices")}
-        title={t("Invoices")}
-        message={t("No invoices found yet.")}
-      />
+      <>
+        <StatePanel
+          action={action}
+          eyebrow={t("Invoices")}
+          title={t("Invoices")}
+          message={t("No invoices found yet.")}
+        />
+        {drafts}
+      </>
     );
   }
 
@@ -210,6 +215,8 @@ export function InvoicesList({ action }: InvoicesListProps) {
           title={t("Invoices")}
           description={t("Follow what is billed, collected and overdue.")}
         />
+
+        {drafts}
 
         {isFetching ? (
           <p className="mt-6 text-sm text-slate-600">
@@ -338,13 +345,12 @@ export function InvoicesList({ action }: InvoicesListProps) {
           <ul className="divide-y divide-[var(--color-border)]">
             {data.data.map((invoice) => {
               const customerLabel = `${invoice.customer.name} · ${invoice.customer.email}`;
-              const subscriptionLabel = t(
-                "Subscription #{subscriptionId} · {name}",
-                {
-                  subscriptionId: invoice.subscriptionId,
-                  name: invoice.subscription.plan.name,
-                },
-              );
+              const subscriptionLabel = invoice.subscription
+                ? t("Subscription #{subscriptionId} · {name}", {
+                    subscriptionId: invoice.subscription.id,
+                    name: invoice.subscription.plan.name,
+                  })
+                : t("One-off invoice");
               const remainingAmount = getRemainingAmount(invoice);
               const balance = getBalance(invoice);
 

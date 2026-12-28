@@ -1,7 +1,8 @@
 import { Invoice, InvoiceStatus, Prisma } from '@prisma/client';
+import { lockTenant } from '../common/tenant/lock-tenant';
 import { getDocumentContext } from './invoice-snapshot';
 import { assertComplete } from './invoice-requirements';
-import { totalsOf, vatRateOf } from './invoice-tax';
+import { type TaxContext, totalsOf, vatRateOf } from './invoice-tax';
 import { nextInvoiceNumber } from './invoice-number';
 import { startOfDay } from '../subscriptions/billing-period';
 
@@ -16,10 +17,11 @@ export type InvoiceLineInput = {
   vatRate?: number;
 };
 
-type InvoiceInput = {
+export type InvoiceInput = {
   tenantId: number;
   customerId: number;
-  subscriptionId: number;
+  /** Null for a one-off invoice. */
+  subscriptionId: number | null;
   /** When it completes the invoice of the period after a change. */
   subscriptionChangeId?: number;
   currency: string;
@@ -28,6 +30,8 @@ type InvoiceInput = {
   issuedAt: Date;
   dueAt: Date;
   lines: InvoiceLineInput[];
+  /** Printed on this invoice only. */
+  terms?: string | null;
 };
 
 /**
@@ -36,24 +40,22 @@ type InvoiceInput = {
  */
 export async function issueInvoice(
   tx: Prisma.TransactionClient,
-  { lines: inputs, ...data }: InvoiceInput,
+  { lines: inputs, terms, ...data }: InvoiceInput,
 ): Promise<Invoice> {
-  const { snapshot, tax } = await getDocumentContext(
+  // The settings that it reads stay those of the company until it is issued.
+  await lockTenant(tx, data.tenantId);
+  const context = await getDocumentContext(tx, data.tenantId, data.customerId);
+  const snapshot = { ...context.snapshot, ...(terms ? { terms } : {}) };
+  assertComplete(snapshot, { id: data.customerId, name: snapshot.buyer.name });
+  const invoiceNumber = await nextInvoiceNumber(
     tx,
     data.tenantId,
-    data.customerId,
+    data.issuedAt,
   );
-  assertComplete(snapshot, { id: data.customerId, name: snapshot.buyer.name });
-  const invoiceNumber = await nextInvoiceNumber(tx, data.tenantId);
-  const lines = inputs.map((line, index) => ({
+  const lines = priceLines(context.tax, inputs).map((line, index) => ({
+    ...line,
     tenantId: data.tenantId,
     position: index + 1,
-    description: line.description,
-    quantity: line.quantity,
-    unitAmount: line.unitAmount,
-    discountAmount: line.discountAmount ?? 0,
-    amount: line.quantity * line.unitAmount - (line.discountAmount ?? 0),
-    vatRate: vatRateOf(tax, line.vatRate),
   }));
   const totals = totalsOf(lines);
 
@@ -70,6 +72,20 @@ export async function issueInvoice(
       lines: { create: lines },
     },
   });
+}
+
+/** The amount and the VAT of each line, as an invoice stores them. */
+export function priceLines(tax: TaxContext, lines: InvoiceLineInput[]) {
+  return lines.map(
+    ({ description, quantity, unitAmount, discountAmount = 0, vatRate }) => ({
+      description,
+      quantity,
+      unitAmount,
+      discountAmount,
+      amount: quantity * unitAmount - discountAmount,
+      vatRate: vatRateOf(tax, vatRate),
+    }),
+  );
 }
 
 /**

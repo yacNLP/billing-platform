@@ -18,6 +18,10 @@ test("a new workspace verifies its address, then invites a colleague", async ({
   await page.getByLabel("Your name").fill("Zoé Martin");
   await page.getByLabel("Admin email").fill(owner);
   await page.getByLabel("Password").fill(password);
+  // The browser stops on the terms.
+  await page.getByRole("button", { name: "Create workspace" }).click();
+  await expect(page).toHaveURL(/signup/);
+  await page.getByLabel("I accept the terms of service").check();
   await page.getByRole("button", { name: "Create workspace" }).click();
   await page.waitForURL("**/dashboard");
   await expect(page.getByRole("link", { name: "My account" })).toContainText(

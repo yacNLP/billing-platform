@@ -116,7 +116,8 @@ function notesOf(document: PrintedDocument): (string | null)[] {
         ? labels.register(seller.registerCity, seller.siren)
         : null,
     ],
-    ['AAI', snapshot.footer],
+    ['AAI', document.kind === 'invoice' ? (snapshot.terms ?? null) : null],
+    ['AAI', [snapshot.look?.note, snapshot.footer].filter(Boolean).join('\n')],
     ['PMT', labels.recoveryCharge],
     ['PMD', terms ?? labels.latePenalties],
     ['AAB', terms ?? labels.noDiscount],
@@ -315,12 +316,15 @@ function settlement(document: PrintedDocument): string | null {
       element('ram:EndDateTime', [dateTime(document.periodLastDay)]),
     ]),
     element('ram:SpecifiedTradePaymentTerms', [
+      element(
+        'ram:Description',
+        document.kind === 'invoice'
+          ? (snapshot.look?.paymentTerms ?? null)
+          : `${LABELS[snapshot.locale].correctedInvoice} ${document.invoiceNumber}`,
+      ),
       document.kind === 'invoice'
         ? element('ram:DueDateDateTime', [dateTime(document.dueAt)])
-        : element(
-            'ram:Description',
-            `${LABELS[snapshot.locale].correctedInvoice} ${document.invoiceNumber}`,
-          ),
+        : null,
     ]),
     element('ram:SpecifiedTradeSettlementHeaderMonetarySummation', [
       element(

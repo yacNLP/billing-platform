@@ -92,6 +92,7 @@ model Customer {
 
   subscriptions Subscription[]
   invoices      Invoice[]
+  invoiceDrafts InvoiceDraft[]
   stripeCustomer StripeCustomer?
   portalLinks    PortalLink[]
   portalSessions PortalSession[]
@@ -229,8 +230,9 @@ model Invoice {
   tenantId       Int
   tenant         Tenant        @relation(fields: [tenantId], references: [id])
 
-  subscriptionId Int
-  subscription   Subscription  @relation(fields: [subscriptionId], references: [id])
+  // Null for a one-off invoice, whose period is the time of the service.
+  subscriptionId Int?
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
 
   customerId     Int
   customer       Customer      @relation(fields: [customerId], references: [id])
@@ -283,6 +285,38 @@ model Invoice {
   @@index([customerId])
   @@index([status])
   @@index([dueAt])
+}
+
+/// A one-off invoice being prepared: no number, no legal value, can change and
+/// be deleted. Issuing it deletes it, in the same transaction.
+model InvoiceDraft {
+  id Int @id @default(autoincrement())
+
+  tenantId Int
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  customerId Int
+  customer   Customer @relation(fields: [customerId], references: [id])
+
+  currency     String    @db.VarChar(3)
+  /// As CreateInvoiceDto has them, checked again at the issue.
+  lines        Json
+  serviceStart DateTime  @db.Date
+  /// The last day, included.
+  serviceEnd   DateTime  @db.Date
+  /// The day of the issue when null.
+  issuedOn     DateTime? @db.Date
+  dueOn        DateTime  @db.Date
+  /// Printed under the total: payment terms, reference of an order...
+  terms        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  /// Of two people who edit or issue it, the second one is told.
+  version   Int      @default(1)
+
+  @@index([tenantId, id])
+  @@index([customerId])
 }
 
 /// One effective interruption of the service. Dates are those of the service,
@@ -548,6 +582,28 @@ model Refund {
   @@index([paymentId])
 }
 
+/// The logo of a company. Its picture never changes: an issued document keeps the
+/// id of the one of its day, in its snapshot.
+model DocumentLogo {
+  id          Int      @id @default(autoincrement())
+
+  tenantId    Int
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  contentType String   @db.VarChar(20)
+  content     Bytes
+  width       Int
+  height      Int
+  sha256      String   @db.VarChar(64)
+
+  createdAt   DateTime @default(now())
+
+  settings    TenantSettings[]
+
+  @@unique([tenantId, sha256])
+  @@unique([id, tenantId])
+}
+
 /// The PDF of an invoice or of a credit note, served unchanged once generated.
 model StoredDocument {
   id           Int         @id @default(autoincrement())
@@ -623,18 +679,21 @@ model Tenant {
   plans         Plan[]
   subscriptions Subscription[]
   invoices      Invoice[]
+  invoiceDrafts InvoiceDraft[]
   payments      Payment[]
   auditLogs     AuditLog[]
   suspensions   SubscriptionSuspension[]
   regularizations InvoiceRegularization[]
   mrrSnapshots  MrrSnapshot[]
   invitations   Invitation[]
+  emailWordings EmailWording[]
   emails        EmailMessage[]
   invoiceLines    InvoiceLine[]
   creditNotes     CreditNote[]
   creditNoteLines CreditNoteLine[]
   refunds         Refund[]
   documents       StoredDocument[]
+  documentLogos DocumentLogo[]
   jobRuns         JobRun[]
   stripeAccount   StripeAccount?
   stripeCustomers StripeCustomer[]
@@ -655,7 +714,43 @@ model Tenant {
   portalLinks         PortalLink[]
   portalSessions      PortalSession[]
   methodSetups        PaymentMethodSetup[]
+  numberingSeries     NumberingSeries[]
+  termsAcceptances    TermsAcceptance[]
 
+}
+
+enum NumberedDocument {
+  INVOICE
+  CREDIT_NOTE
+}
+
+/// How the documents of a company are numbered, one row for each choice. The
+/// last one is in use. Without any, the numbers are INV-<tenant>-000001 and
+/// CN-<tenant>-000001, counted on the tenant. Its format never changes.
+model NumberingSeries {
+  id       Int              @id @default(autoincrement())
+
+  tenantId Int
+  tenant   Tenant           @relation(fields: [tenantId], references: [id])
+
+  kind     NumberedDocument
+  prefix   String           @db.VarChar(20)
+  // Written after the prefix. The numbers then start again at 1 each year.
+  hasYear  Boolean
+  digits   Int
+  // More than 1 when it follows the numbers of another software.
+  firstNumber Int
+  // Of lastNumber, when the number has a year.
+  year        Int?
+  lastNumber  Int
+  // Null while the series numbered nothing: it can then be replaced freely.
+  lastIssuedAt DateTime?
+  // Why a series already used was replaced by this one.
+  reason      String?      @db.VarChar(300)
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, kind, id])
 }
 
 /// The MRR on a day, by currency: it cannot be computed afterwards.
@@ -715,6 +810,12 @@ model TenantSettings {
   // Days of delay after which the action center asks to decide on a suspension.
   suspensionDecisionDays Int @default(15)
   invoiceFooter   String?  @db.Text
+  // How the documents look, on top of the texts above. See DocumentLogo.
+  logoId          Int?
+  logo            DocumentLogo? @relation(fields: [logoId, tenantId], references: [id, tenantId], onDelete: NoAction)
+  accentColor     String?  @db.VarChar(7)
+  paymentTermsText String? @db.Text
+  documentNote    String?  @db.Text
   // Where the customers send their transfers.
   iban            String?  @db.VarChar(34)
   bic             String?  @db.VarChar(11)
@@ -775,6 +876,7 @@ model User {
   jobRuns             JobRun[]
   supportGrants       SupportGrant[]
   platformActions     PlatformAction[]
+  termsAcceptances    TermsAcceptance[]
 
   createdAt DateTime @default(now())
   subscriptionChanges SubscriptionChange[]
@@ -986,6 +1088,25 @@ model EmailMessage {
   @@index([tenantId, createdAt])
   @@index([invoiceId])
   @@index([customerId])
+}
+
+// What a company writes in its emails instead of the default text. The kinds
+// and the variables are in src/invoices/email-wordings.ts.
+model EmailWording {
+  id       Int    @id @default(autoincrement())
+  tenantId Int
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  kind    String  @db.VarChar(30)
+  locale  String  @db.VarChar(2)
+  // Null for the signature, which ends the other emails.
+  subject String? @db.VarChar(150)
+  text    String  @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, kind, locale])
 }
 
 enum JobTrigger {
@@ -1551,4 +1672,23 @@ model PaymentMethodSetup {
   // And a partial unique index on customerId for the one that is open.
   @@index([tenantId])
   @@index([customerId])
+}
+
+/// Who accepted which version of the terms of service. Never changed.
+model TermsAcceptance {
+  id         Int      @id @default(autoincrement())
+
+  tenantId   Int
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+
+  /// Null once the account is deleted: its address stays in the proof.
+  userId     Int?
+  user       User?    @relation(fields: [userId], references: [id])
+  acceptedBy String
+
+  version    String   @db.VarChar(40)
+  acceptedAt DateTime @default(now())
+
+  @@unique([tenantId, version])
+  @@index([userId])
 }

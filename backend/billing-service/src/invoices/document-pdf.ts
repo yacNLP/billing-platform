@@ -17,6 +17,12 @@ export type DocumentLine = {
   vatRate: number | null;
 };
 
+export type PrintedLogo = {
+  content: Uint8Array;
+  width: number;
+  height: number;
+};
+
 export type PrintedDocument = {
   number: string;
   issuedAt: Date;
@@ -28,12 +34,16 @@ export type PrintedDocument = {
   /** The last day billed, not the first one of the next period. */
   periodLastDay: Date;
   snapshot: DocumentSnapshot;
+  /** The picture that the snapshot names. */
+  logo?: PrintedLogo | null;
   lines: DocumentLine[];
   totals: InvoiceTotals;
 } & (
   | {
       kind: 'invoice';
       dueAt: Date;
+      /** Without a subscription: its period is the time of the service. */
+      isOneOff?: boolean;
     }
   | {
       kind: 'creditNote';
@@ -52,6 +62,8 @@ const MARGIN = 48;
 const RIGHT = 547;
 const WIDTH = RIGHT - MARGIN;
 const BOTTOM = 770;
+/** Where the logo fits, on the right of the title. */
+const LOGO = { width: 150, height: 64 };
 const COLORS = {
   text: '#0f172a',
   muted: '#475569',
@@ -66,6 +78,7 @@ export const LABELS = {
     issuedAt: 'Date d’émission',
     dueAt: 'Date d’échéance',
     period: 'Période facturée',
+    serviceDate: 'Date de la prestation',
     periodText: (from: string, to: string) => `du ${from} au ${to}`,
     correctedInvoice: 'Facture corrigée',
     invoiceOf: (number: string, date: string) => `${number} du ${date}`,
@@ -104,6 +117,7 @@ export const LABELS = {
     reverseCharge: 'Autoliquidation.',
     outsideEu: 'TVA non applicable, article 259-1 du CGI.',
     onDebits: 'Option pour le paiement de la taxe d’après les débits.',
+    paymentTerms: (text: string) => `Conditions de paiement\u00a0: ${text}`,
     latePayment:
       'Pas d’escompte pour paiement anticipé. En cas de retard, des pénalités sont dues au taux de la Banque centrale européenne majoré de 10 points, ainsi qu’une indemnité forfaitaire de 40 € pour frais de recouvrement.',
     // The same, as the separate mentions of an electronic invoice.
@@ -121,6 +135,7 @@ export const LABELS = {
     issuedAt: 'Issue date',
     dueAt: 'Due date',
     period: 'Billing period',
+    serviceDate: 'Date of the service',
     periodText: (from: string, to: string) => `${from} to ${to}`,
     correctedInvoice: 'Corrected invoice',
     invoiceOf: (number: string, date: string) => `${number} of ${date}`,
@@ -159,6 +174,7 @@ export const LABELS = {
     outsideEu:
       'VAT not applicable, article 259-1 of the French tax code (CGI).',
     onDebits: 'VAT payable on issue of the invoice.',
+    paymentTerms: (text: string) => `Payment terms: ${text}`,
     latePayment:
       'No discount for early payment. Late payments bear interest at the rate of the European Central Bank plus 10 points, and a fixed recovery charge of €40.',
     transfer: (number: string, iban: string, bic: string | null) =>
@@ -202,6 +218,7 @@ class DocumentWriter {
   private readonly labels: (typeof LABELS)[Locale];
   private readonly snapshot: DocumentSnapshot;
   private readonly hasVat: boolean;
+  private readonly accent: string;
 
   constructor(
     private readonly pdf: PDFKit.PDFDocument,
@@ -210,6 +227,7 @@ class DocumentWriter {
     this.snapshot = document.snapshot;
     this.labels = LABELS[this.snapshot.locale];
     this.hasVat = document.totals.amountTax !== null;
+    this.accent = this.snapshot.look?.accentColor ?? COLORS.text;
   }
 
   write(): void {
@@ -217,6 +235,7 @@ class DocumentWriter {
     this.writeParties();
     this.writeLines();
     this.writeTotals();
+    this.writeTerms();
     this.writeBankAccount();
     this.writeMentions();
     this.writePageNumbers();
@@ -230,13 +249,7 @@ class DocumentWriter {
         ? [
             [labels.issuedAt, this.date(document.issuedAt)],
             [labels.dueAt, this.date(document.dueAt)],
-            [
-              labels.period,
-              labels.periodText(
-                this.date(document.periodStart),
-                this.date(document.periodLastDay),
-              ),
-            ],
+            this.periodOf(document),
           ]
         : [
             [labels.issuedAt, this.date(document.issuedAt)],
@@ -250,16 +263,58 @@ class DocumentWriter {
             [labels.reason, document.reason],
           ];
 
-    this.text(labels[document.kind], MARGIN, MARGIN, { size: 20, bold: true });
-    this.text(document.number, MARGIN, pdf.y + 2, { size: 11 });
+    const { logo } = document;
+    const width = logo ? WIDTH - LOGO.width - 20 : WIDTH;
+    const labelWidth = logo ? 100 : 120;
+
+    if (logo) {
+      // A small picture would be blurred if it was enlarged.
+      const scale = Math.min(
+        1,
+        LOGO.width / logo.width,
+        LOGO.height / logo.height,
+      );
+      pdf.image(Buffer.from(logo.content), RIGHT - logo.width * scale, MARGIN, {
+        width: logo.width * scale,
+        height: logo.height * scale,
+      });
+    }
+
+    this.text(labels[document.kind], MARGIN, MARGIN, {
+      size: 20,
+      bold: true,
+      accent: true,
+      width,
+    });
+    this.text(document.number, MARGIN, pdf.y + 2, { size: 11, width });
     pdf.y += 12;
 
     for (const [label, value] of facts) {
       const y = pdf.y;
-      this.text(label, MARGIN, y, { size: 9, muted: true, width: 120 });
-      this.text(value, MARGIN + 125, y, { size: 9, width: WIDTH - 125 });
+      this.text(label, MARGIN, y, { size: 9, muted: true, width: labelWidth });
+      this.text(value, MARGIN + labelWidth + 5, y, {
+        size: 9,
+        width: width - labelWidth - 5,
+      });
       pdf.y += 3;
     }
+
+    if (logo) {
+      pdf.y = Math.max(pdf.y, MARGIN + LOGO.height);
+    }
+  }
+
+  private periodOf(
+    document: PrintedDocument & { kind: 'invoice' },
+  ): [string, string] {
+    const { labels } = this;
+    const from = this.date(document.periodStart);
+    const to = this.date(document.periodLastDay);
+
+    return [
+      document.isOneOff ? labels.serviceDate : labels.period,
+      from === to ? from : labels.periodText(from, to),
+    ];
   }
 
   private writeParties(): void {
@@ -396,7 +451,7 @@ class DocumentWriter {
     }
 
     this.pdf.y = y + 15;
-    this.rule();
+    this.rule(this.snapshot.look?.accentColor ?? undefined);
   }
 
   private writeTotals(): void {
@@ -436,16 +491,35 @@ class DocumentWriter {
       size,
       bold,
       muted: !bold,
+      accent: bold,
       width: 195,
       right: true,
     });
     this.text(this.money(amount), 445, y, {
       size,
       bold,
+      accent: bold,
       width: 102,
       right: true,
     });
     this.pdf.y = y + 18;
+  }
+
+  private writeTerms(): void {
+    const { document, pdf, snapshot } = this;
+
+    if (document.kind !== 'invoice' || !snapshot.terms) {
+      return;
+    }
+
+    pdf.y += 14;
+    this.keepTogether(
+      pdf
+        .font('regular')
+        .fontSize(9)
+        .heightOfString(snapshot.terms, { width: WIDTH }),
+    );
+    this.text(snapshot.terms, MARGIN, pdf.y, { size: 9 });
   }
 
   private writeBankAccount(): void {
@@ -474,9 +548,13 @@ class DocumentWriter {
     const { labels, snapshot, document } = this;
     const isInvoice = document.kind === 'invoice';
     const mentions = [
+      isInvoice &&
+        snapshot.look?.paymentTerms &&
+        labels.paymentTerms(snapshot.look.paymentTerms),
       labels.operations[snapshot.operationCategory],
       ...(this.hasVat ? this.vatMentions() : []),
-      isInvoice && (snapshot.latePaymentTerms ?? labels.latePayment),
+      ...(isInvoice ? this.latePaymentMentions() : []),
+      snapshot.look?.note,
       isInvoice && snapshot.footer,
     ].filter((mention) => typeof mention === 'string');
 
@@ -491,6 +569,21 @@ class DocumentWriter {
       this.text(mention, MARGIN, this.pdf.y, { size: 8, muted: true });
       this.pdf.y += 5;
     }
+  }
+
+  /** The law asks for these ones: a text of the company adds to them. */
+  private latePaymentMentions(): string[] {
+    const { labels, snapshot } = this;
+    const terms = snapshot.latePaymentTerms;
+
+    if (!terms) {
+      return [labels.latePayment];
+    }
+
+    // An older document stays as it was issued.
+    return !snapshot.look || /\b40\b/.test(terms)
+      ? [terms]
+      : [terms, labels.recoveryCharge];
   }
 
   private vatMentions(): string[] {
@@ -573,6 +666,7 @@ class DocumentWriter {
       size: number;
       bold?: boolean;
       muted?: boolean;
+      accent?: boolean;
       right?: boolean;
       width?: number;
     },
@@ -580,16 +674,22 @@ class DocumentWriter {
     this.pdf
       .font(options.bold ? 'bold' : 'regular')
       .fontSize(options.size)
-      .fillColor(options.muted ? COLORS.muted : COLORS.text)
+      .fillColor(
+        options.muted
+          ? COLORS.muted
+          : options.accent
+            ? this.accent
+            : COLORS.text,
+      )
       .text(value, x, y, {
         width: options.width ?? WIDTH,
         align: options.right ? 'right' : 'left',
       });
   }
 
-  private rule(): void {
+  private rule(color = COLORS.rule): void {
     this.pdf
-      .strokeColor(COLORS.rule)
+      .strokeColor(color)
       .lineWidth(0.5)
       .moveTo(MARGIN, this.pdf.y)
       .lineTo(RIGHT, this.pdf.y)

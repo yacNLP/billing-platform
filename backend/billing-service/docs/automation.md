@@ -60,3 +60,23 @@ An email can wait for hours when the provider does not answer. The invoice is th
 - when what remains to pay changed, the message is written again with the right amount
 
 An email dropped this way stays in the history of the invoice, `SKIPPED`, with the reason in `lastError`. A payment recorded in the instant when the provider receives the email is not seen.
+
+## The texts of the emails
+
+A company can write, in French and in English, the email of an invoice, the reminder sent before the due date, the one sent after it, and the signature that ends them. Without its own text, the default one of `src/invoices/email-wordings.ts` is used. A reminder sent on the due date, or later, is one of "after". The notice of a failed payment keeps its text, with the signature.
+
+- **Values**: `{{customerName}}`, `{{companyName}}`, `{{invoiceNumber}}`, `{{amountDue}}` (what remains to pay), `{{invoiceTotal}}`, `{{issueDate}}`, `{{dueDate}}`. Any other one is refused
+- **Plain text only**: HTML is shown as typed, never run. Links are refused, `example.com` included, because the mail programs make them clickable: an email about an invoice must not send the customer to another site. An email address is allowed. Invisible characters are refused, and the subject is one line, so that it cannot add a header
+- the name of a customer or of the company that looks like a link is written so that it cannot be clicked
+- **Always added by RevenueOps**: the name of the company at the top and at the end, the invoice, the button to see it online when online payment is on, and the announcement of an automatic charge
+- the address of the sender cannot be chosen, the replies go to the billing email of the settings
+- 150 characters for a subject, 3,000 for a text, 500 for the signature
+- the limits of the sending, and the verified address that it needs, are the same as with the default texts
+
+**An email keeps the text that it was written with.** Changing a text does not touch the emails that wait for a new attempt. The exception is an email whose amount is no longer right: it is written again as a whole, with the texts of that moment.
+
+The preview uses made-up values and sends nothing.
+
+## The history
+
+The page of an invoice, and the one of a customer, list the emails with their date, their kind, their subject and their status, for the members who can write to the customers. The page of a customer shows the 50 last ones; the archive of the company has them all. The content is erased once sent. Anonymizing a customer erases the address, the subject and the error of their emails.

@@ -58,6 +58,7 @@ export class CustomerPrivacyService {
           orderBy: { id: 'asc' },
           include: { plan: { select: { code: true, name: true } } },
         },
+        invoiceDrafts: { orderBy: { id: 'asc' } },
         invoices: {
           orderBy: { id: 'asc' },
           include: {
@@ -194,19 +195,30 @@ export class CustomerPrivacyService {
     await tx.invoiceLink.deleteMany({
       where: { tenantId, invoice: { customerId } },
     });
+    await tx.invoiceDraft.deleteMany({ where: { tenantId, customerId } });
     await endPortalAccess(tx, { tenantId, customerId });
     await tx.paymentMethodSetup.deleteMany({ where: { tenantId, customerId } });
     const emails = {
       tenantId,
       OR: [{ customerId }, { invoice: { customerId } }],
     };
+    // The provider can quote the address in its error.
+    await tx.emailMessage.updateMany({
+      where: { ...emails, status: 'FAILED' },
+      data: { lastError: null },
+    });
     await tx.emailMessage.updateMany({
       where: { ...emails, status: 'PENDING' },
       data: { status: 'FAILED', lastError: 'The customer was anonymized' },
     });
     await tx.emailMessage.updateMany({
       where: emails,
-      data: { recipient: ERASED, content: Prisma.DbNull },
+      // The company can write the name of the customer in the subject.
+      data: {
+        recipient: ERASED,
+        subject: ERASED,
+        content: Prisma.DbNull,
+      },
     });
   }
 }

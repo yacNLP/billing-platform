@@ -3,6 +3,7 @@ import type { Server } from 'http';
 import request from 'supertest';
 import { E2EClient } from './e2e-client';
 import { ADDRESS, completeSettings } from './e2e-legal';
+import { TERMS_VERSION } from '../../src/terms/terms';
 
 export const PASSWORD = 'password123';
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -53,7 +54,12 @@ export class TestWorkspace {
     const email = `owner_${unique()}@example.com`;
     await request(server)
       .post('/auth/signup')
-      .send({ companyName: `Workspace ${unique()}`, email, password: PASSWORD })
+      .send({
+        companyName: `Workspace ${unique()}`,
+        email,
+        password: PASSWORD,
+        acceptedTerms: TERMS_VERSION,
+      })
       .expect(201);
 
     const admin = new E2EClient(server);

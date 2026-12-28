@@ -295,6 +295,7 @@ test("an owner adds a company, and its journal names who did what", async ({
   await page.getByRole("button", { name: "My companies" }).click();
   await page.getByRole("button", { name: "Add a company" }).click();
   await page.getByLabel("Company name").fill("A second company");
+  await page.getByLabel("I accept the terms of service").check();
   await page.getByRole("button", { name: "Add the company" }).click();
   await page.waitForURL("**/dashboard");
   await expect(topbar(page)).toContainText("A second company");
