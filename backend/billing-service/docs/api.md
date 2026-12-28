@@ -254,6 +254,14 @@ Rules:
 - `remainingAfter`, on payments, credit notes and refunds, is the balance that the caller expects afterwards, 0 by default. Absent and wrong: `400`. Sent and wrong: `409`, because something changed in the meantime. The same request sent twice is therefore recorded once
 - write operations are ADMIN-only
 
+### Numbering
+
+- `GET /numbering`: the format, the last and the next number of the invoices and of the credit notes, and the history of the choices
+- `POST /numbering/preview`: `kind` (`INVOICE` or `CREDIT_NOTE`), `prefix`, `hasYear`, `digits`, `startNumber`. Writes nothing. Gives the next numbers, whether a reason is needed, and a `confirmation`
+- `PUT /numbering`: the same, with the `confirmation`, and a `reason` once the current series is used. `409` when the consequences changed since the preview, when the prefix is too close to a used one, or for a second change in the year
+
+Changes need `settings.manage`. See [invoicing.md](invoicing.md#numbering).
+
 ## Payments
 
 ```text
