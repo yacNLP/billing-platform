@@ -789,7 +789,7 @@ describe('Subscriptions e2e', () => {
         customer.id,
         plan.id,
         {
-          startDate: new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString(),
+          startDate: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
           cancelAtPeriodEnd: false,
         },
       );
@@ -988,7 +988,7 @@ describe('Subscriptions e2e', () => {
         renewableCustomer.id,
         renewablePlan.id,
         {
-          startDate: new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString(),
+          startDate: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
           cancelAtPeriodEnd: false,
         },
       );
@@ -997,7 +997,7 @@ describe('Subscriptions e2e', () => {
         secondRenewableCustomer.id,
         secondRenewablePlan.id,
         {
-          startDate: new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString(),
+          startDate: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
           cancelAtPeriodEnd: false,
         },
       );
@@ -1006,7 +1006,7 @@ describe('Subscriptions e2e', () => {
         cancelingCustomer.id,
         cancelingPlan.id,
         {
-          startDate: new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString(),
+          startDate: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
           cancelAtPeriodEnd: true,
         },
       );

@@ -278,6 +278,15 @@ describe('Route permissions e2e', () => {
     const accountingExport = await owner.admin
       .post('/accounting/exports', { from: day, to: day, format: 'CSV' })
       .expect(201);
+    const draftBody = {
+      customerId: subscription.customerId,
+      lines: [],
+      serviceStart: day,
+      dueOn: day,
+    };
+    const draft = await owner.admin
+      .post('/invoice-drafts', draftBody)
+      .expect(201);
     const idOf = (body: unknown) => (body as { id: number }).id;
     const ids: Record<string, number> = {
       '/customers': subscription.customerId,
@@ -285,6 +294,7 @@ describe('Route permissions e2e', () => {
       '/plans': planId,
       '/subscriptions': subscription.id,
       '/invoices': invoice.id,
+      '/invoice-drafts': idOf(draft.body),
       '/e-invoicing/invoices': invoice.id,
       '/e-invoicing/credit-notes': idOf(creditNote.body),
       '/payments': idOf(payment.body),
@@ -299,6 +309,8 @@ describe('Route permissions e2e', () => {
     const effectiveAt = new Date().toISOString();
     const change = { effectiveAt, confirmation: 'none' };
     const bodies: Record<string, unknown> = {
+      'PUT /invoice-drafts/:id': { ...draftBody, version: 1 },
+      'POST /invoice-drafts/:id/issue': { version: 1 },
       'PATCH /subscriptions/:id/suspend': change,
       'PATCH /subscriptions/:id/resume': change,
       'POST /subscriptions/:id/changes': {
@@ -351,7 +363,9 @@ describe('Route permissions e2e', () => {
         ? `?effectiveAt=${effectiveAt}`
         : path.endsWith('/changes/preview')
           ? '?when=NOW&quantity=2'
-          : '';
+          : name === 'DELETE /invoice-drafts/:id'
+            ? '?version=1'
+            : '';
       const url =
         path.replace(/:\w+/, String(ids[prefix])).replace(/:\w+/, '1') + query;
       results[name] = await statusOf(stranger.admin, method, url, bodies[name]);
