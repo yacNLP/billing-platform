@@ -92,6 +92,7 @@ model Customer {
 
   subscriptions Subscription[]
   invoices      Invoice[]
+  invoiceDrafts InvoiceDraft[]
   stripeCustomer StripeCustomer?
   portalLinks    PortalLink[]
   portalSessions PortalSession[]
@@ -229,8 +230,9 @@ model Invoice {
   tenantId       Int
   tenant         Tenant        @relation(fields: [tenantId], references: [id])
 
-  subscriptionId Int
-  subscription   Subscription  @relation(fields: [subscriptionId], references: [id])
+  // Null for a one-off invoice, whose period is the time of the service.
+  subscriptionId Int?
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
 
   customerId     Int
   customer       Customer      @relation(fields: [customerId], references: [id])
@@ -283,6 +285,38 @@ model Invoice {
   @@index([customerId])
   @@index([status])
   @@index([dueAt])
+}
+
+/// A one-off invoice being prepared: no number, no legal value, can change and
+/// be deleted. Issuing it deletes it, in the same transaction.
+model InvoiceDraft {
+  id Int @id @default(autoincrement())
+
+  tenantId Int
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  customerId Int
+  customer   Customer @relation(fields: [customerId], references: [id])
+
+  currency     String    @db.VarChar(3)
+  /// As CreateInvoiceDto has them, checked again at the issue.
+  lines        Json
+  serviceStart DateTime  @db.Date
+  /// The last day, included.
+  serviceEnd   DateTime  @db.Date
+  /// The day of the issue when null.
+  issuedOn     DateTime? @db.Date
+  dueOn        DateTime  @db.Date
+  /// Printed under the total: payment terms, reference of an order...
+  terms        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  /// Of two people who edit or issue it, the second one is told.
+  version   Int      @default(1)
+
+  @@index([tenantId, id])
+  @@index([customerId])
 }
 
 /// One effective interruption of the service. Dates are those of the service,
@@ -623,6 +657,7 @@ model Tenant {
   plans         Plan[]
   subscriptions Subscription[]
   invoices      Invoice[]
+  invoiceDrafts InvoiceDraft[]
   payments      Payment[]
   auditLogs     AuditLog[]
   suspensions   SubscriptionSuspension[]

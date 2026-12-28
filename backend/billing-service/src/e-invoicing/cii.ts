@@ -117,6 +117,7 @@ function notesOf(document: PrintedDocument): (string | null)[] {
         : null,
     ],
     ['AAI', snapshot.footer],
+    ['AAI', document.kind === 'invoice' ? (snapshot.terms ?? null) : null],
     ['PMT', labels.recoveryCharge],
     ['PMD', terms ?? labels.latePenalties],
     ['AAB', terms ?? labels.noDiscount],

@@ -34,6 +34,8 @@ export type PrintedDocument = {
   | {
       kind: 'invoice';
       dueAt: Date;
+      /** Without a subscription: its period is the time of the service. */
+      isOneOff?: boolean;
     }
   | {
       kind: 'creditNote';
@@ -66,6 +68,7 @@ export const LABELS = {
     issuedAt: 'Date d’émission',
     dueAt: 'Date d’échéance',
     period: 'Période facturée',
+    serviceDate: 'Date de la prestation',
     periodText: (from: string, to: string) => `du ${from} au ${to}`,
     correctedInvoice: 'Facture corrigée',
     invoiceOf: (number: string, date: string) => `${number} du ${date}`,
@@ -121,6 +124,7 @@ export const LABELS = {
     issuedAt: 'Issue date',
     dueAt: 'Due date',
     period: 'Billing period',
+    serviceDate: 'Date of the service',
     periodText: (from: string, to: string) => `${from} to ${to}`,
     correctedInvoice: 'Corrected invoice',
     invoiceOf: (number: string, date: string) => `${number} of ${date}`,
@@ -217,6 +221,7 @@ class DocumentWriter {
     this.writeParties();
     this.writeLines();
     this.writeTotals();
+    this.writeTerms();
     this.writeBankAccount();
     this.writeMentions();
     this.writePageNumbers();
@@ -230,13 +235,7 @@ class DocumentWriter {
         ? [
             [labels.issuedAt, this.date(document.issuedAt)],
             [labels.dueAt, this.date(document.dueAt)],
-            [
-              labels.period,
-              labels.periodText(
-                this.date(document.periodStart),
-                this.date(document.periodLastDay),
-              ),
-            ],
+            this.periodOf(document),
           ]
         : [
             [labels.issuedAt, this.date(document.issuedAt)],
@@ -260,6 +259,19 @@ class DocumentWriter {
       this.text(value, MARGIN + 125, y, { size: 9, width: WIDTH - 125 });
       pdf.y += 3;
     }
+  }
+
+  private periodOf(
+    document: PrintedDocument & { kind: 'invoice' },
+  ): [string, string] {
+    const { labels } = this;
+    const from = this.date(document.periodStart);
+    const to = this.date(document.periodLastDay);
+
+    return [
+      document.isOneOff ? labels.serviceDate : labels.period,
+      from === to ? from : labels.periodText(from, to),
+    ];
   }
 
   private writeParties(): void {
@@ -446,6 +458,23 @@ class DocumentWriter {
       right: true,
     });
     this.pdf.y = y + 18;
+  }
+
+  private writeTerms(): void {
+    const { document, pdf, snapshot } = this;
+
+    if (document.kind !== 'invoice' || !snapshot.terms) {
+      return;
+    }
+
+    pdf.y += 14;
+    this.keepTogether(
+      pdf
+        .font('regular')
+        .fontSize(9)
+        .heightOfString(snapshot.terms, { width: WIDTH }),
+    );
+    this.text(snapshot.terms, MARGIN, pdf.y, { size: 9 });
   }
 
   private writeBankAccount(): void {

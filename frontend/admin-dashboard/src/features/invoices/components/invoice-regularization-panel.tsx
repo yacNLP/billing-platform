@@ -72,7 +72,7 @@ export function InvoiceRegularizationPanel({
       <p className="mt-2 text-sm leading-6 text-violet-900">
         {t(
           "This invoice covers a period that starts while the service of subscription #{subscriptionId} was suspended.",
-          { subscriptionId: invoice.subscriptionId },
+          { subscriptionId: data[0].suspension.subscriptionId },
         )}
       </p>
 

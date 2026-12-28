@@ -167,6 +167,12 @@ const messages: Record<string, string> = {
     "Les avoirs ne peuvent pas dépasser le total de la facture",
   "An invoice cannot be dated in the future":
     "Une facture ne peut pas être datée dans le futur",
+  "The service ends before it starts":
+    "La prestation se termine avant d'avoir commencé",
+  "The due date is before the issue date":
+    "L'échéance est antérieure à la date d'émission",
+  "This draft changed in the meantime: open it again":
+    "Ce brouillon a changé entre-temps\u00a0: ouvrez-le à nouveau",
   "An invoice needs at least one line":
     "Une facture a besoin d'au moins une ligne",
   "An invoice with a recorded payment cannot be voided":
@@ -362,6 +368,14 @@ const messages: Record<string, string> = {
 
 /** $1 and $2 are the parts that vary. */
 const patterns: [RegExp, string][] = [
+  [
+    /^Issue or delete drafts first: a company keeps at most (\d+)$/,
+    "Émettez ou supprimez d'abord des brouillons\u00a0: une entreprise en garde au plus $1",
+  ],
+  [
+    /^Draft with id=(\d+) not found$/,
+    "Le brouillon n°\u00a0$1 est introuvable",
+  ],
   [
     /^(.+) canceled subscription #(\d+)$/,
     "$1 a résilié l'abonnement n°\u00a0$2",

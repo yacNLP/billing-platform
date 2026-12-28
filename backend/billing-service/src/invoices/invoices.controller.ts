@@ -28,8 +28,9 @@ import { ResolveRegularizationDto } from './dto/resolve-regularization.dto';
 import { InvoiceRegularizationService } from './invoice-regularization.service';
 import { InvoiceRequirementsQueryDto } from './dto/invoice-requirements-query.dto';
 import { InvoicesQueryDto } from './dto/invoices-query.dto';
-import { GeneratedInvoicePdf, InvoicePdfService } from './invoice-pdf.service';
+import { InvoicePdfService } from './invoice-pdf.service';
 import { InvoicesService } from './invoices.service';
+import { sendPdf } from './send-pdf';
 
 @ApiTags('invoices')
 @ApiBearerAuth()
@@ -169,13 +170,4 @@ export class InvoicesController {
   markAsOverdue(@Param('id', ParseIntPipe) id: number) {
     return this.invoicesService.markAsOverdue(id);
   }
-}
-
-function sendPdf(response: Response, pdf: GeneratedInvoicePdf): void {
-  response.setHeader('Content-Type', 'application/pdf');
-  response.setHeader(
-    'Content-Disposition',
-    `inline; filename="${pdf.filename}"`,
-  );
-  response.send(pdf.buffer);
 }

@@ -271,7 +271,7 @@ export class SubscriptionChangesService {
       };
     const credits =
       base && difference < 0
-        ? await this.findCredits(tx, base, -difference)
+        ? await this.findCredits(tx, subscription.id, base, -difference)
         : [];
     const credited = credits
       .flatMap(({ credit }) => credit.lines)
@@ -565,12 +565,13 @@ export class SubscriptionChangesService {
   /** Takes an amount off the invoices of the period, the latest first. */
   private async findCredits(
     tx: Prisma.TransactionClient,
+    subscriptionId: number,
     base: Invoice,
     amount: number,
   ): Promise<CreditedInvoice[]> {
     const invoices = await tx.invoice.findMany({
       where: {
-        ...this.inForce(base.tenantId, base.subscriptionId),
+        ...this.inForce(base.tenantId, subscriptionId),
         OR: [
           { id: base.id },
           {

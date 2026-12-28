@@ -5,6 +5,8 @@ import { PaymentsModule } from '../payments/payments.module';
 import { AutomaticEmailsService } from './automatic-emails.service';
 import { CreditNotesService } from './credit-notes.service';
 import { InvoiceRegularizationService } from './invoice-regularization.service';
+import { InvoiceDraftsController } from './invoice-drafts.controller';
+import { InvoiceDraftsService } from './invoice-drafts.service';
 import { InvoicesController } from './invoices.controller';
 import { InvoicesService } from './invoices.service';
 import { TenantModule } from 'src/common/tenant/tenant.module';
@@ -26,9 +28,10 @@ import { InvoicePdfService } from './invoice-pdf.service';
     PaymentsModule,
     StripeClientModule,
   ],
-  controllers: [InvoicesController],
+  controllers: [InvoicesController, InvoiceDraftsController],
   providers: [
     InvoicesService,
+    InvoiceDraftsService,
     AutomaticEmailsService,
     CreditNotesService,
     InvoicePdfService,

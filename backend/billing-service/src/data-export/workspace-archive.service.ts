@@ -204,6 +204,7 @@ export class WorkspaceArchiveService {
       invoices: read((args) =>
         prisma.invoice.findMany({ ...args, include: { lines: true } }),
       ),
+      'invoice-drafts': read((args) => prisma.invoiceDraft.findMany(args)),
       'credit-notes': read((args) =>
         prisma.creditNote.findMany({ ...args, include: { lines: true } }),
       ),

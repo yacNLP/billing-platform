@@ -219,7 +219,7 @@ describe('Emails that became outdated e2e', () => {
         await prisma.subscriptionSuspension.create({
           data: {
             tenantId,
-            subscriptionId,
+            subscriptionId: subscriptionId as number,
             suspendedAt: new Date(),
             regularizations: { create: { tenantId, invoiceId: invoice.id } },
           },

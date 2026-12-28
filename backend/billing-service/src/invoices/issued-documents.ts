@@ -41,7 +41,8 @@ export async function readInvoice(
       : [
           {
             description: subscriptionLineText(
-              invoice.subscription.plan.name,
+              // Only the invoices older than the lines have none.
+              invoice.subscription?.plan.name ?? invoice.invoiceNumber,
               invoice,
               snapshot.locale,
             ),
@@ -62,6 +63,7 @@ export async function readInvoice(
       number: invoice.invoiceNumber,
       issuedAt: invoice.issuedAt,
       dueAt: invoice.dueAt,
+      isOneOff: invoice.subscriptionId === null,
       periodStart: invoice.periodStart,
       periodLastDay: lastDayOf(invoice),
       currency: invoice.currency,
