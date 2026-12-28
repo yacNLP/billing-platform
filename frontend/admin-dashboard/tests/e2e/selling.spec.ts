@@ -53,6 +53,7 @@ test("an offer is published, tried, bought, then not paid", async ({
     await visitor.getByLabel("Your name").fill("Camille");
     await visitor.getByLabel("Admin email").fill(email);
     await visitor.getByLabel("Password").fill(password);
+    await visitor.getByLabel("I accept the terms of service").check();
     await visitor.getByRole("button", { name: "Create workspace" }).click();
     await visitor.waitForURL("**/dashboard");
 

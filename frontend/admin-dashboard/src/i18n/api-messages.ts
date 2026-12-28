@@ -37,7 +37,7 @@ const messages: Record<string, string> = {
   "Turn on two-factor authentication for your own account first":
     "Activez d'abord la double authentification sur votre propre compte",
   "This invitation is for another email address":
-    "Cette invitation est pour une autre adresse email",
+    "Cette invitation est pour une autre adresse e-mail",
   "You are already in this workspace": "Vous faites déjà partie de cet espace",
   "You are not a member of any workspace":
     "Vous ne faites partie d'aucun espace",
@@ -174,14 +174,14 @@ const messages: Record<string, string> = {
   "A void invoice already exists for exactly this period. Confirm the resumption at another date.":
     "Une facture annulée existe déjà pour cette même période. Confirmez la reprise à une autre date.",
   "An email needs a subject and a text":
-    "Un email a besoin d'un objet et d'un texte",
+    "Un e-mail a besoin d'un objet et d'un texte",
   "The subject must be on one line": "L'objet doit tenir sur une ligne",
   "A variable is not closed: write it between {{ and }}":
     "Une valeur n'est pas fermée\u00a0: écrivez-la entre {{ et }}",
   "The text has invisible characters":
     "Le texte contient des caractères invisibles",
   "Links are not allowed: the email adds the one of the invoice itself":
-    "Les liens ne sont pas autorisés\u00a0: l'email ajoute lui-même celui de la facture",
+    "Les liens ne sont pas autorisés\u00a0: l'e-mail ajoute lui-même celui de la facture",
   "An email was just sent. Wait a minute before asking for another one.":
     "Un e-mail vient de partir. Attendez une minute avant d'en demander un autre.",
   "An ended subscription cannot be kept":
@@ -192,6 +192,8 @@ const messages: Record<string, string> = {
     "Les avoirs ne peuvent pas dépasser le total de la facture",
   "An invoice cannot be dated in the future":
     "Une facture ne peut pas être datée dans le futur",
+  "Read and accept the current terms of service first":
+    "Lisez et acceptez d'abord les conditions générales en vigueur",
   "The service ends before it starts":
     "La prestation se termine avant d'avoir commencé",
   "The due date is before the issue date":

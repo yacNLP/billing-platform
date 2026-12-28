@@ -73,6 +73,7 @@ export type AuditLogAction =
   | "team.member_role_updated"
   | "team.member_deleted"
   | "demo.sample_data_loaded"
+  | "workspace.terms_accepted"
   | "workspace.created"
   | "workspace.entered"
   | "workspace.security_updated"

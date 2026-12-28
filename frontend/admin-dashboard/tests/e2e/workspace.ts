@@ -10,6 +10,8 @@ import {
 } from "../../../../backend/billing-service/src/auth/totp";
 import { receivedLink } from "./mailbox";
 
+import { TERMS_VERSION } from "../../src/features/legal/documents";
+
 const apiUrl = process.env.E2E_API_URL ?? "http://localhost:3000";
 const password = "password123";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -47,7 +49,13 @@ export async function createWorkspace(
   const suffix = `${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
   const email = `suspension_${suffix}@example.com`;
   const signup = await request.post(`${apiUrl}/auth/signup`, {
-    data: { companyName, email, locale, password },
+    data: {
+      companyName,
+      email,
+      locale,
+      password,
+      acceptedTerms: TERMS_VERSION,
+    },
   });
   const { accessToken } = await signup.json();
   const headers = { authorization: `Bearer ${accessToken}` };

@@ -1,5 +1,11 @@
 import type { MessageKey } from "@/i18n/create-i18n";
 
+/**
+ * The version of the terms that a company accepts. Change it with their text,
+ * here and in the API: src/terms/terms.ts.
+ */
+export const TERMS_VERSION = "draft-2026-12-28";
+
 export type LegalSlug =
   "terms" | "privacy" | "data-processing" | "legal-notice";
 

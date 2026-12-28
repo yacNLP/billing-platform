@@ -7,6 +7,7 @@ import { PrismaService } from '../../src/prisma.service';
 import { createE2eApp, TestApp } from '../utils/e2e-app';
 import { E2EClient } from '../utils/e2e-client';
 import { loginAsAdmin, loginAsUser } from '../utils/e2e-auth';
+import { TERMS_VERSION } from '../../src/terms/terms';
 
 type OnboardingStepKey =
   | 'settings'
@@ -60,6 +61,7 @@ async function signupEmptyTenant(server: Server): Promise<string> {
       companyName: `Onboarding Empty ${suffix}`,
       email: `onboarding_empty_${suffix}@example.com`,
       password: 'password123',
+      acceptedTerms: TERMS_VERSION,
       defaultCurrency: 'EUR',
     })
     .expect(201);

@@ -6,6 +6,7 @@ import {
 import type { Prisma, Role } from '@prisma/client';
 import { AuditLogAction } from '../audit-logs/audit-log-action';
 import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
+import { acceptTerms } from '../terms/terms';
 import { createWorkspace, ownerOf } from '../auth/create-workspace';
 import { EmailVerificationService } from '../auth/email-verification.service';
 import { InvitationAcceptanceService } from '../auth/invitation-acceptance.service';
@@ -108,6 +109,7 @@ export class MyWorkspacesService {
       await tx.membership.create({ data: { userId, ...ownerOf(tenantId) } });
       await this.enter(tx, tenantId);
       await this.audit(tx, tenantId, AuditLogAction.WorkspaceCreated);
+      await acceptTerms(tx, { tenantId, userId, version: dto.acceptedTerms });
     });
 
     return this.issueToken();

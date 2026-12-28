@@ -76,6 +76,7 @@ export const auditLogActionLabels: Record<AuditLogAction, MessageKey> = {
   "team.member_role_updated": "Team member role updated",
   "team.member_deleted": "Team member deleted",
   "demo.sample_data_loaded": "Sample data loaded",
+  "workspace.terms_accepted": "Terms of service accepted",
   "workspace.created": "Company added",
   "workspace.entered": "Company opened",
   "workspace.security_updated": "Security of the team changed",

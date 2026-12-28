@@ -73,6 +73,7 @@ export const AuditLogAction = {
   TeamMemberDeleted: 'team.member_deleted',
   NumberingChanged: 'numbering.changed',
   DemoSampleDataLoaded: 'demo.sample_data_loaded',
+  TermsAccepted: 'workspace.terms_accepted',
   WorkspaceCreated: 'workspace.created',
   WorkspaceEntered: 'workspace.entered',
   WorkspaceSecurityUpdated: 'workspace.security_updated',

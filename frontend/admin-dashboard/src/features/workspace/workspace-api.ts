@@ -5,8 +5,15 @@ type WorkspaceSecurity = {
   membersWithoutTwoFactor: number;
 };
 
+type WorkspaceTerms = {
+  version: string;
+  accepted: { acceptedAt: string; acceptedBy: string } | null;
+};
+
 export const workspaceApi = baseApi
-  .enhanceEndpoints({ addTagTypes: ["Account", "WorkspaceSecurity"] })
+  .enhanceEndpoints({
+    addTagTypes: ["Account", "WorkspaceSecurity", "WorkspaceTerms"],
+  })
   .injectEndpoints({
     endpoints: (build) => ({
       closeWorkspace: build.mutation<
@@ -14,6 +21,14 @@ export const workspaceApi = baseApi
         { currentPassword: string; companyName: string }
       >({
         query: (body) => ({ url: "/workspace/close", method: "POST", body }),
+      }),
+      getWorkspaceTerms: build.query<WorkspaceTerms, void>({
+        query: () => "/workspace/terms",
+        providesTags: ["WorkspaceTerms"],
+      }),
+      acceptTerms: build.mutation<WorkspaceTerms, { version: string }>({
+        query: (body) => ({ url: "/workspace/terms", method: "POST", body }),
+        invalidatesTags: ["WorkspaceTerms"],
       }),
       getWorkspaceSecurity: build.query<WorkspaceSecurity, void>({
         query: () => "/workspace/security",
@@ -30,7 +45,9 @@ export const workspaceApi = baseApi
   });
 
 export const {
+  useAcceptTermsMutation,
   useCloseWorkspaceMutation,
+  useGetWorkspaceTermsQuery,
   useGetWorkspaceSecurityQuery,
   useUpdateWorkspaceSecurityMutation,
 } = workspaceApi;

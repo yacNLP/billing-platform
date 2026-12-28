@@ -715,6 +715,7 @@ model Tenant {
   portalSessions      PortalSession[]
   methodSetups        PaymentMethodSetup[]
   numberingSeries     NumberingSeries[]
+  termsAcceptances    TermsAcceptance[]
 
 }
 
@@ -875,6 +876,7 @@ model User {
   jobRuns             JobRun[]
   supportGrants       SupportGrant[]
   platformActions     PlatformAction[]
+  termsAcceptances    TermsAcceptance[]
 
   createdAt DateTime @default(now())
   subscriptionChanges SubscriptionChange[]
@@ -1670,4 +1672,23 @@ model PaymentMethodSetup {
   // And a partial unique index on customerId for the one that is open.
   @@index([tenantId])
   @@index([customerId])
+}
+
+/// Who accepted which version of the terms of service. Never changed.
+model TermsAcceptance {
+  id         Int      @id @default(autoincrement())
+
+  tenantId   Int
+  tenant     Tenant   @relation(fields: [tenantId], references: [id])
+
+  /// Null once the account is deleted: its address stays in the proof.
+  userId     Int?
+  user       User?    @relation(fields: [userId], references: [id])
+  acceptedBy String
+
+  version    String   @db.VarChar(40)
+  acceptedAt DateTime @default(now())
+
+  @@unique([tenantId, version])
+  @@index([userId])
 }

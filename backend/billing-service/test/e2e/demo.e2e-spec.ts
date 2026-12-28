@@ -6,6 +6,7 @@ import { PrismaService } from '../../src/prisma.service';
 import { createE2eApp, TestApp } from '../utils/e2e-app';
 import { E2EClient } from '../utils/e2e-client';
 import { loginAsUser } from '../utils/e2e-auth';
+import { TERMS_VERSION } from '../../src/terms/terms';
 
 type LoadSampleDataResponse = {
   customers: number;
@@ -44,6 +45,7 @@ async function signupTenantAdmin(server: Server): Promise<{
       companyName: `Demo Tenant ${suffix}`,
       email,
       password: 'password123',
+      acceptedTerms: TERMS_VERSION,
       defaultCurrency: 'EUR',
     })
     .expect(201);
