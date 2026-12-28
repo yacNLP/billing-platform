@@ -6,6 +6,8 @@ export const fr = {
   ", excluding VAT": ", hors TVA",
   "1 hour": "1 heure",
   "1 to 30 days late": "1 à 30 jours de retard",
+  "1 to begin. To follow another software, the number after its last one.":
+    "1 pour commencer. Pour poursuivre un autre logiciel, le numéro qui suit son dernier.",
   "24 hours": "24 heures",
   "3 days": "3 jours",
   "31 to 60 days late": "31 à 60 jours de retard",
@@ -89,6 +91,7 @@ export const fr = {
   "Add customers from a spreadsheet saved as a CSV file.":
     "Ajoutez des clients depuis un tableau enregistré en CSV.",
   "Add the company": "Ajouter l'entreprise",
+  "Add the year of the document": "Ajouter l'année du document",
   "Added {createdAt}": "Ajouté le {createdAt}",
   Address: "Adresse",
   address: "l'adresse",
@@ -163,6 +166,8 @@ export const fr = {
   Any: "Tous",
   "API identifier (client ID)": "Identifiant API (client ID)",
   "API secret (client secret)": "Secret API (client secret)",
+  "Applies to the next documents only. Check with your accountant before following the numbers of another software.":
+    "S'applique uniquement aux prochains documents. Vérifiez avec votre comptable avant de poursuivre la numérotation d'un autre logiciel.",
   Apply: "Appliquer",
   "Apply filters": "Appliquer les filtres",
   Approved: "Approuvée",
@@ -253,6 +258,8 @@ export const fr = {
     "Résilié définitivement\u00a0: il ne pourra jamais être réactivé. Sa période en cours se termine le {currentPeriodEnd}.",
   "Canceled: the subscription stops on {date}.":
     "Résilié\u00a0: l'abonnement s'arrête le {date}.",
+  'Capital letters, digits, "-" or "/", without the year.':
+    "Majuscules, chiffres, «\u00a0-\u00a0» ou «\u00a0/\u00a0», sans l'année.",
   Catalog: "Catalogue",
   "Catalog status": "État dans le catalogue",
   "Catch-up": "Rattrapage",
@@ -265,6 +272,8 @@ export const fr = {
     "Changement programmé pour la prochaine période.",
   "Change the access": "Modifier l'accès",
   "Change the connection": "Modifier la connexion",
+  "Change the credit note numbers": "Modifier les numéros des avoirs",
+  "Change the invoice numbers": "Modifier les numéros des factures",
   "Change the offer or the trial": "Changer l'offre ou l'essai",
   "Change the payment method": "Changer de moyen de paiement",
   "Change the price, the interval and the details of the plan.":
@@ -726,6 +735,8 @@ export const fr = {
     "Dès la prochaine facture, la TVA n'est plus facturée et l'exonération est mentionnée.",
   "From {date}: {amount} for each period, VAT included.":
     "À partir du {date}\u00a0: {amount} par période, TVA comprise.",
+  "From {first} to {last}": "De {first} à {last}",
+  "From {first}, no number given": "À partir de {first}, aucun numéro attribué",
   "Generate due invoices": "Générer les factures dues",
   "Generate the missing invoice for the current subscription period without duplicating an already billed period.":
     "Génère la facture manquante de la période en cours, sans refacturer une période déjà facturée.",
@@ -743,6 +754,7 @@ export const fr = {
   "Hide filters": "Masquer les filtres",
   HIGH: "Haute",
   History: "Historique",
+  "History of the numbering": "Historique de la numérotation",
   "How it was paid, and what identifies it.":
     "Comment il a été payé, et ce qui permet de le retrouver.",
   "How the recurring revenue, the customers and the unpaid invoices evolve. Every figure is computed from your subscriptions, invoices and payments.":
@@ -771,6 +783,7 @@ export const fr = {
   "in progress": "en cours",
   "In the link of the sign up. Lowercase letters, digits, hyphens.":
     "Dans le lien d'inscription. Lettres minuscules, chiffres, tirets.",
+  "in use": "en cours",
   "In {currency}.": "En {currency}.",
   INACTIVE: "Inactif",
   Inactive: "Inactif",
@@ -896,6 +909,7 @@ export const fr = {
   "Language of their invoices and emails": "Langue de ses factures et e-mails",
   "Last day of the trial": "Dernier jour de l'essai",
   "Last exchange: {date}.": "Dernier échange\u00a0: {date}.",
+  "Last number given: {number}": "Dernier numéro attribué\u00a0: {number}",
   "Last used {lastUsedAt}": "Dernière utilisation\u00a0: {lastUsedAt}",
   "Last {count} months": "{count} derniers mois",
   Late: "En retard",
@@ -1022,6 +1036,8 @@ export const fr = {
   "New recovery codes": "Nouveaux codes de secours",
   "New to RevenueOps?": "Nouveau sur RevenueOps\u00a0?",
   Next: "Suivant",
+  "Next number": "Prochain numéro",
+  "Next number:": "Prochain numéro\u00a0:",
   "Next payment": "Prochain paiement",
   "Next period": "Prochaine période",
   "Next period, from {date}": "Prochaine période, à partir du {date}",
@@ -1059,6 +1075,7 @@ export const fr = {
     "Aucune période suivante n'est facturée tant qu'une reprise n'est pas confirmée.",
   "No longer needed": "N’est plus utile",
   "No number": "Sans numéro",
+  "No number given yet": "Aucun numéro attribué",
   "No offer": "Aucune offre",
   "No offer yet.": "Aucune offre pour l'instant.",
   "No payment recorded yet.": "Aucun paiement enregistré.",
@@ -1139,8 +1156,15 @@ export const fr = {
   "Nothing yet.": "Rien pour l'instant.",
   "Now, for the days that are left": "Maintenant, pour les jours restants",
   Number: "Numéro",
+  "Number of digits": "Nombre de chiffres",
   "Number of periods": "Nombre de périodes",
   "Number or customer": "Numéro ou client",
+  Numbering: "Numérotation",
+  "Numbering changed": "Numérotation modifiée",
+  "Numbering saved. The next documents use it.":
+    "Numérotation enregistrée. Les prochains documents l'utiliseront.",
+  "Numbers of the credit notes": "Numéros des avoirs",
+  "Numbers of the invoices": "Numéros des factures",
   "Of which overdue": "Dont en retard",
   Offer: "Offre",
   "Offer changed": "Offre modifiée",
@@ -1329,6 +1353,7 @@ export const fr = {
   Position: "Position",
   "Postal code": "Code postal",
   "postal code": "le code postal",
+  Prefix: "Préfixe",
   "Prepare an export": "Préparer un export",
   "Preparing the entries...": "Préparation des écritures...",
   "Preview consequences": "Voir les conséquences",
@@ -1390,7 +1415,9 @@ export const fr = {
     "Consulte tout, exporte la comptabilité et les listes. Ne modifie aucune facture.",
   "Ready to resume": "Prêt à reprendre",
   Reason: "Motif",
+  "Reason of the change": "Motif du changement",
   "Reason, kept in the history": "Motif, conservé dans l'historique",
+  "Reason: {reason}": "Motif\u00a0: {reason}",
   Received: "Reçu",
   "Received an invalid access token.": "La connexion a échoué. Réessayez.",
   "Received by the platform of the customer":
@@ -1634,6 +1661,7 @@ export const fr = {
   "Signing in...": "Connexion...",
   Since: "Depuis",
   "Since {date}": "Depuis le {date}",
+  "since {date}": "depuis le {date}",
   SIREN: "SIREN",
   Site: "Site",
   "Skip to the content": "Aller au contenu",
@@ -1759,6 +1787,8 @@ export const fr = {
     "L’adresse où vous recevez vos factures.",
   "The app cannot scan it? Type this key instead:":
     "L'application ne peut pas la scanner\u00a0? Saisissez plutôt cette clé\u00a0:",
+  "The audit logs say who made each change.":
+    "Le journal d'audit indique l'auteur de chaque changement.",
   "The change that was waiting is forgotten.":
     "Le changement en attente est annulé.",
   "The codes that you have now stop working.":
@@ -1774,6 +1804,8 @@ export const fr = {
   "The contact details of the customer.": "Les coordonnées du client.",
   "The current link stops working at once, also in the emails already sent.":
     "Le lien actuel cesse aussitôt de fonctionner, y compris dans les e-mails déjà envoyés.",
+  "The current numbering ends with {number}. A new one starts, with another prefix. This is possible once a year.":
+    "La numérotation actuelle s'arrête à {number}. Une nouvelle série commence, avec un autre préfixe. C'est possible une fois par an.",
   "The customer has another subscription. This one is no longer billed until you decide, and its unpaid invoices stay due.":
     "Le client a un autre abonnement. Celui-ci n'est plus facturé jusqu'à votre décision, et ses factures impayées restent dues.",
   "The customer has paid. The bank takes a few days to send the money.":
@@ -1832,6 +1864,11 @@ export const fr = {
     "Le lien est peut-être ancien, ou incomplet.",
   "The members without it see nothing of this company until they turn it on.":
     "Les membres qui ne l'ont pas ne verront plus rien de cette entreprise tant qu'ils ne l'auront pas activée.",
+  "The next numbers": "Les prochains numéros",
+  "The numbers follow each other without a gap, in the order of the dates. A number already given never changes.":
+    "Les numéros se suivent sans trou, dans l'ordre des dates. Un numéro déjà attribué ne change jamais.",
+  "The numbers then start again at 1 each year.":
+    "Les numéros repartent alors à 1 chaque année.",
   "The payment method, the invoices of RevenueOps, a change of offer and the cancellation are on a secure page of Stripe.":
     "Le moyen de paiement, les factures de RevenueOps, le changement d'offre et la résiliation se trouvent sur une page sécurisée de Stripe.",
   "The payment page is run by Stripe. Neither RevenueOps nor {company} sees your card number.":
@@ -1894,6 +1931,7 @@ export const fr = {
     "Son nom, son e-mail, son adresse et ses identifiants sont effacés définitivement. Les factures déjà émises les gardent, car une entreprise doit conserver ses factures sans les modifier.",
   "Then still due": "Restera dû",
   "Then to give back to the customer": "Sera à rendre au client",
+  "Then, next year: {number}": "Puis, l'année prochaine\u00a0: {number}",
   "These invoices start after the suspension. None is changed automatically: you will have to decide on each one.":
     "Ces factures commencent après la suspension. Aucune n'est modifiée automatiquement\u00a0: vous devrez décider pour chacune.",
   "These periods started before the suspension and are not billed yet. Each invoice is due {count} day after its issue:|These periods started before the suspension and are not billed yet. Each invoice is due {count} days after its issue:":
@@ -2125,6 +2163,8 @@ export const fr = {
     "Impossible de prévoir les conséquences.",
   "Unable to preview the renewals.":
     "Impossible de simuler les renouvellements.",
+  "Unable to preview these numbers.":
+    "Impossible d'afficher l'aperçu de ces numéros.",
   "Unable to read this file.": "Impossible de lire ce fichier.",
   "Unable to record the decision.": "Impossible d'enregistrer la décision.",
   "Unable to request a password reset. Try again later.":
@@ -2178,6 +2218,7 @@ export const fr = {
   "Use at least 8 characters. After reset, sign in with your new password.":
     "Utilisez au moins 8 caractères. Connectez-vous ensuite avec votre nouveau mot de passe.",
   "Use the code of the app": "Utiliser le code de l'application",
+  "Use these numbers": "Utiliser ces numéros",
   "User #{actorUserId}": "Utilisateur n°\u00a0{actorUserId}",
   "Usual VAT rate (%)": "Taux de TVA habituel (%)",
   "Valid until": "Valable jusqu'au",
@@ -2200,6 +2241,7 @@ export const fr = {
     "L'annuler\u00a0: rien n'est dû pour cette période",
   Voided: "Annulé",
   "Voided at": "Annulée le",
+  "Wait for the preview of the numbers.": "Attendez l'aperçu des numéros.",
   Waiting: "En attente",
   "Waiting for a decision": "En attente d'une décision",
   "waiting for a decision": "en attente d'une décision",
