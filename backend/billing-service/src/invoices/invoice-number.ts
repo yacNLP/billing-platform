@@ -1,8 +1,5 @@
-import { Prisma } from '@prisma/client';
-import { lockTenant } from '../common/tenant/lock-tenant';
-
-/** The invoices of the sample data, which are nobody's. */
-export const SAMPLE_PREFIX = 'DEMO-';
+import { NumberedDocument, Prisma } from '@prisma/client';
+import { takeNumber } from '../numbering/take-number';
 
 /**
  * Returns the next invoice number of a tenant.
@@ -14,8 +11,18 @@ export const SAMPLE_PREFIX = 'DEMO-';
 export async function nextInvoiceNumber(
   tx: Prisma.TransactionClient,
   tenantId: number,
+  issuedAt: Date,
 ): Promise<string> {
-  await lockTenant(tx, tenantId);
+  const chosen = await takeNumber(
+    tx,
+    tenantId,
+    NumberedDocument.INVOICE,
+    issuedAt,
+  );
+
+  if (chosen) {
+    return chosen;
+  }
 
   // The last invoice also counts: a version without this counter may have issued
   // it, before or after a rollback.

@@ -25,7 +25,7 @@ import { isVatDueOnPayment, processingOf, renderCii, Routing } from './cii';
 import { splitByRate, toldAmount, untoldMovements } from './collected-amounts';
 import type { EInvoiceResponse } from './dto/e-invoicing-response.dto';
 import { Reason, renderCollected } from './lifecycle';
-import { MissingItem, missingItems } from './readiness';
+import { MissingItem, missingItems, xmlNameOf } from './readiness';
 import { routingOf } from './routing';
 import { CANCELING, isInForce } from './statuses';
 
@@ -120,7 +120,7 @@ export class EInvoiceDocumentsService {
     }
 
     return {
-      filename: `${document.number}.xml`,
+      filename: xmlNameOf(document.number),
       xml: Buffer.from(sent ? sent.content : renderCii(document, routing!)),
     };
   }

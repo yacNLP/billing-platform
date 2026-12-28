@@ -44,7 +44,11 @@ export async function issueInvoice(
     data.customerId,
   );
   assertComplete(snapshot, { id: data.customerId, name: snapshot.buyer.name });
-  const invoiceNumber = await nextInvoiceNumber(tx, data.tenantId);
+  const invoiceNumber = await nextInvoiceNumber(
+    tx,
+    data.tenantId,
+    data.issuedAt,
+  );
   const lines = inputs.map((line, index) => ({
     tenantId: data.tenantId,
     position: index + 1,

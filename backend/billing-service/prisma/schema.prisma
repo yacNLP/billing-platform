@@ -655,7 +655,42 @@ model Tenant {
   portalLinks         PortalLink[]
   portalSessions      PortalSession[]
   methodSetups        PaymentMethodSetup[]
+  numberingSeries     NumberingSeries[]
 
+}
+
+enum NumberedDocument {
+  INVOICE
+  CREDIT_NOTE
+}
+
+/// How the documents of a company are numbered, one row for each choice. The
+/// last one is in use. Without any, the numbers are INV-<tenant>-000001 and
+/// CN-<tenant>-000001, counted on the tenant. Its format never changes.
+model NumberingSeries {
+  id       Int              @id @default(autoincrement())
+
+  tenantId Int
+  tenant   Tenant           @relation(fields: [tenantId], references: [id])
+
+  kind     NumberedDocument
+  prefix   String           @db.VarChar(20)
+  // Written after the prefix. The numbers then start again at 1 each year.
+  hasYear  Boolean
+  digits   Int
+  // More than 1 when it follows the numbers of another software.
+  firstNumber Int
+  // Of lastNumber, when the number has a year.
+  year        Int?
+  lastNumber  Int
+  // Null while the series numbered nothing: it can then be replaced freely.
+  lastIssuedAt DateTime?
+  // Why a series already used was replaced by this one.
+  reason      String?      @db.VarChar(300)
+
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, kind, id])
 }
 
 /// The MRR on a day, by currency: it cannot be computed afterwards.
