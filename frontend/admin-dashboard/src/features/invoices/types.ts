@@ -35,7 +35,8 @@ export type InvoicesQueryParams = {
 export type Invoice = {
   id: number;
   tenantId: number;
-  subscriptionId: number;
+  /** Null for a one-off invoice. */
+  subscriptionId: number | null;
   customerId: number;
   customer: CustomerSummary;
   subscription: Pick<
@@ -48,7 +49,7 @@ export type Invoice = {
     | "intervalSnapshot"
     | "intervalCountSnapshot"
     | "plan"
-  >;
+  > | null;
   invoiceNumber: string;
   status: InvoiceStatus;
   currency: string;

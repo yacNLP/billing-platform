@@ -50,6 +50,8 @@ export type DocumentSnapshot = {
   footer: string | null;
   /** Absent from the documents older than the bank details. */
   bankAccount?: BankAccount | null;
+  /** Written for this invoice only: payment terms, number of an order... */
+  terms?: string | null;
 };
 
 export type DocumentContext = { snapshot: DocumentSnapshot; tax: TaxContext };

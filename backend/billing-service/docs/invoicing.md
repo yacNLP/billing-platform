@@ -17,6 +17,17 @@ It can be changed, not removed. Invoices already issued do not change.
 
 The customer decides too, with `vatTreatment`: `DOMESTIC` has the VAT of the company, `REVERSE_CHARGE` (needs a VAT number of another EU country) and `OUTSIDE_EU` have none, with the matching mention.
 
+## One-Off Invoices
+
+For a website, an installation or an intervention: an invoice with a customer and lines, without a subscription (`subscriptionId` is null). It goes through `issueInvoice()` like the others: same sequence, same VAT, same frozen PDF, credit notes, payments, refunds, reminders, portal, exports and electronic format. Its period is the time of the service, which the PDF prints as the date of the service.
+
+- It starts as a **draft** (`InvoiceDraft`): no number, no legal value, changed and deleted freely. Its PDF is marked as provisional on each page.
+- Issuing deletes the draft in the same transaction. Several clicks issue one invoice, and a refusal keeps the draft as typed.
+- `version` protects a draft from two people who change it at the same time (`409`).
+- `terms` are printed on this invoice only (payment terms, number of an order), and frozen with it.
+- It is in the revenue and in the receivables, **never in the MRR or the ARR**, which only read the subscriptions. When it is late, no subscription becomes past due.
+- A deposit is recorded as a partial payment of the invoice. A separate deposit invoice (`facture d'acompte`), then a balance invoice that deducts it, is not covered. An accountant has to say whether one is needed: a deposit received before the invoice can make the VAT due.
+
 ## Bank Details
 
 The IBAN and the BIC of the settings are printed on each new invoice with its number as the reference to give, written in its electronic file, and shown to the customer in the portal when the invoice cannot be paid online. They are part of the frozen data: a new IBAN changes the next invoices only. The key of the IBAN is checked, not its owner.

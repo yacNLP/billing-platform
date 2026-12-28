@@ -196,11 +196,13 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
     canMarkPaid || canVoid || canMarkOverdue || isCreditable || canRefund;
   const { customer, subscription } = data;
   const customerLabel = `${customer.name} · ${customer.email}`;
-  const subscriptionLabel = t("Subscription #{id} · {name} · {subscription}", {
-    id: subscription.id,
-    name: subscription.plan.name,
-    subscription: formatSubscriptionPricing(subscription, i18n),
-  });
+  const subscriptionLabel = subscription
+    ? t("Subscription #{id} · {name} · {subscription}", {
+        id: subscription.id,
+        name: subscription.plan.name,
+        subscription: formatSubscriptionPricing(subscription, i18n),
+      })
+    : t("One-off invoice");
   const remainingAmount = getRemainingAmount(data);
   const amountDueLabel = formatMoney(data.amountDue, data.currency);
   const amountPaidLabel = formatMoney(data.amountPaid, data.currency);
@@ -249,13 +251,19 @@ export function InvoiceDetails({ id }: InvoiceDetailsProps) {
               <DetailItem
                 label={t("Subscription")}
                 value={
-                  <TextLink href={`/subscriptions/${data.subscriptionId}`}>
-                    {subscriptionLabel}
-                  </TextLink>
+                  subscription ? (
+                    <TextLink href={`/subscriptions/${subscription.id}`}>
+                      {subscriptionLabel}
+                    </TextLink>
+                  ) : (
+                    t("None: one-off invoice")
+                  )
                 }
               />
               <DetailItem
-                label={t("Billing period")}
+                label={
+                  subscription ? t("Billing period") : t("Date of the service")
+                }
                 value={billingPeriodLabel}
               />
               <DetailItem

@@ -82,6 +82,7 @@ export const fr = {
     "Ajoutez une offre et rattachez-la à un produit actif.",
   "Add a company": "Ajouter une entreprise",
   "Add a line": "Ajouter une ligne",
+  "Add a line from a product": "Ajouter une ligne depuis un produit",
   "Add a product with a name, optional description, and active status.":
     "Ajoutez un produit avec un nom, une description facultative et son état.",
   "Add a SaaS product with a name, optional description, and active status.":
@@ -269,6 +270,7 @@ export const fr = {
   "Change the payment method": "Changer de moyen de paiement",
   "Change the price, the interval and the details of the plan.":
     "Modifiez le prix, le rythme et les informations de l'offre.",
+  "changed on {date}": "modifié le {date}",
   "Changes affect future subscriptions only, not existing subscription snapshots.":
     "Les changements ne concernent que les futurs abonnements.",
   "Changes apply to the plan catalog. Existing subscriptions keep their original price and billing interval.":
@@ -478,6 +480,7 @@ export const fr = {
   "Data exported": "Données exportées",
   "Data processing agreement": "Accord de sous-traitance",
   Date: "Date",
+  "Date of the service": "Date de la prestation",
   DAY: "Jour",
   "Days late before a suspension decision":
     "Jours de retard avant une décision de suspension",
@@ -503,6 +506,7 @@ export const fr = {
   "Delete member?": "Supprimer ce membre\u00a0?",
   "Delete plan": "Supprimer l'offre",
   "Delete product": "Supprimer le produit",
+  "Delete this draft?": "Supprimer ce brouillon\u00a0?",
   "Deleting...": "Suppression...",
   Demo: "Démonstration",
   Deposited: "Déposée",
@@ -555,8 +559,12 @@ export const fr = {
   "Download {name}": "Télécharger {name}",
   "Download {number}": "Télécharger {number}",
   "Downloading...": "Téléchargement...",
+  "Draft deleted.": "Brouillon supprimé.",
+  "Draft of {name}": "Brouillon pour {name}",
+  "Draft saved.": "Brouillon enregistré.",
   "Draft: this text has no legal value yet. It must be completed and validated by a professional.":
     "Brouillon\u00a0: ce texte n'a pas encore de valeur juridique. Il doit être complété et validé par un professionnel.",
+  "Drafts ({count})": "Brouillons ({count})",
   "Dry run": "Simulation",
   "Dry run: no subscription is due.":
     "Simulation\u00a0: aucun abonnement à renouveler.",
@@ -617,6 +625,7 @@ export const fr = {
   "Emails not sent": "E-mails non partis",
   "Empty: no limit.": "Vide\u00a0: sans limite.",
   "Empty: on request.": "Vide\u00a0: sur demande.",
+  "Empty: the day when you issue it.": "Vide\u00a0: le jour où vous l’émettez.",
   "End it from the next invoice": "L'arrêter dès la prochaine facture",
   "End my subscription": "Résilier mon abonnement",
   "End of month": "Fin du mois",
@@ -706,6 +715,8 @@ export const fr = {
     "Pour un paiement enregistré par erreur, ou rejeté par la banque. La facture est à nouveau due. Le paiement reste dans l'historique. Pour le corriger, annulez-le, puis enregistrez le bon.",
   "For a refund recorded by mistake. The money is to give back again. The refund stays in the history.":
     "Pour un remboursement enregistré par erreur. L'argent est à nouveau à rendre. Le remboursement reste dans l'historique.",
+  "For a website, an installation or any service outside a subscription. It never counts in the recurring revenue.":
+    "Pour un site internet, une installation ou toute prestation hors abonnement. Elle ne compte jamais dans le revenu récurrent.",
   "For each period, without VAT.": "Par période, hors taxes.",
   "For the customers billed without VAT because they are abroad.":
     "Pour les clients facturés sans TVA parce qu’ils sont à l’étranger.",
@@ -835,6 +846,7 @@ export const fr = {
   "Invoice total": "Montant de la facture",
   "Invoice voided": "Facture annulée",
   "Invoice voided, with a credit note.": "Facture annulée, avec un avoir.",
+  "Invoice {invoiceNumber} issued.": "Facture {invoiceNumber} émise.",
   "Invoice {number}": "Facture {number}",
   "Invoice, customer or reference": "Facture, client ou référence",
   "Invoiced excl. VAT": "Facturé HT",
@@ -842,6 +854,9 @@ export const fr = {
   "Invoices less credit notes, over the period":
     "Factures moins avoirs, sur la période",
   "Invoices that cannot be altered": "Des factures inaltérables",
+  "Issue date": "Date d’émission",
+  "Issue the invoice": "Émettre la facture",
+  "Issue this invoice for good?": "Émettre définitivement cette facture\u00a0?",
   ISSUED: "Émise",
   Issued: "Émise le",
   "Issued at *": "Date d'émission *",
@@ -856,6 +871,8 @@ export const fr = {
     "Il ne peut pas partir en facture électronique. Ce qui manque ou l’empêche\u00a0:",
   "It counts from the next invoice, on {date}. The invoices already issued do not change: credit them to correct them.":
     "Elle s'applique dès la prochaine facture, le {date}. Les factures déjà émises ne changent pas\u00a0: créez un avoir pour les corriger.",
+  "It gets its number and cannot be changed any more: only a credit note corrects it.":
+    "Elle reçoit son numéro et ne peut plus être modifiée\u00a0: seul un avoir la corrige.",
   "It goes on until {date}, then stops. {company} is told. The invoices already issued remain due.":
     "Il continue jusqu’au {date}, puis s’arrête. {company} en est informée. Les factures déjà émises restent dues.",
   "It has its own customers, invoices, team and subscription. You are its owner.":
@@ -1057,6 +1074,7 @@ export const fr = {
   "No invoices on this page.": "Aucune facture sur cette page.",
   "No later period is billed until a resumption is confirmed.":
     "Aucune période suivante n'est facturée tant qu'une reprise n'est pas confirmée.",
+  "No line yet": "Aucune ligne",
   "No longer needed": "N’est plus utile",
   "No number": "Sans numéro",
   "No offer": "Aucune offre",
@@ -1102,6 +1120,7 @@ export const fr = {
     "Plus personne ne peut se connecter, et rien n'est facturé ni envoyé. Les données sont conservées, pas supprimées. Exportez-les d'abord.",
   None: "Aucun",
   "None: no limit": "Aucune\u00a0: sans limite",
+  "None: one-off invoice": "Aucun\u00a0: facture ponctuelle",
   "Not accepted": "Non acceptée",
   "Not chosen: not mentioned": "Non choisi\u00a0: pas de mention",
   "Not completed": "Non abouti",
@@ -1109,6 +1128,8 @@ export const fr = {
   "Not credited": "Non crédité",
   "Not due yet": "Pas encore échu",
   "Not included above": "Non compris ci-dessus",
+  "Not issued yet: no number, and nothing is due.":
+    "Pas encore émis\u00a0: aucun numéro, et rien n’est dû.",
   "Not paid": "Non payé",
   "Not provided": "Non renseigné",
   "Not receivable": "Irrecevable",
@@ -1164,6 +1185,7 @@ export const fr = {
   "On {date}, this subscription becomes {terms}.":
     "Le {date}, cet abonnement passe à {terms}.",
   Onboarding: "Premiers pas",
+  "One-off invoice": "Facture ponctuelle",
   "Online payment fees": "Frais des paiements en ligne",
   "Online payment fees account": "Compte des frais de paiement en ligne",
   "Online payments": "Paiements en ligne",
@@ -1181,6 +1203,7 @@ export const fr = {
   Open: "Ouvrir",
   "Open an account at {platformName}, then create an API access there: it gives the identifier and the secret asked for here.":
     "Ouvrez un compte chez {platformName}, puis créez-y un accès API\u00a0: il donne l’identifiant et le secret demandés ici.",
+  "Open draft": "Ouvrir le brouillon",
   "Open my account": "Ouvrir mon compte",
   "Open my customer area": "Ouvrir mon espace client",
   "Open now": "En cours",
@@ -1196,6 +1219,7 @@ export const fr = {
   "Opening Stripe...": "Ouverture de Stripe...",
   "Opening the payment page...": "Ouverture de la page de paiement...",
   optional: "facultatif",
+  "Optional: search a product": "Facultatif\u00a0: rechercher un produit",
   Order: "Ordre",
   "Organization identifier": "Identifiant d’organisation",
   "Other action": "Autre action",
@@ -1274,6 +1298,8 @@ export const fr = {
   "Payment terms": "Délai de paiement",
   "Payment terms must be between 0 and 120 days.":
     "Le délai de paiement est compris entre 0 et 120 jours.",
+  "Payment terms or reference, printed on this invoice":
+    "Conditions de paiement ou référence, imprimées sur cette facture",
   Payments: "Paiements",
   "Payments that the platform did not accept: {count}. {error}":
     "Encaissements non acceptés par la plateforme\u00a0: {count}. {error}",
@@ -1332,6 +1358,7 @@ export const fr = {
   "Prepare an export": "Préparer un export",
   "Preparing the entries...": "Préparation des écritures...",
   "Preview consequences": "Voir les conséquences",
+  "Preview the PDF": "Prévisualiser le PDF",
   Previous: "Précédent",
   "Previous exports": "Exports précédents",
   Price: "Prix",
@@ -1537,6 +1564,7 @@ export const fr = {
   Save: "Enregistrer",
   "Save a payment method": "Enregistrer un moyen de paiement",
   "Save changes": "Enregistrer",
+  "Save draft": "Enregistrer le brouillon",
   "Save settings": "Enregistrer",
   "Save the accounts": "Enregistrer les comptes",
   "Save the discount": "Enregistrer la remise",
@@ -1600,9 +1628,11 @@ export const fr = {
     "Envoi manuel, depuis la page de chaque facture.",
   "Sent by Stripe": "Envoyé par Stripe",
   "Sent, being checked": "Envoyée, en cours de contrôle",
+  "Service from *": "Prestation du *",
   "Service resumed on": "Service repris le",
   "Service suspended": "Service suspendu",
   "Service suspended on": "Service suspendu le",
+  "Service until (included) *": "Prestation au (inclus) *",
   Services: "Des services",
   "Session closed.": "Session fermée.",
   Sessions: "Sessions",
@@ -2231,6 +2261,7 @@ export const fr = {
   "What to credit": "Objet de l'avoir",
   "What was billed counts on the day of issue, without VAT. What was collected counts on the day of payment, VAT included: the two differ, even when everything is paid.":
     "Le facturé compte au jour d’émission, hors TVA. L’encaissé compte au jour du paiement, TVA comprise\u00a0: les deux diffèrent, même quand tout est payé.",
+  "What was typed is lost.": "Ce qui a été saisi est perdu.",
   "What you can open with your role.":
     "Ce que votre rôle vous permet d'ouvrir.",
   "What you sell, each product grouping its plans.":

@@ -58,6 +58,7 @@ export class CustomerPrivacyService {
           orderBy: { id: 'asc' },
           include: { plan: { select: { code: true, name: true } } },
         },
+        invoiceDrafts: { orderBy: { id: 'asc' } },
         invoices: {
           orderBy: { id: 'asc' },
           include: {
@@ -194,6 +195,7 @@ export class CustomerPrivacyService {
     await tx.invoiceLink.deleteMany({
       where: { tenantId, invoice: { customerId } },
     });
+    await tx.invoiceDraft.deleteMany({ where: { tenantId, customerId } });
     await endPortalAccess(tx, { tenantId, customerId });
     await tx.paymentMethodSetup.deleteMany({ where: { tenantId, customerId } });
     const emails = {

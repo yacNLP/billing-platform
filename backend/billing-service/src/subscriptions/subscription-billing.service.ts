@@ -486,12 +486,11 @@ export class SubscriptionBillingService {
     const invoices = new Map<number, InvoicedPeriod[]>();
 
     for (const invoice of await this.findInvoices(this.prisma, subscriptions)) {
-      const others = invoices.get(invoice.subscriptionId);
+      const { subscriptionId } = invoice;
 
-      if (others) {
-        others.push(invoice);
-      } else {
-        invoices.set(invoice.subscriptionId, [invoice]);
+      if (subscriptionId !== null) {
+        const others = invoices.get(subscriptionId) ?? [];
+        invoices.set(subscriptionId, [...others, invoice]);
       }
     }
 
