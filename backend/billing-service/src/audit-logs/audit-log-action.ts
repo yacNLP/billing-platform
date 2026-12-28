@@ -52,6 +52,8 @@ export const AuditLogAction = {
   EInvoiceSent: 'e_invoicing.document_sent',
   AdminJobRun: 'admin_job.run',
   TenantSettingsUpdated: 'tenant_settings.updated',
+  EmailWordingUpdated: 'email_wording.updated',
+  EmailWordingReset: 'email_wording.reset',
   AccountingSettingsUpdated: 'accounting.settings_updated',
   AccountingExported: 'accounting.exported',
   WorkspaceDataExported: 'workspace.data_exported',

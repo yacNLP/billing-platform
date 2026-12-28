@@ -40,7 +40,9 @@ export class AutomaticEmailsService {
         createdAt: { gte: since },
         emails: { none: { kind: 'invoice' } },
       },
-      include: { customer: { select: { email: true, locale: true } } },
+      include: {
+        customer: { select: { email: true, locale: true, name: true } },
+      },
       orderBy: { id: 'asc' },
       take: await this.invoiceEmails.getDailyAllowance(),
     });
@@ -78,7 +80,7 @@ export class AutomaticEmailsService {
         customer: { areRemindersEnabled: true },
       },
       include: {
-        customer: { select: { email: true, locale: true } },
+        customer: { select: { email: true, locale: true, name: true } },
         emails: {
           where: { reminderDay: { not: null } },
           orderBy: { reminderDay: 'desc' },

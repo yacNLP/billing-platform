@@ -54,6 +54,7 @@ export const fr = {
     "L'accès reste ouvert jusqu'au {currentPeriodEndLabel}.",
   "Access removed.": "Accès retiré.",
   "Access required": "Accès nécessaire",
+  "Access to the portal": "Accès à l'espace client",
   "Access to the portal removed": "Accès à l’espace client retiré",
   "Access to the portal sent": "Accès à l’espace client envoyé",
   "Access updated.": "Accès modifié.",
@@ -145,6 +146,7 @@ export const fr = {
   "Amount excl. VAT *": "Montant HT *",
   "Amount in {currency}": "Montant en {currency}",
   "Amount paid": "Montant payé",
+  "Amount that remains to pay": "Montant restant à payer",
   "An account already exists with this email.":
     "Un compte existe déjà avec cet e-mail.",
   "an electronic address that starts with the SIREN of its company":
@@ -496,6 +498,7 @@ export const fr = {
   "Data exported": "Données exportées",
   "Data processing agreement": "Accord de sous-traitance",
   Date: "Date",
+  "Date of issue": "Date d'émission",
   "Date of the service": "Date de la prestation",
   DAY: "Jour",
   "Days late before a suspension decision":
@@ -514,6 +517,8 @@ export const fr = {
     "La devise par défaut est un code de 3 lettres, comme EUR ou USD.",
   "Default currency must use exactly 3 letters.":
     "La devise par défaut a exactement 3 lettres.",
+  "Default text": "Texte par défaut",
+  "Default text of an email restored": "Texte par défaut d'un email rétabli",
   "Default values used when generating billing documents.":
     "Les valeurs par défaut des documents de facturation.",
   "Defaults to admin email": "L'e-mail de l'administrateur par défaut",
@@ -632,6 +637,7 @@ export const fr = {
   "Email each new invoice to its customer, once. It does nothing unless the settings turn it on.":
     "Envoie chaque nouvelle facture à son client, une seule fois. Ne fait rien tant que les paramètres ne l'activent pas.",
   "Email not sent": "E-mail non envoyé",
+  "Email of an invoice": "Email d'une facture",
   "Email of the customer": "E-mail du client",
   "Email sent to {address}.": "E-mail envoyé à {address}.",
   "Email the new invoices to the customers":
@@ -639,6 +645,8 @@ export const fr = {
   "Email verified": "E-mail vérifié",
   Emails: "E-mails",
   "Emails not sent": "E-mails non partis",
+  "Emails sent": "Emails envoyés",
+  "Emails to the customers": "Emails aux clients",
   "Empty: no limit.": "Vide\u00a0: sans limite.",
   "Empty: on request.": "Vide\u00a0: sur demande.",
   "Empty: the day when you issue it.": "Vide\u00a0: le jour où vous l’émettez.",
@@ -674,6 +682,8 @@ export const fr = {
   "Everything is paid. Thank you.": "Tout est réglé. Merci.",
   "Everything that the staff of RevenueOps did here. It cannot be changed.":
     "Tout ce que l'équipe de RevenueOps a fait ici. Rien ne peut y être modifié.",
+  "Example with made-up values. Nothing is sent.":
+    "Exemple avec des valeurs fictives. Rien n'est envoyé.",
   "Exchange electronic invoices": "Échanger les factures électroniques",
   "Exchange now": "Échanger maintenant",
   "Exchange with the approved platform: new documents, payments, and statuses. It does nothing until a platform is connected.":
@@ -766,6 +776,7 @@ export const fr = {
   "Get new codes": "Obtenir de nouveaux codes",
   "Give access": "Donner l'accès",
   "Give access to the support": "Donner l'accès au support",
+  "Go back to the default text": "Revenir au texte par défaut",
   "Go to the dashboard": "Aller au tableau de bord",
   "Good to know before you start": "Bon à savoir avant de commencer",
   Goods: "Des biens",
@@ -814,6 +825,8 @@ export const fr = {
   "Inactive plan": "Offre inactive",
   "Inactive plans": "Offres inactives",
   Increases: "Augmentations",
+  "Insert a value, replaced in each email":
+    "Insérer une valeur, remplacée dans chaque email",
   "Internal administration": "Administration interne",
   Interval: "Rythme",
   "Interval *": "Unité *",
@@ -933,6 +946,7 @@ export const fr = {
   "Kind of access": "Type d'accès",
   Language: "Langue",
   "Language of my documents and emails": "Langue de mes documents et emails",
+  "Language of the emails": "Langue des emails",
   "Language of the emails you receive":
     "Langue de l'interface et de vos e-mails",
   "Language of their invoices and emails": "Langue de ses factures et e-mails",
@@ -1059,6 +1073,8 @@ export const fr = {
   name: "nom",
   "Name *": "Nom *",
   "Name of the company": "Nom de l'entreprise",
+  "Name of the customer": "Nom du client",
+  "Name of your company": "Nom de votre entreprise",
   "Name or email": "Nom ou e-mail",
   "Need a new link?": "Besoin d'un nouveau lien\u00a0?",
   "New billing cycle": "Nouveau cycle de facturation",
@@ -1098,6 +1114,8 @@ export const fr = {
   "No description provided.": "Aucune description.",
   "No details": "Aucune information",
   "No discount": "Aucune remise",
+  "No email was written to this customer.":
+    "Aucun email n'a été écrit à ce client.",
   "No export yet.": "Aucun export pour le moment.",
   "No failure recorded": "Aucun échec",
   "No invoice operations are currently available for this status.":
@@ -1140,6 +1158,7 @@ export const fr = {
   "No revenue actions on this page.": "Rien sur cette page.",
   "No run yet.": "Aucun traitement lancé pour le moment.",
   "No settings found.": "Aucun paramètre trouvé.",
+  "No signature": "Aucune signature",
   "No Stripe price: cannot be bought":
     "Sans prix Stripe\u00a0: ne peut pas être achetée",
   "No subscription actions are currently available for this status.":
@@ -1198,6 +1217,7 @@ export const fr = {
   Number: "Numéro",
   "Number of digits": "Nombre de chiffres",
   "Number of periods": "Nombre de périodes",
+  "Number of the invoice": "Numéro de la facture",
   "Number or customer": "Numéro ou client",
   Numbering: "Numérotation",
   "Numbering changed": "Numérotation modifiée",
@@ -1365,6 +1385,8 @@ export const fr = {
   Pilot: "Pilote",
   "Pilot program": "Programme pilote",
   "Pilot, without an end": "Pilote, sans date de fin",
+  "Plain text, without links: the email adds the one of the invoice itself.":
+    "Du texte simple, sans lien\u00a0: l'email ajoute lui-même celui de la facture.",
   Plan: "Offre",
   "Plan *": "Offre *",
   "Plan actions": "Actions sur l'offre",
@@ -1405,6 +1427,7 @@ export const fr = {
   "Prepare an export": "Préparer un export",
   "Preparing the entries...": "Préparation des écritures...",
   "Preparing...": "Préparation...",
+  Preview: "Aperçu",
   "Preview an invoice": "Prévisualiser une facture",
   "Preview consequences": "Voir les conséquences",
   "Preview the PDF": "Prévisualiser le PDF",
@@ -1529,6 +1552,8 @@ export const fr = {
   "Remind the customers of what remains to pay, on the days chosen in the settings.":
     "Rappelle aux clients ce qu'il reste à payer, les jours choisis dans les paramètres.",
   Reminder: "Relance",
+  "Reminder after the due date": "Relance après l'échéance",
+  "Reminder before the due date": "Relance avant l'échéance",
   "Reminders leave on the days you choose. The action center lists what needs you: an unpaid invoice, a failed payment, a suspension that lasts.":
     "Les relances partent aux jours que vous choisissez. La page «\u00a0À traiter\u00a0» liste ce qui a besoin de vous\u00a0: une facture impayée, un paiement échoué, une suspension qui dure.",
   Remove: "Retirer",
@@ -1621,6 +1646,7 @@ export const fr = {
   "Save settings": "Enregistrer",
   "Save the accounts": "Enregistrer les comptes",
   "Save the discount": "Enregistrer la remise",
+  "Save the text": "Enregistrer le texte",
   "Saving...": "Enregistrement...",
   "Scan this image with the app, then type the 6-digit code that it shows.":
     "Scannez cette image avec l'application, puis saisissez le code à 6 chiffres qu'elle affiche.",
@@ -1712,6 +1738,7 @@ export const fr = {
   "Sign out everywhere": "Se déconnecter partout",
   "Sign out everywhere except on this browser?":
     "Se déconnecter partout, sauf sur ce navigateur\u00a0?",
+  "Signature of the emails": "Signature des emails",
   "Signed in": "Connexion",
   "Signed in since {date}.": "Connecté depuis le {date}.",
   "Signing in...": "Connexion...",
@@ -1762,6 +1789,7 @@ export const fr = {
   "Stripe price": "Prix Stripe",
   "Stripe sends the money back to the customer. This cannot be undone. Stripe usually keeps the fees of the payment.":
     "Stripe renvoie l'argent au client. C'est irréversible. Stripe garde en général les frais du paiement.",
+  Subject: "Objet",
   Subscribe: "S'abonner",
   "Subscribe to {name}": "S'abonner à {name}",
   Subscription: "Abonnement",
@@ -1836,6 +1864,10 @@ export const fr = {
   "Test mode: no real money": "Mode test\u00a0: aucun argent réel",
   "Test mode: nothing is officially issued":
     "Mode test\u00a0: rien n’est émis officiellement",
+  Text: "Texte",
+  "Text of an email changed": "Texte d'un email modifié",
+  "Text saved. The next emails use it.":
+    "Texte enregistré. Les prochains emails l'utilisent.",
   "The action center then asks you to decide. Nothing is suspended automatically.":
     "La rubrique «\u00a0À traiter\u00a0» vous demande alors de décider. Rien n'est suspendu automatiquement.",
   "The active billing window and what happens when it ends.":
@@ -1871,8 +1903,11 @@ export const fr = {
     "Le tableau de bord de RevenueOps, avec des données d'exemple",
   "The days until {periodEnd} are already covered. Nothing is billed before that date.":
     "Les jours jusqu'au {periodEnd} sont déjà couverts. Rien n'est facturé avant cette date.",
+  "The default text is back.": "Le texte par défaut est rétabli.",
   "The delay before a suspension decision must be between 1 and 365 days.":
     "Le délai avant une décision de suspension est compris entre 1 et 365 jours.",
+  "The email adds the invoice, the button to see it online when there is one, and the name of your company.":
+    "L'email ajoute la facture, le bouton pour la voir en ligne quand il y en a un, et le nom de votre entreprise.",
   "The email to {recipient} could not be sent yet. It will be sent again automatically.":
     "L'e-mail à {recipient} n'a pas encore pu partir. Un nouvel envoi aura lieu automatiquement.",
   "The email to {recipient} was refused.":
@@ -2287,6 +2322,7 @@ export const fr = {
   "User #{actorUserId}": "Utilisateur n°\u00a0{actorUserId}",
   "Usual VAT rate (%)": "Taux de TVA habituel (%)",
   "Valid until": "Valable jusqu'au",
+  Value: "Valeur",
   VAT: "TVA",
   "VAT credited": "TVA des avoirs",
   "VAT number": "numéro de TVA",
@@ -2295,6 +2331,7 @@ export const fr = {
   "VAT rate (%) *": "Taux de TVA (%) *",
   "VAT regime": "régime de TVA",
   "VAT {vatRate}": "TVA {vatRate}",
+  "Version without layout": "Version sans mise en page",
   "View all actions": "Voir toutes les actions",
   "View invoice": "Voir la facture",
   "View jobs": "Voir les traitements",
@@ -2368,6 +2405,8 @@ export const fr = {
   "Workspace open again.": "Espace rouvert.",
   "Workspace opened again": "Espace rouvert",
   "Workspace sign in": "Connexion",
+  "Write the subject and the text yourself. Each customer receives the emails in their language. The days of the reminders are in the settings above.":
+    "Rédigez vous-même l'objet et le texte. Chaque client reçoit les emails dans sa langue. Les jours des relances sont dans les réglages ci-dessus.",
   YEAR: "An",
   Yearly: "Annuelle",
   "year|{count} years": "an|{count} ans",
@@ -2444,6 +2483,7 @@ export const fr = {
   "Your Stripe account is not complete yet, so nobody can pay online.":
     "Votre compte Stripe n'est pas encore complet\u00a0: personne ne peut payer en ligne.",
   "Your subscription goes on.": "Votre abonnement continue.",
+  "Your text": "Votre texte",
   "yourself: it creates their account, and is shown only once.":
     ": il crée son compte, et n'est affiché qu'une fois.",
   "{amount} at the start of the period": "{amount} au début de la période",

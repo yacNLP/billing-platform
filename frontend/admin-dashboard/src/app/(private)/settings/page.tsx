@@ -3,6 +3,7 @@
 import { useCan } from "@/features/auth/use-can";
 import { EInvoicingCard } from "@/features/e-invoicing/components/e-invoicing-card";
 import { NumberingCard } from "@/features/numbering/components/numbering-card";
+import { EmailWordingsCard } from "@/features/email-wordings/components/email-wordings-card";
 import { PaymentAccountCard } from "@/features/online-payments/components/payment-account-card";
 import { DocumentLookCard } from "@/features/tenant-settings/components/document-look-card";
 import { TenantSettingsForm } from "@/features/tenant-settings/components/tenant-settings-form";
@@ -18,6 +19,7 @@ export default function SettingsPage() {
       <TenantSettingsForm />
       <DocumentLookCard />
       <NumberingCard />
+      <EmailWordingsCard />
       <PaymentAccountCard />
       <EInvoicingCard />
       <PlanCard />

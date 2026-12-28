@@ -173,6 +173,15 @@ const messages: Record<string, string> = {
     "Un numéro de TVA valide, comme FR40303265045, est nécessaire pour facturer la TVA",
   "A void invoice already exists for exactly this period. Confirm the resumption at another date.":
     "Une facture annulée existe déjà pour cette même période. Confirmez la reprise à une autre date.",
+  "An email needs a subject and a text":
+    "Un email a besoin d'un objet et d'un texte",
+  "The subject must be on one line": "L'objet doit tenir sur une ligne",
+  "A variable is not closed: write it between {{ and }}":
+    "Une valeur n'est pas fermée\u00a0: écrivez-la entre {{ et }}",
+  "The text has invisible characters":
+    "Le texte contient des caractères invisibles",
+  "Links are not allowed: the email adds the one of the invoice itself":
+    "Les liens ne sont pas autorisés\u00a0: l'email ajoute lui-même celui de la facture",
   "An email was just sent. Wait a minute before asking for another one.":
     "Un e-mail vient de partir. Attendez une minute avant d'en demander un autre.",
   "An ended subscription cannot be kept":
@@ -401,6 +410,11 @@ const messages: Record<string, string> = {
 
 /** $1 and $2 are the parts that vary. */
 const patterns: [RegExp, string][] = [
+  [/^Unknown variable: (.+)$/, "Valeur inconnue\u00a0: $1"],
+  [
+    /^The signature has (\d+) characters at most$/,
+    "La signature a $1 caractères au plus",
+  ],
   [
     /^Issue or delete drafts first: a company keeps at most (\d+)$/,
     "Émettez ou supprimez d'abord des brouillons\u00a0: une entreprise en garde au plus $1",

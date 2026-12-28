@@ -686,6 +686,7 @@ model Tenant {
   regularizations InvoiceRegularization[]
   mrrSnapshots  MrrSnapshot[]
   invitations   Invitation[]
+  emailWordings EmailWording[]
   emails        EmailMessage[]
   invoiceLines    InvoiceLine[]
   creditNotes     CreditNote[]
@@ -1085,6 +1086,25 @@ model EmailMessage {
   @@index([tenantId, createdAt])
   @@index([invoiceId])
   @@index([customerId])
+}
+
+// What a company writes in its emails instead of the default text. The kinds
+// and the variables are in src/invoices/email-wordings.ts.
+model EmailWording {
+  id       Int    @id @default(autoincrement())
+  tenantId Int
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  kind    String  @db.VarChar(30)
+  locale  String  @db.VarChar(2)
+  // Null for the signature, which ends the other emails.
+  subject String? @db.VarChar(150)
+  text    String  @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, kind, locale])
 }
 
 enum JobTrigger {
