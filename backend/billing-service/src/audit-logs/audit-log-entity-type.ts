@@ -10,6 +10,7 @@ export const AuditLogEntityType = {
   EInvoicing: 'e_invoicing',
   AdminJob: 'admin_job',
   TenantSettings: 'tenant_settings',
+  NumberingSeries: 'numbering_series',
   Workspace: 'workspace',
   TeamMember: 'team_member',
   Invitation: 'invitation',

@@ -11,7 +11,7 @@ import { AuditLogEntityType } from '../audit-logs/audit-log-entity-type';
 import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { lockTenant } from '../common/tenant/lock-tenant';
 import { TenantContext } from '../common/tenant/tenant.context';
-import { SAMPLE_PREFIX } from '../invoices/invoice-number';
+import { SAMPLE_PREFIX } from '../numbering/number-format';
 import { PrismaService } from '../prisma.service';
 import { assertWithinLimits } from '../workspace-plan/workspace-limits';
 import { LoadSampleDataResponse } from './dto/load-sample-data-response.type';

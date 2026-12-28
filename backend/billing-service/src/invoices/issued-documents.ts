@@ -1,7 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { PrintedDocument, PrintedLogo } from './document-pdf';
-import { SAMPLE_PREFIX } from './invoice-number';
+import { SAMPLE_PREFIX } from '../numbering/number-format';
 import { DocumentSnapshot, getDocumentContext } from './invoice-snapshot';
 import { creditTotals, totalsOf } from './invoice-tax';
 import { lastDayOf, subscriptionLineText } from './issue-invoice';

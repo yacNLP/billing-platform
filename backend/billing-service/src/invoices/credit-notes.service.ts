@@ -171,7 +171,7 @@ export class CreditNotesService {
       data: {
         tenantId,
         invoiceId: invoice.id,
-        creditNoteNumber: await nextCreditNoteNumber(tx, tenantId),
+        creditNoteNumber: await nextCreditNoteNumber(tx, tenantId, issuedAt),
         reason,
         subscriptionChangeId,
         currency: invoice.currency,

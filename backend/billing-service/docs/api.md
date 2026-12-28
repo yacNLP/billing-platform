@@ -272,6 +272,14 @@ POST   /tenant-settings/document-look/preview
 - the preview answers a PDF, with the settings and the fields of the body on top of them, in the `locale` of the body. It writes nothing
 - everybody in the company reads, `settings.manage` changes and previews. See [invoicing.md](invoicing.md#look-of-the-documents)
 
+### Numbering
+
+- `GET /numbering`: the format, the last and the next number of the invoices and of the credit notes, and the history of the choices
+- `POST /numbering/preview`: `kind` (`INVOICE` or `CREDIT_NOTE`), `prefix`, `hasYear`, `digits`, `startNumber`. Writes nothing. Gives the next numbers, whether a reason is needed, and a `confirmation`
+- `PUT /numbering`: the same, with the `confirmation`, and a `reason` once the current series is used. `409` when the consequences changed since the preview, when the prefix is too close to a used one, or for a second change in the year
+
+Changes need `settings.manage`. See [invoicing.md](invoicing.md#numbering).
+
 ## Payments
 
 ```text

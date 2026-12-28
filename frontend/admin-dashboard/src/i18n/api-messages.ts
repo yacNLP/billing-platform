@@ -3,6 +3,22 @@
  * shown in English: a test reads the sources of the API to find those.
  */
 const messages: Record<string, string> = {
+  'The prefix has 1 to 15 characters: capital letters, digits, "-" or "/", with at least one letter':
+    "Le préfixe a de 1 à 15 caractères\u00a0: majuscules, chiffres, «\u00a0-\u00a0» ou «\u00a0/\u00a0», avec au moins une lettre",
+  "The prefix cannot end with a digit: it would be mistaken for the number":
+    "Le préfixe ne peut pas finir par un chiffre\u00a0: on le confondrait avec le numéro",
+  "Do not write the year in the prefix: choose the option that adds it, which follows the year of each invoice":
+    "N'écrivez pas l'année dans le préfixe\u00a0: choisissez l'option qui l'ajoute et suit l'année de chaque facture",
+  "This prefix is reserved for the sample data":
+    "Ce préfixe est réservé aux données d'exemple",
+  "The first number has more digits than the format":
+    "Le premier numéro a plus de chiffres que le format",
+  "This prefix is already used by your invoices or credit notes, or too close to one of them: choose another one":
+    "Ce préfixe est déjà utilisé par vos factures ou vos avoirs, ou trop proche de l'un d'eux\u00a0: choisissez-en un autre",
+  "The numbering already changed this year: the next change is possible next year":
+    "La numérotation a déjà changé cette année\u00a0: le prochain changement sera possible l'année prochaine",
+  "Say why the numbering changes: it is kept with the history":
+    "Indiquez pourquoi la numérotation change\u00a0: le motif est conservé dans l'historique",
   "Your invoices are blocked: the settings are incomplete":
     "Vos factures sont bloquées\u00a0: les paramètres sont incomplets",
   "Complete them: the next run of the automatic tasks bills what waited":
@@ -396,6 +412,10 @@ const patterns: [RegExp, string][] = [
   [
     /^Each side of the logo must have between (\d+) and (\d+) pixels$/,
     "Chaque côté du logo doit avoir entre $1 et $2 pixels",
+  ],
+  [
+    /^The numbers follow the dates: this document cannot be older than the last one, nor than the year (.+) of the numbering$/,
+    "Les numéros suivent les dates\u00a0: ce document ne peut pas être antérieur au dernier émis, ni à l'année $1 de la numérotation",
   ],
   [
     /^(.+) canceled subscription #(\d+)$/,

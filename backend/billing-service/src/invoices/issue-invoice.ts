@@ -47,7 +47,11 @@ export async function issueInvoice(
   const context = await getDocumentContext(tx, data.tenantId, data.customerId);
   const snapshot = { ...context.snapshot, ...(terms ? { terms } : {}) };
   assertComplete(snapshot, { id: data.customerId, name: snapshot.buyer.name });
-  const invoiceNumber = await nextInvoiceNumber(tx, data.tenantId);
+  const invoiceNumber = await nextInvoiceNumber(
+    tx,
+    data.tenantId,
+    data.issuedAt,
+  );
   const lines = priceLines(context.tax, inputs).map((line, index) => ({
     ...line,
     tenantId: data.tenantId,

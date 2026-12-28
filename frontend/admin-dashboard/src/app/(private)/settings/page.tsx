@@ -2,6 +2,7 @@
 
 import { useCan } from "@/features/auth/use-can";
 import { EInvoicingCard } from "@/features/e-invoicing/components/e-invoicing-card";
+import { NumberingCard } from "@/features/numbering/components/numbering-card";
 import { PaymentAccountCard } from "@/features/online-payments/components/payment-account-card";
 import { DocumentLookCard } from "@/features/tenant-settings/components/document-look-card";
 import { TenantSettingsForm } from "@/features/tenant-settings/components/tenant-settings-form";
@@ -16,6 +17,7 @@ export default function SettingsPage() {
     <div className="space-y-4 pb-8">
       <TenantSettingsForm />
       <DocumentLookCard />
+      <NumberingCard />
       <PaymentAccountCard />
       <EInvoicingCard />
       <PlanCard />

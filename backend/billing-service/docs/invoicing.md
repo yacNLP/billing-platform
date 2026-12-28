@@ -87,6 +87,33 @@ Credit notes have their own sequence without a gap, and mention the invoice that
 
 The PDF is made at its first download or email, from the frozen data, then stored in the database with its SHA-256. Invoices older than the snapshot are rendered from the current settings, and are not stored.
 
+## Numbering
+
+Without a choice, the numbers are `INV-<company>-000001` and `CN-<company>-000001`. A company can choose, for its invoices and for its credit notes separately, in the settings:
+
+| Choice | Rule |
+| --- | --- |
+| Prefix | 1 to 15 capital letters, digits, `-` or `/`. At least one letter, no digit at the end, no year typed by hand. `DEMO-` is reserved for the sample data |
+| Year | Optional, `FA-2026-0001`. It is the year of the date of issue, in UTC as on the document. The numbers start again at 1 each year **only** with it |
+| Digits | 3 to 9. A longer number is written in full |
+| Next number | More than 1 to follow another software |
+
+What keeps the numbers unique, continuous and in the order of the dates:
+
+- The numbers are given under the lock of the company, in the transaction of the document. A refused or canceled document takes none.
+- A series never goes back, in its number or its year: PostgreSQL refuses it too. A document dated before the last one of its series, or before its year, is refused (`409`).
+- A series that numbered a document keeps its format. It can only be **replaced** by a distinct one: another prefix, which no invoice nor credit note of the company uses, separators aside (`FA-` and `FA/` are the same). Once a year at most for each kind of document, with a reason.
+- A series that numbered nothing yet can be corrected freely.
+- The two kinds of documents never share a prefix.
+- The documents already issued do not change.
+- Each choice is previewed, confirmed, kept in the history, and written in the audit logs with the format before and after.
+
+Numbers have 29 characters at most, as the electronic invoices accept 35. The dot is refused for the same reason. In file names, a slash becomes `_`.
+
+An older version of RevenueOps does not know these series: after a rollback, it goes on with `INV-<company>-...`. The numbers stay unique, and the chosen series resumes with the current version, but the accountant must be told of the extra series.
+
+The tax rules (BOFiP, BOI-TVA-DECLA-30-20-20-10) ask for a unique number in a chronological and continuous sequence, accept distinct series when the activity justifies them, and ask that two invoices of the same year never bear the same number.
+
 ## Money
 
 `balance = amountDue - amountCredited - amountPaid`
@@ -121,6 +148,7 @@ With an accountant:
 
 1. Rounding on the total of each rate. No BOFiP rule was found that requires or forbids it.
 2. A separate sequence for the credit notes. No rule was found on this point either.
+   The same goes for the numbers of the companies that change their series in the middle of a year, or that follow those of another software: the justification is theirs, and RevenueOps cannot check the numbers given elsewhere.
 3. The French wording of the exemption, the reverse charge, the sales outside the EU, and the late payment penalties.
 4. The VAT on debits: the mention is printed, but the date when the VAT is due is not computed.
 5. The treatment of a payment canceled after a VAT return.
