@@ -11,6 +11,8 @@ import type {
   SentPortalAccess,
 } from "@/features/customers/types";
 
+import type { CustomerEmail } from "@/features/invoices/types";
+
 export const customersApi = baseApi
   .enhanceEndpoints({
     addTagTypes: [
@@ -20,6 +22,7 @@ export const customersApi = baseApi
       "Invoices",
       "Subscriptions",
       "InvoiceRequirements",
+      "InvoiceEmails",
     ],
   })
   .injectEndpoints({
@@ -45,6 +48,11 @@ export const customersApi = baseApi
           url: `/customers/${id}/summary`,
         }),
         providesTags: ["Invoices", "Subscriptions"],
+      }),
+      getCustomerEmails: build.query<CustomerEmail[], number>({
+        query: (id) => ({ url: `/customers/${id}/emails` }),
+        // The access to the portal can be sent from the same page.
+        providesTags: ["InvoiceEmails", "PortalAccess"],
       }),
       createCustomer: build.mutation<Customer, CustomerInput>({
         query: (body) => ({
@@ -146,6 +154,7 @@ export const {
   useDeleteCustomerMutation,
   useGetCustomerActivityQuery,
   useGetCustomerByIdQuery,
+  useGetCustomerEmailsQuery,
   useGetCustomersQuery,
   useGetPortalAccessQuery,
   useImportCustomersMutation,

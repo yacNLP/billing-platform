@@ -72,6 +72,7 @@ Returns a JWT access token used by the admin dashboard.
 GET    /customers
 GET    /customers/:id
 GET    /customers/:id/summary
+GET    /customers/:id/emails
 POST   /customers
 PATCH  /customers/:id
 DELETE /customers/:id
@@ -334,6 +335,17 @@ Run them in this order: the renewal reports a subscription whose current period 
 The previews are dry runs. The renewal job bills several missed periods of a subscription only with `{ "catchUpConfirmation": "..." }`, the `confirmation` of its preview. It answers `409` if anything changed since, and skips a subscription that changes during the run.
 
 The same jobs can run on a schedule. See the backend README.
+
+## Texts Of The Emails
+
+| Route | Use |
+| --- | --- |
+| `GET /email-wordings` | the values that can be inserted, and for each `kind` (`invoice`, `reminder_before_due`, `reminder_after_due`, `signature`) and `locale` (`fr`, `en`) the text in use, `isCustom`, and the default one |
+| `PUT /email-wordings/:kind/:locale` | `subject` (not for the signature) and `text`. `400` with the reason: unknown value, link, invisible character, subject on two lines |
+| `DELETE /email-wordings/:kind/:locale` | back to the default text |
+| `POST /email-wordings/:kind/:locale/preview` | the same body, answered with `subject`, `text` and `html`. Saves and sends nothing |
+
+ADMIN only. The rules are in [automation.md](automation.md#the-texts-of-the-emails). `GET /customers/:id/emails` and `GET /invoices/:id/emails` need the right to write to the customers.
 
 ## Import, Exports And Personal Data
 

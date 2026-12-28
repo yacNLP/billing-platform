@@ -22,6 +22,7 @@ import {
   vatTreatmentLabels,
 } from "@/features/customers/legal-identity";
 import type { CustomerBalance } from "@/features/customers/types";
+import { CustomerEmails } from "@/features/invoices/components/invoice-emails";
 import { CustomerAutoPay } from "@/features/online-payments/components/customer-auto-pay";
 import { formatSubscriptionPricing } from "@/features/subscriptions/pricing";
 import { useGetTenantSettingsQuery } from "@/features/tenant-settings/tenant-settings-api";
@@ -340,6 +341,9 @@ export function CustomerDetails({ id }: CustomerDetailsProps) {
                   </div>
                 ) : null}
               </section>
+            ) : null}
+            {can("customers.contact") ? (
+              <CustomerEmails customerId={id} />
             ) : null}
             {canErase ? <CustomerPrivacy customer={data} /> : null}
           </aside>

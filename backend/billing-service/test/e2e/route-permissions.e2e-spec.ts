@@ -340,6 +340,13 @@ describe('Route permissions e2e', () => {
       }
 
       const [prefix] = path.split('/:');
+
+      // Named by its kind, not by an id: each company has its own. See
+      // email-wordings.e2e-spec.ts.
+      if (prefix === '/email-wordings') {
+        continue;
+      }
+
       const query = path.endsWith('-preview')
         ? `?effectiveAt=${effectiveAt}`
         : path.endsWith('/changes/preview')

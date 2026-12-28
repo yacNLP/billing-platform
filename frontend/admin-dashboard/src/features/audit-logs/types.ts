@@ -52,6 +52,8 @@ export type AuditLogAction =
   | "e_invoicing.document_sent"
   | "admin_job.run"
   | "tenant_settings.updated"
+  | "email_wording.updated"
+  | "email_wording.reset"
   | "accounting.settings_updated"
   | "accounting.exported"
   | "workspace.data_exported"
