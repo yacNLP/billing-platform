@@ -80,7 +80,7 @@ export function EmailWordingsCard() {
                 </p>
               </div>
               <button
-                aria-label={`${t("Edit")} : ${t(KIND_LABELS[kind])}`}
+                aria-label={`${t("Edit")} – ${t(KIND_LABELS[kind])}`}
                 className="shrink-0 self-start rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
                 onClick={() => setEdited({ kind, locale })}
                 type="button"

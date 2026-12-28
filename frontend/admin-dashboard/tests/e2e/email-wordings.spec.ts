@@ -16,7 +16,7 @@ test("an admin writes the emails, and finds what was sent", async ({
   const card = page.getByRole("region", { name: "Emails to the customers" });
   await card.getByLabel("Language of the emails").selectOption("fr");
   await card
-    .getByRole("button", { name: "Edit : Email of an invoice" })
+    .getByRole("button", { name: "Edit – Email of an invoice" })
     .click();
   const drawer = page.getByRole("dialog");
   const subject = drawer.getByLabel("Subject");
@@ -62,7 +62,7 @@ test("an admin writes the emails, and finds what was sent", async ({
   await page.goto("/settings");
   await card.getByLabel("Language of the emails").selectOption("fr");
   await card
-    .getByRole("button", { name: "Edit : Email of an invoice" })
+    .getByRole("button", { name: "Edit – Email of an invoice" })
     .click();
   await drawer
     .getByRole("button", { name: "Go back to the default text" })

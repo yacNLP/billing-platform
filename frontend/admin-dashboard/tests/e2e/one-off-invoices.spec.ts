@@ -49,7 +49,9 @@ test("a one-off invoice is drafted, previewed, then issued", async ({
   expect(await get("/invoice-drafts")).toEqual([]);
 
   await page.goto("/invoices");
-  await expect(page.getByRole("listitem")).toContainText("One-off invoice");
+  await expect(
+    page.getByRole("main").getByText("One-off invoice", { exact: true }).last(),
+  ).toBeVisible();
 });
 
 test("a refused one-off invoice stays a draft", async ({ page, request }) => {
