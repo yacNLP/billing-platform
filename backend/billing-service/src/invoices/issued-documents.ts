@@ -76,7 +76,8 @@ export async function readInvoice(
   };
 }
 
-async function readLogo(
+/** The logo that a document prints, null without any. */
+export async function readLogo(
   client: Client,
   tenantId: number,
   { look }: DocumentSnapshot,

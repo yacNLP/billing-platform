@@ -23,6 +23,7 @@ import type { GeneratedInvoicePdf } from './invoice-pdf.service';
 import { getDocumentContext, taxContextOf } from './invoice-snapshot';
 import { type InvoiceTotals, totalsOf } from './invoice-tax';
 import { lastDayOf, priceLines } from './issue-invoice';
+import { readLogo } from './issued-documents';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_DRAFTS = 500;
@@ -152,6 +153,7 @@ export class InvoiceDraftsService {
         periodLastDay: lastDayOf(period),
         currency: draft.currency,
         snapshot: { ...snapshot, terms: draft.terms },
+        logo: await readLogo(this.prisma, draft.tenantId, snapshot),
         lines,
         totals: totalsOf(lines),
       }),
